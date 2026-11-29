@@ -1,4 +1,5 @@
 import { importVisitor } from "../lib/classes.ts";
+import { isUnder } from "../lib/paths.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 export const oneWayImports = ratcheted<{
@@ -11,16 +12,19 @@ export const oneWayImports = ratcheted<{
   },
   (
     file,
-    {
-      alias = { "@/": "src/" },
-      layers = ["src/design-system", "src/components", "src/app"],
-    },
+    { alias = { "@/": "src/" }, layers: given },
     report,
+    _root,
+    primitives,
   ) => {
+    const layers = given ?? [
+      ...(primitives.length > 0 ? primitives : ["src/design-system"]),
+      "src/components",
+      "src/app",
+    ];
+
     const layerOf = (path: string) =>
-      layers.findIndex(
-        (layer) => path === layer || path.startsWith(`${layer}/`),
-      );
+      layers.findIndex((layer) => isUnder(`${path}/`, [layer]));
     const from = layerOf(file);
     return importVisitor(file, alias, (target, node) => {
       const to = layerOf(target);

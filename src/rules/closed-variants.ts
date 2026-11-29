@@ -1,4 +1,4 @@
-import { nameOf, type Node } from "../lib/ast.ts";
+import { isPropsMember, nameOf, type Node } from "../lib/ast.ts";
 import { isUnder } from "../lib/paths.ts";
 import { ratcheted, type Visitor } from "../lib/ratchet.ts";
 
@@ -43,6 +43,7 @@ export const closedVariants = ratcheted<{
         if (
           name &&
           props.includes(name) &&
+          isPropsMember(node) &&
           isOpenType(node.typeAnnotation?.typeAnnotation)
         ) {
           report({

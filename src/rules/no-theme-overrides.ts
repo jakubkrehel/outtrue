@@ -29,7 +29,7 @@ const NOT_A_COLOR = new RegExp(
     "[xytrblse]",
     String.raw`[xy]-(?:\d.*|px|reverse)`,
     String.raw`offset-\d.*`,
-    "spacing-.+",
+    "(?:spacing|opacity)-.+",
     `${SIDE}|(?:${SIDE})-(?:${SIDE})`,
     "justify|start|end|wrap|nowrap|balance|pretty|ellipsis|clip",
     "solid|dashed|dotted|double|wavy|collapse|separate|from-font",
@@ -46,10 +46,11 @@ function isColor(value: string, sizes: string[]) {
   if (value.startsWith("[")) {
     return ARBITRARY_COLOR.test(value);
   }
-  const unsided = SIDED.exec(value)?.[1] ?? value;
+  const plain = value.replace(/\/[^/]+$/, "");
+  const unsided = SIDED.exec(plain)?.[1] ?? plain;
   return !(
-    NOT_A_COLOR.test(value) ||
-    sizes.includes(value) ||
+    NOT_A_COLOR.test(plain) ||
+    sizes.includes(plain) ||
     sizes.includes(unsided)
   );
 }

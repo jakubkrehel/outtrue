@@ -136,3 +136,21 @@ test("matches an allow pattern against the class with its variants", () => {
     "text-secondary restyles the component",
   );
 });
+
+test("reads a primitive imported from the folder's index", () => {
+  const result = lint(
+    "layout-only-classname",
+    {
+      "src/app/page.tsx":
+        'import { Button } from "@/components/ui";\nimport { Card } from "../components/ui/index";\n\nexport default function Fixture() {\n  return (\n    <Card className="mt-4">\n      <Button className="bg-red-500" />\n    </Card>\n  );\n}\n',
+    },
+    undefined,
+    { primitives: "src/components/ui" },
+  );
+
+  expect(result["src/app/page.tsx"]).toHaveLength(1);
+
+  expect(result["src/app/page.tsx"]?.join("\n")).toContain(
+    "bg-red-500 restyles the component",
+  );
+});

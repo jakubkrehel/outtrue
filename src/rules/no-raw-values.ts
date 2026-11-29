@@ -8,6 +8,7 @@ import {
   CLASS_FUNCTIONS,
   classSites,
   PLACEMENT_ROOTS,
+  tokenFix,
   tokensOf,
   utilityOf,
 } from "../lib/classes.ts";
@@ -28,6 +29,24 @@ const COLOR_ATTRIBUTES = new Set([
   "stop-color",
   "stopColor",
   "stroke",
+]);
+
+const REFERENCE_ATTRIBUTES = new Set([
+  "aria-activedescendant",
+  "aria-controls",
+  "aria-describedby",
+  "aria-labelledby",
+  "aria-owns",
+  "form",
+  "href",
+  "htmlFor",
+  "id",
+  "key",
+  "list",
+  "name",
+  "src",
+  "to",
+  "xlinkHref",
 ]);
 
 const LENGTH = /^(-?\d*\.?\d+)(px|rem)$/;
@@ -60,7 +79,10 @@ const SPACING_ROOTS = new Set([
   "indent",
 ]);
 
-function rawValueMessage(token: string, spacing: number) {
+function rawValue(
+  token: string,
+  spacing: number,
+): { message: string; replacement?: string } | null {
   const utility = utilityOf(token);
   const property = ARBITRARY_PROPERTY.exec(utility)?.[1];
   const match = ARBITRARY.exec(utility);
@@ -72,7 +94,9 @@ function rawValueMessage(token: string, spacing: number) {
     return null;
   }
   if (COLOR.test(value) || COLOR_INSIDE.test(value)) {
-    return `${token} hardcodes a color. Use a color token, or add one to the theme.`;
+    return {
+      message: `${token} hardcodes a color. Use a color token, or add one to the theme.`,
+    };
   }
   const length = property ? null : LENGTH.exec(value);
   if (!length) {
@@ -83,9 +107,15 @@ function rawValueMessage(token: string, spacing: number) {
   const step = pixels / spacing;
   if (SPACING_ROOTS.has(root) && Number.isInteger(step * 4)) {
     const name = pixels === 1 ? "px" : String(step);
-    return `${token} hardcodes a length. ${value} is ${token.replace(`[${value}]`, name)} on the spacing scale.`;
+    const replacement = token.replace(`[${value}]`, name);
+    return {
+      message: `${token} hardcodes a length. ${value} is ${replacement} on the spacing scale.`,
+      replacement,
+    };
   }
-  return `${token} hardcodes a length. Use a step from the scale, or add a token to the theme.`;
+  return {
+    message: `${token} hardcodes a length. Use a step from the scale, or add a token to the theme.`,
+  };
 }
 
 const TEXT_ATTRIBUTES = [
@@ -119,11 +149,17 @@ export const noRawValues = ratcheted<{
     report,
   ) => {
     const sites = classSites(functions, (strings) => {
-      for (const { node, text } of strings) {
-        for (const token of tokensOf(text)) {
-          const message = rawValueMessage(token, spacing);
-          if (message) {
-            report({ message, node });
+      for (const string of strings) {
+        for (const token of tokensOf(string.text)) {
+          const found = rawValue(token, spacing);
+          if (found) {
+            report({
+              fix: found.replacement
+                ? tokenFix(string, { [token]: found.replacement })
+                : undefined,
+              message: found.message,
+              node: string.node,
+            });
           }
         }
       }
@@ -145,9 +181,13 @@ export const noRawValues = ratcheted<{
       ...sites,
       JSXAttribute(node: Node) {
         sites["JSXAttribute"]?.(node);
+        const name = attributeName(node);
+
         if (
+          name === null ||
           isClassAttribute(node) ||
-          textAttributes.includes(attributeName(node) ?? "")
+          REFERENCE_ATTRIBUTES.has(name) ||
+          textAttributes.includes(name)
         ) {
           return;
         }

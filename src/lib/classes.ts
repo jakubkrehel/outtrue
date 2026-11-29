@@ -5,8 +5,8 @@ import {
   type Node,
   valueNode,
 } from "./ast.ts";
-import { resolveImport } from "./paths.ts";
-import { type Visitor } from "./ratchet.ts";
+import { ALIAS, resolveImport } from "./paths.ts";
+import { type Fixer, type Visitor } from "./ratchet.ts";
 
 export interface ClassString {
   node: Node;
@@ -162,6 +162,48 @@ export function tokensOf(text: string) {
   return text.split(/\s+/).filter(Boolean);
 }
 
+export function innerRange(node: Node, text: string) {
+  const [start, end] = node.range ?? [];
+
+  return node.type === "Literal" &&
+    start !== undefined &&
+    end !== undefined &&
+    end - start === text.length + 2
+    ? ([start + 1, end - 1] as const)
+    : undefined;
+}
+
+export function tokenFix(
+  { node, text }: ClassString,
+  edits: Record<string, string>,
+) {
+  const inner = innerRange(node, text);
+  const found = [...text.matchAll(/\S+/g)].filter(([token]) =>
+    Object.hasOwn(edits, token),
+  );
+  const [first] = found;
+  const last = found.at(-1);
+
+  if (
+    !(inner && first && last) ||
+    found.length !== Object.keys(edits).length ||
+    new Set(found.map(([token]) => token)).size !== found.length
+  ) {
+    return undefined;
+  }
+
+  const from = first.index;
+  const to = last.index + last[0].length;
+  const replaced = text
+    .slice(from, to)
+    .replaceAll(/\S+/g, (token) => edits[token] ?? token)
+    .replaceAll(/\s+/g, " ")
+    .trim();
+
+  return (fixer: Fixer) =>
+    fixer.replaceTextRange([inner[0] + from, inner[0] + to], replaced);
+}
+
 export function classAttribute(opening: Node) {
   return (opening.attributes ?? []).find(isClassAttribute);
 }
@@ -200,8 +242,6 @@ export function classSites(
   };
 }
 
-export const ALIAS = { "@/": "src/" };
-
 export function primitiveImports(
   prefixes: string[],
   file: string,
@@ -218,7 +258,9 @@ export function primitiveImports(
     const target = resolveImport(file, source, alias);
     return (
       target !== null &&
-      folders.some((folder) => target.startsWith(`${folder}/`))
+      folders.some(
+        (folder) => target === folder || target.startsWith(`${folder}/`),
+      )
     );
   };
   return {

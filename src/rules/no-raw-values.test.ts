@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { lint } from "./rule.test-utils.ts";
+import { fixed, lint } from "./rule.test-utils.ts";
 
 test("reports hardcoded lengths and colors", () => {
   const result = lint("no-raw-values", {
@@ -86,4 +86,22 @@ test("reads a number sign as text unless the attribute paints", () => {
   });
 
   expect(result["src/app/page.tsx"]).toHaveLength(2);
+});
+
+test("leaves an anchor or an id spelled with hex letters", () => {
+  const result = lint("no-raw-values", {
+    "src/app/page.tsx":
+      'export default function Fixture() {\n  return (\n    <nav id="#cafe">\n      <a href="#feed">Feed</a>\n      <Link to="#decade" />\n      <use xlink:href="#bad" />\n      <label htmlFor="#add" aria-controls="#bed" />\n    </nav>\n  );\n}\n',
+  });
+
+  expect(result["src/app/page.tsx"]).toHaveLength(0);
+});
+
+test("fixes a length that is a step on the spacing scale", () => {
+  expect(
+    fixed(
+      "no-raw-values",
+      'export default function Fixture() {\n  return <div className="md:p-[16px] -mt-[2px] text-[13px] bg-[#fff]" />;\n}\n',
+    ),
+  ).toContain('className="md:p-4 -mt-0.5 text-[13px] bg-[#fff]"');
 });

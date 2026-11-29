@@ -1,5 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -41,6 +47,7 @@ export function lintBare(
   options?: Record<string, unknown>,
   settings?: Record<string, unknown>,
   folders: string[] = [],
+  fix = false,
 ) {
   const directory = mkdtempSync(join(tmpdir(), "outtrue-"));
 
@@ -71,7 +78,16 @@ export function lintBare(
 
     const result = spawnSync(
       binary,
-      ["--config", "config.json", "--threads", "1", "--format", "json", "."],
+      [
+        "--config",
+        "config.json",
+        "--threads",
+        "1",
+        "--format",
+        "json",
+        ...(fix ? ["--fix"] : []),
+        ".",
+      ],
       { cwd: directory, encoding: "utf8", timeout: 20_000 },
     );
 
@@ -82,6 +98,15 @@ export function lintBare(
     if (result.status !== 0 && result.status !== 1) {
       throw new Error(
         `Oxlint exited with status ${result.status}: ${result.stdout}${result.stderr}`,
+      );
+    }
+
+    if (fix) {
+      return Object.fromEntries(
+        Object.keys(files).map((path) => [
+          path,
+          [readFileSync(join(directory, path), "utf8")],
+        ]),
       );
     }
 
@@ -101,4 +126,16 @@ export function lintBare(
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
+}
+
+export function fixed(
+  rule: string,
+  code: string,
+  options?: Record<string, unknown>,
+) {
+  const path = "src/app/page.tsx";
+
+  return lintBare(rule, { [path]: code }, options, undefined, [], true)[
+    path
+  ]?.[0];
 }

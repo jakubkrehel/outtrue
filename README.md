@@ -10,7 +10,7 @@ Read more in [Interfaces](https://interfaces.dev/?utm_source=outtrue), the first
 
 Oxlint rules that keep your code on your design system. Every error names the fix, so agents and people correct it in the same run.
 
-The rules read Tailwind class names in React code and require Oxlint 1.92 or later.
+The rules read Tailwind v4 class names in React code and require Oxlint 1.92 or later.
 
 ```sh
 npm i -D oxlint outtrue
@@ -23,7 +23,7 @@ npm i -D oxlint outtrue
 }
 ```
 
-Set `primitives` to the folder that holds yours. The default is `src/design-system/components`. A folder that does not exist is reported as an error.
+Set `primitives` to the folder that holds yours. The default is `src/design-system`. A folder that does not exist is reported as an error.
 
 There are three configs. `base` has the three rules to start with, `recommended` adds twelve more and `all` turns on all twenty-four.
 

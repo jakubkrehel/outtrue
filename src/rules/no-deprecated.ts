@@ -4,6 +4,7 @@ import {
   elementOf,
   type Node,
 } from "../lib/ast.ts";
+import { innerRange } from "../lib/classes.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 export const noDeprecated = ratcheted<{
@@ -20,8 +21,15 @@ export const noDeprecated = ratcheted<{
     ImportDeclaration(node: Node) {
       const source = node.source?.value;
       const replacement = typeof source === "string" ? imports[source] : null;
+      const inner =
+        node.source && typeof source === "string"
+          ? innerRange(node.source, source)
+          : undefined;
       if (replacement) {
         report({
+          fix: inner
+            ? (fixer) => fixer.replaceTextRange([...inner], replacement)
+            : undefined,
           message: `${String(source)} is deprecated. Import from ${replacement}.`,
           node: node.source ?? node,
         });

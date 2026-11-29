@@ -2,7 +2,9 @@ import {
   attributeName,
   elementName,
   elementOf,
+  nameOf,
   type Node,
+  rootOf,
   stringAttribute,
   valueNode,
 } from "../lib/ast.ts";
@@ -33,11 +35,13 @@ export const iconButtonLabel = ratcheted<{
   components?: string[];
   icons?: string;
   labels?: string[];
+  libraries?: string[];
 }>(
   {
     components: { items: { type: "string" }, type: "array" },
     icons: { type: "string" },
     labels: { items: { type: "string" }, type: "array" },
+    libraries: { items: { type: "string" }, type: "array" },
   },
   (
     _file,
@@ -45,11 +49,35 @@ export const iconButtonLabel = ratcheted<{
       components = ["Button"],
       icons = "^Icon|Icon$|^svg$",
       labels = ["aria-label", "aria-labelledby"],
+      libraries = [
+        "lucide-react",
+        "@heroicons/react",
+        "@phosphor-icons/react",
+        "@radix-ui/react-icons",
+        "@tabler/icons-react",
+        "@remixicon/react",
+        "react-icons",
+      ],
     },
     report,
   ) => {
     const icon = new RegExp(icons);
+    const imported = new Set<string>();
+    const isIcon = (element: Node | undefined) =>
+      icon.test(elementName(element)) || imported.has(rootOf(element) ?? "");
     return {
+      ImportDeclaration(node: Node) {
+        const source = String(node.source?.value);
+        if (
+          libraries.some(
+            (library) => source === library || source.startsWith(`${library}/`),
+          )
+        ) {
+          for (const specifier of node.specifiers ?? []) {
+            imported.add(nameOf(specifier.local) ?? "");
+          }
+        }
+      },
       JSXElement(node: Node) {
         const opening = node.openingElement;
         const name = opening ? elementName(elementOf(opening)) : "";
@@ -80,7 +108,7 @@ export const iconButtonLabel = ratcheted<{
             (child) =>
               child.type === "JSXElement" &&
               child.openingElement !== undefined &&
-              icon.test(elementName(elementOf(child.openingElement))),
+              isIcon(elementOf(child.openingElement)),
           );
         if (iconOnly) {
           report({

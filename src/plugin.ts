@@ -53,4 +53,6 @@ const plugin = {
   },
 };
 
+export { withBaseline } from "./lib/baseline.ts";
+
 export default plugin;

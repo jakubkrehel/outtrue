@@ -76,3 +76,16 @@ test("reads more width names from the sizes option", () => {
     "dark:border-hairline",
   );
 });
+
+test("accepts a size with a line height or a legacy opacity", () => {
+  const result = lint("no-theme-overrides", {
+    "src/app/page.tsx":
+      'export default function Fixture() {\n  return (\n    <div className="dark:text-sm/6 dark:text-lg/tight dark:bg-opacity-50 dark:text-white/50" />\n  );\n}\n',
+  });
+
+  expect(result["src/app/page.tsx"]).toHaveLength(1);
+
+  expect(result["src/app/page.tsx"]?.join("\n")).toContain(
+    "dark:text-white/50",
+  );
+});

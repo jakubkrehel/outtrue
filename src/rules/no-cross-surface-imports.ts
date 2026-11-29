@@ -20,12 +20,14 @@ export const noCrossSurfaceImports = ratcheted<{
     {
       alias = { "@/": "src/" },
       composers = [],
-      primitives = "src/design-system/components",
+      primitives: given = "src/design-system/components",
       shared = [],
       surfaces = ["src/components"],
     },
     report,
   ) => {
+    const primitives = given.replace(/\/$/, "");
+
     const surfaceOf = (path: string) => {
       if (path === primitives || path.startsWith(`${primitives}/`)) {
         return null;

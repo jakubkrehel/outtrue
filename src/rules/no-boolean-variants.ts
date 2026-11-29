@@ -1,4 +1,4 @@
-import { nameOf, type Node } from "../lib/ast.ts";
+import { isPropsMember, nameOf, type Node } from "../lib/ast.ts";
 import { isUnder } from "../lib/paths.ts";
 import { ratcheted, type Visitor } from "../lib/ratchet.ts";
 
@@ -44,7 +44,8 @@ export const noBooleanVariants = ratcheted<{
         const word = name.replace(/^(?:is|has)(?=[A-Z])/, "").toLowerCase();
         if (
           node.typeAnnotation?.typeAnnotation?.type === "TSBooleanKeyword" &&
-          names.includes(word)
+          names.includes(word) &&
+          isPropsMember(node)
         ) {
           report({
             message: `${name} is a boolean for one look, so two of them can be on at once. Make it a value of a variant or size prop.`,

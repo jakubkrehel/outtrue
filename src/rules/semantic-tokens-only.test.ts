@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { lint } from "./rule.test-utils.ts";
+import { fixed, lint } from "./rule.test-utils.ts";
 
 test("reports raw palette classes outside the design system", () => {
   const result = lint(
@@ -29,4 +29,14 @@ test("reports raw palette classes outside the design system", () => {
   );
 
   expect(result["src/design-system/components/card.tsx"]).toHaveLength(0);
+});
+
+test("fixes a raw token that has a suggested variable", () => {
+  expect(
+    fixed(
+      "semantic-tokens-only",
+      'export default function Fixture() {\n  return <p className="hover:text-gray-900/50 bg-gray-100 text-red-500" />;\n}\n',
+      { suggest: { "bg-gray-100": "bg-muted", "text-gray-900": "text-ink" } },
+    ),
+  ).toContain('className="hover:text-ink/50 bg-muted text-red-500"');
 });

@@ -1,5 +1,7 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { join, posix, relative, sep } from "node:path";
+
+export const ALIAS: Record<string, string> = { "@/": "src/" };
 
 export function resolveImport(
   file: string,
@@ -62,7 +64,13 @@ export function componentKey(file: string) {
 const primitiveFiles = new Map<string, Map<string, string>>();
 
 export function primitivesByName(cwd: string, folders: string[]) {
-  const key = [cwd, ...folders].join("\n");
+  const key = [
+    cwd,
+    ...folders.map((folder) => {
+      const path = join(cwd, folder);
+      return `${folder}:${existsSync(path) ? statSync(path).mtimeMs : 0}`;
+    }),
+  ].join("\n");
   let names = primitiveFiles.get(key);
   if (!names) {
     names = new Map(
