@@ -99,7 +99,10 @@ export const indexInSync = ratcheted<{
         );
         for (const line of text.split("\n")) {
           const entry = INDEX_ENTRY.exec(line)?.[1];
-          if (entry && !names.has(posix.basename(entry))) {
+          if (
+            entry &&
+            !names.has(posix.basename(entry).replace(SOURCE_FILE, ""))
+          ) {
             report({
               message: `${index} lists ${entry} and no component file matches it. Remove the line or fix the path.`,
               node: program,

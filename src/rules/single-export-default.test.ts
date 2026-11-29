@@ -22,3 +22,37 @@ test("reports a lone component that is not a default function", () => {
 
   expect(result["src/components/parts.tsx"]).toHaveLength(0);
 });
+
+test("leaves a lone export that can't become a default function", () => {
+  const result = lint("single-export-default", {
+    "src/components/button.tsx":
+      'import { forwardRef } from "react";\n\nexport interface ButtonProps {\n  tone: string;\n}\n\nexport const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(props, ref) {\n  return <button ref={ref} {...props} />;\n});\n',
+    "src/components/context.tsx":
+      'import { createContext } from "react";\n\nexport const Theme = createContext("light");\n',
+    "src/components/size.tsx": "export enum Size {\n  Small,\n  Large,\n}\n",
+    "src/components/props.tsx":
+      "export type Props = { tone: string };\n\nexport interface More {\n  size: number;\n}\n",
+    "src/components/local.tsx":
+      'import { forwardRef } from "react";\n\nconst Field = forwardRef(function Field() {\n  return <input />;\n});\n\nexport { Field };\n',
+    "src/components/again.tsx": 'export { Card } from "./card";\n',
+  });
+
+  expect(Object.values(result).flat()).toHaveLength(0);
+});
+
+test("still reports a lone arrow component or one exported by name", () => {
+  const result = lint("single-export-default", {
+    "src/components/arrow.tsx":
+      "export interface ArrowProps {\n  tone: string;\n}\n\nexport const Arrow = ({ tone }: ArrowProps) => <div>{tone}</div>;\n",
+    "src/components/named.tsx":
+      "function Named() {\n  return <div />;\n}\n\nexport { Named };\n",
+    "src/components/plain.tsx":
+      "const Plain = () => <div />;\n\nexport default Plain;\n",
+  });
+
+  expect(result["src/components/arrow.tsx"]).toHaveLength(1);
+
+  expect(result["src/components/named.tsx"]).toHaveLength(1);
+
+  expect(result["src/components/plain.tsx"]).toHaveLength(1);
+});

@@ -39,3 +39,20 @@ test("finds a bold label and a name cased differently from its file", () => {
 
   expect(result["src/design-system/components/input-otp.tsx"]).toHaveLength(0);
 });
+
+test("matches a line that names the file with its extension", () => {
+  const result = lint("index-in-sync", {
+    "src/design-system/INDEX.md":
+      "- Button: runs an action. `components/button.tsx`\n- Card: groups content. `@/design-system/components/card.jsx`\n- Gone: was removed. `components/gone.tsx`\n",
+    "src/design-system/components/button.tsx":
+      "export default function Fixture() {\n  return <button />;\n}\n",
+    "src/design-system/components/card.tsx":
+      "export default function Fixture() {\n  return <div />;\n}\n",
+  });
+
+  expect(result["src/design-system/components/button.tsx"]).toStrictEqual([
+    "src/design-system/INDEX.md lists components/gone.tsx and no component file matches it. Remove the line or fix the path.",
+  ]);
+
+  expect(result["src/design-system/components/card.tsx"]).toHaveLength(0);
+});

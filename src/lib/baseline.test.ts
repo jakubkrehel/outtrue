@@ -97,8 +97,6 @@ test("the binary counts violations and not what the plugin says about the config
     settings: { primitives: "apps/web/src/components/ui" },
   });
 
-  expect(deprecated.messages).toContain("which is deprecated");
-
   expect(deprecated.baseline).toStrictEqual({
     "no-important": { "apps/web/src/app/page.tsx": 1 },
   });

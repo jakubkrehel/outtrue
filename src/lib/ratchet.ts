@@ -100,6 +100,8 @@ function resolve(context: Context) {
 
 const warned = new Map<string, { file: string; rule: string }>();
 
+const said = new Set<string>();
+
 function primitivesWarning(
   cwd: string,
   folders: string[] | undefined,
@@ -132,10 +134,6 @@ export function ratcheted<Options>(
       const takesPrimitives = "primitives" in properties;
       const { baseline, deprecated, options, project } = resolve(context);
 
-      if (!takesPrimitives) {
-        deprecated.clear();
-      }
-
       const file = pathFrom(project.root, context.filename);
       const counted = pathFrom(context.cwd, context.filename);
       const allowance =
@@ -153,6 +151,14 @@ export function ratcheted<Options>(
         project,
       );
 
+      // Oxlint gives a report the rule's severity, so the deprecation goes to stderr and never fails a run.
+      for (const notice of deprecated) {
+        if (!said.has(notice)) {
+          said.add(notice);
+          console.warn(`outtrue: ${notice}`);
+        }
+      }
+
       // A package of a monorepo that has no primitives folder is not a mistake.
       const warning =
         takesPrimitives && file === counted
@@ -168,21 +174,20 @@ export function ratcheted<Options>(
         Program(program) {
           visitor["Program"]?.(program);
 
-          for (const notice of [...deprecated, ...(warning ? [warning] : [])]) {
-            // An editor lints in one long process, so the warning stays on the file and rule it first landed on.
-            const holder = warned.get(notice) ?? {
-              file: context.filename,
-              rule: context.id,
-            };
+          if (!warning) {
+            return;
+          }
 
-            warned.set(notice, holder);
+          // An editor lints in one long process, so the warning stays on the file and rule it first landed on.
+          const holder = warned.get(warning) ?? {
+            file: context.filename,
+            rule: context.id,
+          };
 
-            if (
-              holder.file === context.filename &&
-              holder.rule === context.id
-            ) {
-              context.report({ message: notice, node: program });
-            }
+          warned.set(warning, holder);
+
+          if (holder.file === context.filename && holder.rule === context.id) {
+            context.report({ message: warning, node: program });
           }
         },
         "Program:exit"(program) {

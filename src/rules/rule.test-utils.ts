@@ -56,7 +56,11 @@ interface Fixture extends Project {
 
 export function oxlint<Result>(
   { args = [], files, folders = [], rules, settings }: Fixture,
-  read: (directory: string, diagnostics: Diagnostic[]) => Result,
+  read: (
+    directory: string,
+    diagnostics: Diagnostic[],
+    output: { status: number | null; stderr: string },
+  ) => Result,
 ) {
   const directory = mkdtempSync(join(tmpdir(), "outtrue-"));
 
@@ -115,7 +119,10 @@ export function oxlint<Result>(
 
     const report = JSON.parse(result.stdout) as { diagnostics: Diagnostic[] };
 
-    return read(directory, report.diagnostics);
+    return read(directory, report.diagnostics, {
+      status: result.status,
+      stderr: result.stderr,
+    });
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

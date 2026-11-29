@@ -24,7 +24,7 @@ The setting is a folder or an aliased import prefix such as `@/components/ui/`. 
 }
 ```
 
-Folders are read from the nearest `package.json` at or below the directory Oxlint runs in, so in a monorepo linted from its root `src/components/ui` means the one in each package. Baseline keys stay relative to where Oxlint runs. A folder counts as a package when it holds the first folder of `alias` or `primitives`, `src` by default, so a `package.json` inside `src` is skipped. A folder written from the repo root, such as `apps/web/src/components/ui`, still works and is reported once as deprecated.
+Folders are read from the nearest `package.json` at or below the directory Oxlint runs in, so in a monorepo linted from its root `src/components/ui` means the one in each package. Baseline keys stay relative to where Oxlint runs. A folder counts as a package when it holds the first folder of `alias` or `primitives`, `src` by default, so a `package.json` inside `src` is skipped. A folder written from the repo root, such as `apps/web/src/components/ui`, still works, and a one-time deprecation notice with the value to write goes to stderr. It is not a lint error, so it never fails a run.
 
 A `primitives` folder that does not exist is reported once per run, in the package Oxlint runs in. So is a project with no folder set and no `src/design-system`. An import prefix that points at a package is not checked.
 
@@ -100,7 +100,7 @@ Parts written with dot notation are keyed the same way: `"Accordion.Root": ["Acc
 
 ## The index
 
-`index-in-sync` finds a missing component by looking for the file name, `button` or `Button`, as the label of a list item or inside a code span. The label can be bold and its case does not matter, so `InputOTP` matches `input-otp`. A mention in running prose does not count. It finds a removed one only on
+`index-in-sync` finds a missing component by looking for the file name, `button` or `Button`, as the label of a list item or inside a code span. The label can be bold and its case does not matter, so `InputOTP` matches `input-otp`. A path can end in its extension, such as `button.tsx`. A mention in running prose does not count. It finds a removed one only on
 lines shaped like this:
 
 ```md

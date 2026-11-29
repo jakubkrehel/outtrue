@@ -45,14 +45,14 @@ Current list of rules:
 - `no-theme-overrides`: a color set for one theme at the call site, such as `dark:bg-gray-900`.
 - `prefer-shorthand`: `w-4 h-4`, `h-screen` and an arbitrary `z-[n]`.
 - `no-template-classname`: a `className` built with a template literal.
-- `icon-button-label`: an icon-only button with no `aria-label`.
+- `icon-button-label`: an icon-only button with no `aria-label`, or an empty one.
 - `no-cross-surface-imports`: one part of the product importing a component from another.
 - `no-reach-in-selectors`: a class that styles the inside of a primitive, such as `[&_svg]:size-4`.
 - `known-tokens`: a color step the theme does not define, such as `bg-gray-150`.
 - `classname-passthrough`: a primitive that accepts `className` and never applies it.
 - `no-important`: the `!` modifier.
 - `no-inline-style`: a fixed value in a `style` object.
-- `single-export-default`: a lone component not written as `export default function`.
+- `single-export-default`: a lone function component not written as `export default function`. Only in `all`.
 
 Every rule has options for your folders, names and exceptions. They are in [OPTIONS.md](OPTIONS.md), along with how to adopt the rules in a codebase that already breaks them.
 

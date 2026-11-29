@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { lint, lintBare } from "../rules/rule.test-utils.ts";
+import { lint, lintBare, oxlint } from "../rules/rule.test-utils.ts";
 
 const files = {
   "src/app/page.tsx":
@@ -151,42 +151,72 @@ const monorepo = {
 
 const WRITTEN = "apps/web/src/design-system/components";
 
-const DEPRECATED = `${WRITTEN} is written from the repo root, which is deprecated. Folders are read from the nearest package.json, here apps/web, so write src/design-system/components.`;
+const DEPRECATED = `outtrue: ${WRITTEN} is written from the repo root, which is deprecated. Folders are read from the nearest package.json, here apps/web, so write src/design-system/components.`;
+
+function withOutput(
+  rule: string,
+  project: {
+    files: Record<string, string>;
+    options?: Record<string, unknown>;
+    settings?: Record<string, unknown>;
+  },
+) {
+  return oxlint(
+    {
+      files: project.files,
+      rules: { [rule]: project.options },
+      settings: project.settings,
+    },
+    (_directory, diagnostics, { status, stderr }) => ({
+      messages: diagnostics
+        .filter(({ code }) => code === `design-system(${rule})`)
+        .map(({ filename, message }) => `${filename}: ${message}`),
+      status,
+      stderr,
+    }),
+  );
+}
 
 test("still reads a primitives setting written from the repo root and says how to write it now", () => {
-  const result = lintBare("wrapped-libraries", {
+  const result = withOutput("wrapped-libraries", {
     files: monorepo,
     settings: { primitives: WRITTEN },
   });
 
-  expect(
-    result["apps/web/src/design-system/components/dialog.tsx"]?.filter(
-      (message) => message !== DEPRECATED,
-    ),
-  ).toHaveLength(0);
+  expect(result.messages).toStrictEqual([
+    "apps/web/src/app/page.tsx: @base-ui/react/dialog is a library the design system wraps. Import the primitive from src/design-system/components, or add one there.",
+  ]);
 
-  expect(
-    Object.values(result)
-      .flat()
-      .filter((message) => message === DEPRECATED),
-  ).toHaveLength(1);
+  expect(result.stderr.split(DEPRECATED)).toHaveLength(2);
+});
 
-  expect(result["apps/web/src/app/page.tsx"]?.join("\n")).toContain(
-    "@base-ui/react/dialog is a library",
-  );
+test("says a folder is deprecated without failing the run", () => {
+  const result = withOutput("one-way-imports", {
+    files: {
+      "apps/web/package.json": "{}",
+      "apps/web/src/app/page.tsx": "export default 1;\n",
+    },
+    options: { layers: ["apps/web/src/ui", "apps/web/src/app"] },
+  });
+
+  expect(result.messages).toHaveLength(0);
+
+  expect(result.status).toBe(0);
+
+  expect(result.stderr).toContain("so write src/ui.");
 });
 
 test("still reads a primitives option written from the repo root", () => {
-  const result = lintBare("layout-only-classname", {
+  const result = withOutput("layout-only-classname", {
     files: monorepo,
     options: { primitives: [WRITTEN] },
   });
 
-  expect(result["apps/web/src/app/page.tsx"]?.join("\n")).toContain(
+  expect(result.messages.join("\n")).toContain(
     "bg-red-500 restyles the component",
   );
 
-  expect(Object.values(result).flat()).toContain(DEPRECATED);
+  expect(result.stderr).toContain(DEPRECATED);
 });
 
 test("still reads layers written from the repo root", () => {
@@ -200,11 +230,9 @@ test("still reads layers written from the repo root", () => {
     options: { layers: ["apps/web/src/ui", "apps/web/src/app"] },
   });
 
-  expect(result["apps/web/src/ui/card.tsx"]?.join("\n")).toContain(
-    "src/ui sits below src/app",
-  );
-
-  expect(Object.values(result).flat().join("\n")).toContain("so write src/ui.");
+  expect(result["apps/web/src/ui/card.tsx"]).toStrictEqual([
+    "src/ui sits below src/app and can't import from it. Pass what this needs through props, or move the file up to src/app.",
+  ]);
 });
 
 test("looks past a package.json that does not sit beside the source folder", () => {
