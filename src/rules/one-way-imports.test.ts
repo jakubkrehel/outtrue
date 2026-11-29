@@ -51,3 +51,18 @@ test("puts the shared primitives folder below the components around it", () => {
 
   expect(result["src/components/billing/invoice.tsx"]).toHaveLength(0);
 });
+
+test("keeps several primitives folders on one level", () => {
+  const result = lint(
+    "one-way-imports",
+    {
+      "src/base/token.tsx": 'export const token = "token";\n',
+      "src/ui/button.tsx":
+        'import { token } from "@/base/token";\n\nexport const Button = token;\n',
+    },
+    undefined,
+    { primitives: ["src/ui", "src/base"] },
+  );
+
+  expect(result["src/ui/button.tsx"]).toHaveLength(0);
+});

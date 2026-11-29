@@ -105,3 +105,16 @@ test("fixes a length that is a step on the spacing scale", () => {
     ),
   ).toContain('className="md:p-4 -mt-0.5 text-[13px] bg-[#fff]"');
 });
+
+test("leaves a negative length for a person to rewrite", () => {
+  const code =
+    'export default function Fixture() {\n  return <div className="mt-[-16px]" />;\n}\n';
+
+  expect(fixed("no-raw-values", code)).toBe(code);
+
+  expect(
+    lint("no-raw-values", { "src/app/page.tsx": code })["src/app/page.tsx"],
+  ).toStrictEqual([
+    "mt-[-16px] hardcodes a length. Use a step from the scale, or add a token to the theme.",
+  ]);
+});

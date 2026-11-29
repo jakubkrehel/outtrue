@@ -105,7 +105,7 @@ function rawValue(
   const [, amount = "", unit] = length;
   const pixels = Number(amount) * (unit === "rem" ? 16 : 1);
   const step = pixels / spacing;
-  if (SPACING_ROOTS.has(root) && Number.isInteger(step * 4)) {
+  if (SPACING_ROOTS.has(root) && step >= 0 && Number.isInteger(step * 4)) {
     const name = pixels === 1 ? "px" : String(step);
     const replacement = token.replace(`[${value}]`, name);
     return {

@@ -11,20 +11,27 @@ export const oneWayImports = ratcheted<{
     layers: { items: { type: "string" }, type: "array" },
   },
   (file, { layers: given }, report, { alias, primitives }) => {
-    const layers = given ?? [
-      ...(primitives.length > 0 ? primitives : ["src/design-system"]),
-      "src/components",
-      "src/app",
+    const layers = given?.map((layer) => [layer]) ?? [
+      primitives.length > 0 ? primitives : ["src/design-system"],
+      ["src/components"],
+      ["src/app"],
     ];
 
-    const layerOf = (path: string) =>
-      layers.findIndex((layer) => isAtOrUnder(path, layer));
+    const layerOf = (path: string) => {
+      for (const [level, folders] of layers.entries()) {
+        const folder = folders.find((layer) => isAtOrUnder(path, layer));
+        if (folder) {
+          return { folder, level };
+        }
+      }
+      return null;
+    };
     const from = layerOf(file);
     return importVisitor(file, alias, (target, node) => {
       const to = layerOf(target);
-      if (from !== -1 && to > from) {
+      if (from && to && to.level > from.level) {
         report({
-          message: `${layers[from]} sits below ${layers[to]} and can't import from it. Pass what this needs through props, or move the file up to ${layers[to]}.`,
+          message: `${from.folder} sits below ${to.folder} and can't import from it. Pass what this needs through props, or move the file up to ${to.folder}.`,
           node,
         });
       }
