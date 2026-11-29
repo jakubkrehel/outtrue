@@ -1,14 +1,13 @@
 import { type Node } from "../lib/ast.ts";
-import { DESIGN_SYSTEM, isUnder } from "../lib/paths.ts";
+import { isUnder } from "../lib/paths.ts";
 import { ratcheted, type Visitor } from "../lib/ratchet.ts";
 
 export const wrappedLibraries = ratcheted<{
   libraries?: string[];
-  primitives?: string[];
+  primitives: string[];
 }>(
   {
     libraries: { items: { type: "string" }, type: "array" },
-    primitives: { items: { type: "string" }, type: "array" },
   },
   (
     file,
@@ -22,7 +21,7 @@ export const wrappedLibraries = ratcheted<{
         "@ark-ui/react",
         "react-aria-components",
       ],
-      primitives = [DESIGN_SYSTEM],
+      primitives,
     },
     report,
   ): Visitor => {
@@ -53,4 +52,5 @@ export const wrappedLibraries = ratcheted<{
     };
     return { ImportDeclaration: visit, ImportExpression: visit };
   },
+  { primitives: "design-system" },
 );

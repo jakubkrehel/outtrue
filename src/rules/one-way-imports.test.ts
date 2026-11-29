@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { lint } from "./rule.test-utils.ts";
+import { lint, lintBare } from "./rule.test-utils.ts";
 
 test("reports an import from a higher level", () => {
   const result = lint("one-way-imports", {
@@ -79,5 +79,20 @@ test("reads layers written as aliased prefixes", () => {
 
   expect(result["src/ui/card.tsx"]?.join("\n")).toContain(
     "src/ui sits below src/features",
+  );
+});
+
+test("reads the default layers from the folder the alias gives", () => {
+  const result = lintBare("one-way-imports", {
+    files: {
+      "app/components/pricing.tsx": 'export const Pricing = "pricing";\n',
+      "app/design-system/components/card.tsx":
+        'import { Pricing } from "@/components/pricing";\n\nexport const Card = Pricing;\n',
+    },
+    settings: { alias: { "@/": "app/" } },
+  });
+
+  expect(result["app/design-system/components/card.tsx"]?.join("\n")).toContain(
+    "app/design-system sits below app/components",
   );
 });

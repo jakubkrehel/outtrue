@@ -45,3 +45,18 @@ test("knows an icon by the library it is imported from", () => {
     lint("icon-button-label", files, { libraries: [] })["src/app/page.tsx"],
   ).toHaveLength(0);
 });
+
+test("reports an icon button whose label is empty", () => {
+  const result = lint("icon-button-label", {
+    "src/app/page.tsx":
+      'import { Button } from "@/design-system/components/button";\nimport { PlusIcon } from "@/icons";\n\nexport default function Fixture({ label }: { label: string }) {\n  return (\n    <div>\n      <Button aria-label="">\n        <PlusIcon />\n      </Button>\n      <Button aria-label="  ">\n        <PlusIcon />\n      </Button>\n      <Button aria-label={``}>\n        <PlusIcon />\n      </Button>\n      <Button aria-labelledby="">\n        <PlusIcon />\n      </Button>\n      <Button aria-label={label}>\n        <PlusIcon />\n      </Button>\n      <Button aria-label="" aria-labelledby="title">\n        <PlusIcon />\n      </Button>\n    </div>\n  );\n}\n',
+  });
+
+  expect(result["src/app/page.tsx"]).toHaveLength(4);
+
+  expect(result["src/app/page.tsx"]?.[0]).toContain("its aria-label is empty");
+
+  expect(result["src/app/page.tsx"]?.[3]).toContain(
+    "its aria-labelledby is empty",
+  );
+});

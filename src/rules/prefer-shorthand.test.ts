@@ -58,3 +58,34 @@ test("keeps the line breaks between the classes it fixes", () => {
     ),
   ).toContain('className="flex size-4\n    p-2"');
 });
+
+test("reports a square it cannot safely fix and leaves it as written", () => {
+  for (const classes of [
+    "w-card h-card",
+    "w-lh h-lh",
+    "w-sm h-sm",
+    "size-8 w-4 h-4",
+    "h-[36px] w-4 h-4",
+  ]) {
+    const code = `export default function Fixture() {\n  return <div className="${classes}" />;\n}\n`;
+
+    expect(fixed("prefer-shorthand", code)).toBe(code);
+
+    expect(
+      lint("prefer-shorthand", { "src/app/page.tsx": code })[
+        "src/app/page.tsx"
+      ]?.join("\n"),
+    ).toContain("is a square");
+  }
+});
+
+test("fixes a square of every value size- takes", () => {
+  expect(
+    fixed(
+      "prefer-shorthand",
+      'export default function Fixture() {\n  return (\n    <div className={cn("w-1/2 h-1/2", "w-[10px] h-[10px]", "w-full h-full", "w-0.5 h-0.5", "size-8 md:w-px md:h-px")} />\n  );\n}\n',
+    ),
+  ).toContain(
+    'cn("size-1/2", "size-[10px]", "size-full", "size-0.5", "size-8 md:size-px")',
+  );
+});

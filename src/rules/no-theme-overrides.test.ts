@@ -89,3 +89,16 @@ test("accepts a size with a line height or a legacy opacity", () => {
     "dark:text-white/50",
   );
 });
+
+test("leaves a shadow the theme names and reports a shadow color", () => {
+  const result = lint("no-theme-overrides", {
+    "src/app/page.tsx":
+      'export default function Fixture() {\n  return (\n    <div className="dark:shadow-custom dark:inset-shadow-card dark:shadow-lg dark:shadow-none dark:shadow-black/20 dark:shadow-zinc-900 dark:shadow-brand/50 dark:bg-zinc-900" />\n  );\n}\n',
+  });
+
+  expect(result["src/app/page.tsx"]).toHaveLength(4);
+
+  expect(result["src/app/page.tsx"]?.join("\n")).not.toContain("shadow-custom");
+
+  expect(result["src/app/page.tsx"]?.join("\n")).not.toContain("shadow-card");
+});

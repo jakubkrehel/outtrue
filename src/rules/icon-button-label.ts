@@ -1,5 +1,6 @@
 import {
   attributeName,
+  cookedOf,
   elementName,
   elementOf,
   type Node,
@@ -29,6 +30,24 @@ function isSilent(opening: Node) {
   }
   const as = stringAttribute(opening, "as");
   return typeof as === "string" && !INTERACTIVE.has(as);
+}
+
+function isEmpty(attribute: Node) {
+  const held = valueNode(attribute);
+  const value =
+    held?.type === "JSXExpressionContainer" ? held.expression : held;
+  if (value === undefined || value === null) {
+    return true;
+  }
+  if (value.type === "Literal") {
+    return typeof value.value !== "string" || value.value.trim() === "";
+  }
+  if (value.type === "TemplateLiteral" && !value.expressions?.length) {
+    return (value.quasis ?? []).every(
+      (quasi) => (cookedOf(quasi) ?? "").trim() === "",
+    );
+  }
+  return false;
 }
 
 export const iconButtonLabel = ratcheted<{
@@ -75,12 +94,14 @@ export const iconButtonLabel = ratcheted<{
           return;
         }
         const attributes = opening.attributes ?? [];
+        const given = attributes.filter((attribute) =>
+          labels.includes(attributeName(attribute) ?? ""),
+        );
         if (
           attributes.some(
-            (attribute) =>
-              attribute.type === "JSXSpreadAttribute" ||
-              labels.includes(attributeName(attribute) ?? ""),
-          )
+            (attribute) => attribute.type === "JSXSpreadAttribute",
+          ) ||
+          given.some((attribute) => !isEmpty(attribute))
         ) {
           return;
         }
@@ -102,7 +123,10 @@ export const iconButtonLabel = ratcheted<{
           );
         if (iconOnly) {
           report({
-            message: `<${name}> holds only an icon, so a screen reader has nothing to announce. Add an aria-label that names the action.`,
+            message:
+              given.length > 0
+                ? `<${name}> holds only an icon and its ${attributeName(given[0]) ?? "label"} is empty, so a screen reader has nothing to announce. Write the action in the aria-label.`
+                : `<${name}> holds only an icon, so a screen reader has nothing to announce. Add an aria-label that names the action.`,
             node: opening,
           });
         }

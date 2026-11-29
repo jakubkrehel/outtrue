@@ -1,14 +1,13 @@
 import { isPropsMember, nameOf, type Node } from "../lib/ast.ts";
-import { DESIGN_SYSTEM, isUnder } from "../lib/paths.ts";
+import { isUnder } from "../lib/paths.ts";
 import { ratcheted, type Visitor } from "../lib/ratchet.ts";
 
 export const noBooleanVariants = ratcheted<{
   names?: string[];
-  primitives?: string[];
+  primitives: string[];
 }>(
   {
     names: { items: { type: "string" }, type: "array" },
-    primitives: { items: { type: "string" }, type: "array" },
   },
   (
     file,
@@ -31,7 +30,7 @@ export const noBooleanVariants = ratcheted<{
         "lg",
         "xl",
       ],
-      primitives = [DESIGN_SYSTEM],
+      primitives,
     },
     report,
   ): Visitor => {
@@ -55,4 +54,5 @@ export const noBooleanVariants = ratcheted<{
       },
     };
   },
+  { primitives: "design-system" },
 );

@@ -8,29 +8,25 @@ import {
   utilityOf,
   variantOf,
 } from "../lib/classes.ts";
-import { DESIGN_SYSTEM, isUnder } from "../lib/paths.ts";
+import { isUnder } from "../lib/paths.ts";
 import { ratcheted, type Visitor } from "../lib/ratchet.ts";
+
+const MODIFIED = /^([^/]*)(.*)$/;
 
 export const semanticTokensOnly = ratcheted<{
   functions?: string[];
-  primitives?: string[];
+  primitives: string[];
   scales?: string[];
   suggest?: Record<string, string>;
 }>(
   {
     functions: { items: { type: "string" }, type: "array" },
-    primitives: { items: { type: "string" }, type: "array" },
     scales: { items: { type: "string" }, type: "array" },
     suggest: { additionalProperties: { type: "string" }, type: "object" },
   },
   (
     file,
-    {
-      functions = CLASS_FUNCTIONS,
-      primitives = [DESIGN_SYSTEM],
-      scales = PALETTE,
-      suggest = {},
-    },
+    { functions = CLASS_FUNCTIONS, primitives, scales = PALETTE, suggest = {} },
     report,
   ): Visitor => {
     if (isUnder(file, primitives)) {
@@ -47,7 +43,7 @@ export const semanticTokensOnly = ratcheted<{
           if (!raw.test(utility)) {
             continue;
           }
-          const [name = "", modifier = ""] = utility.split(/(?=\/)/, 2);
+          const [, name = "", modifier = ""] = MODIFIED.exec(utility) ?? [];
           const replacement = suggest[name];
           const variant = variantOf(token);
           report({
@@ -66,4 +62,5 @@ export const semanticTokensOnly = ratcheted<{
       }
     });
   },
+  { primitives: "design-system" },
 );

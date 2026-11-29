@@ -2,11 +2,12 @@ import {
   CLASS_FUNCTIONS,
   classSites,
   COLOR_ROOTS,
+  PALETTE,
   tokensOf,
   utilityOf,
-  variantOf,
+  variantsOf,
 } from "../lib/classes.ts";
-import { DESIGN_SYSTEM, isUnder } from "../lib/paths.ts";
+import { isUnder } from "../lib/paths.ts";
 import { ratcheted, type Visitor } from "../lib/ratchet.ts";
 
 const ROOTS = COLOR_ROOTS.split("|")
@@ -42,28 +43,36 @@ const NOT_A_COLOR = new RegExp(
 
 const SIDED = /^[xytrblse]-(.+)$/;
 
-function isColor(value: string, sizes: string[]) {
+const SHADOW = /^(?:inset-)?shadow$/;
+
+const NAMED_COLOR = new RegExp(
+  `^(?:(?:${PALETTE.join("|")})-\\d{2,3}|black|white|transparent|current|inherit)$`,
+);
+
+function isColor(root: string, value: string, sizes: string[]) {
   if (value.startsWith("[")) {
     return ARBITRARY_COLOR.test(value);
   }
   const plain = value.replace(/\/[^/]+$/, "");
   const unsided = SIDED.exec(plain)?.[1] ?? plain;
-  return !(
+  if (
     NOT_A_COLOR.test(plain) ||
     sizes.includes(plain) ||
     sizes.includes(unsided)
-  );
+  ) {
+    return false;
+  }
+  return !SHADOW.test(root) || plain !== value || NAMED_COLOR.test(plain);
 }
 
 export const noThemeOverrides = ratcheted<{
   functions?: string[];
-  primitives?: string[];
+  primitives: string[];
   sizes?: string[];
   variants?: string[];
 }>(
   {
     functions: { items: { type: "string" }, type: "array" },
-    primitives: { items: { type: "string" }, type: "array" },
     sizes: { items: { type: "string" }, type: "array" },
     variants: { items: { type: "string" }, type: "array" },
   },
@@ -71,7 +80,7 @@ export const noThemeOverrides = ratcheted<{
     file,
     {
       functions = CLASS_FUNCTIONS,
-      primitives = [DESIGN_SYSTEM],
+      primitives,
       sizes = ["hairline", "thin", "thick"],
       variants = ["dark"],
     },
@@ -83,11 +92,12 @@ export const noThemeOverrides = ratcheted<{
     return classSites(functions, (strings) => {
       for (const { node, text } of strings) {
         for (const token of tokensOf(text)) {
-          const theme = variantOf(token)
-            .split(":")
-            .find((variant) => variants.includes(variant));
-          const value = COLOR_UTILITY.exec(utilityOf(token))?.[2];
-          if (theme && value && isColor(value, sizes)) {
+          const theme = variantsOf(token).find((variant) =>
+            variants.includes(variant),
+          );
+          const [, root = "", value] =
+            COLOR_UTILITY.exec(utilityOf(token)) ?? [];
+          if (theme && value && isColor(root, value, sizes)) {
             report({
               message: `${token} sets a color for the ${theme} theme at the call site. Use a token that changes with the theme, or add one.`,
               node,
@@ -97,4 +107,5 @@ export const noThemeOverrides = ratcheted<{
       }
     });
   },
+  { primitives: "design-system" },
 );

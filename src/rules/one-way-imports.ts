@@ -1,9 +1,4 @@
-import {
-  DESIGN_SYSTEM,
-  folderOf,
-  importVisitor,
-  isUnder,
-} from "../lib/paths.ts";
+import { importVisitor, isUnder } from "../lib/paths.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 export const oneWayImports = ratcheted<{
@@ -16,14 +11,14 @@ export const oneWayImports = ratcheted<{
   },
   (
     file,
-    { layers: given, primitives = [DESIGN_SYSTEM] },
+    { layers: given, primitives },
     report,
-    { alias },
+    { alias, localFolder, source },
   ) => {
-    const layers = given?.map((layer) => [folderOf(layer, alias)]) ?? [
-      primitives,
-      ["src/components"],
-      ["src/app"],
+    const layers = given?.map((layer) => [localFolder(layer)]) ?? [
+      primitives ?? [source("design-system")],
+      [source("components")],
+      [source("app")],
     ];
 
     const layerOf = (path: string) => {

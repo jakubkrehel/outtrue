@@ -1,10 +1,5 @@
 import { type Node } from "../lib/ast.ts";
-import {
-  componentKey,
-  DESIGN_SYSTEM,
-  isUnder,
-  primitivesByName,
-} from "../lib/paths.ts";
+import { componentKey, isUnder, primitivesByName } from "../lib/paths.ts";
 import { ratcheted, type Visitor } from "../lib/ratchet.ts";
 
 const COMPONENT_FILE = /(?<!\.(?:test|spec|stories))\.[jt]sx$/;
@@ -14,18 +9,12 @@ const ROUTE_FILE =
 
 export const noDuplicatePrimitives = ratcheted<{
   allow?: string[];
-  primitives?: string[];
+  primitives: string[];
 }>(
   {
     allow: { items: { type: "string" }, type: "array" },
-    primitives: { items: { type: "string" }, type: "array" },
   },
-  (
-    file,
-    { allow = [], primitives = [DESIGN_SYSTEM] },
-    report,
-    { root: cwd },
-  ): Visitor => {
+  (file, { allow = [], primitives }, report, { root: cwd }): Visitor => {
     if (
       !COMPONENT_FILE.test(file) ||
       ROUTE_FILE.test(file) ||
@@ -47,4 +36,5 @@ export const noDuplicatePrimitives = ratcheted<{
       },
     };
   },
+  { primitives: "design-system" },
 );

@@ -1,6 +1,6 @@
 {
   "name": "outtrue",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "Oxlint rules that keep code on the design system: tokens, props, imports and composition.",
   "keywords": [
     "agents",
@@ -26,6 +26,7 @@
     "dist",
     "configs",
     "baseline.mjs",
+    "CHANGELOG.md",
     "OPTIONS.md"
   ],
   "type": "module",
@@ -59,7 +60,7 @@
     "vitest": "5.1.1"
   },
   "peerDependencies": {
-    "oxlint": ">=1.92.0"
+    "oxlint": ">=1.92.0 <2"
   },
   "engines": {
     "node": "^20.19.0 || >=22.12.0"

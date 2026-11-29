@@ -3,11 +3,12 @@ import { type Directive, isDisabled } from "./directives.ts";
 import {
   ALIAS,
   type Alias,
-  DESIGN_SYSTEM,
+  anchorsOf,
   folderOf,
   missingFolder,
   packageRoot,
   pathFrom,
+  sourceFolder,
 } from "./paths.ts";
 
 export interface Fixer {
@@ -38,12 +39,25 @@ interface Shared {
 
 export interface Project {
   alias: Alias;
+  localFolder: (entry: string) => string;
   root: string;
+  source: (folder: string) => string;
 }
 
 export type Visitor = Record<string, (node: Node) => void>;
 
-function resolve(context: Context) {
+const DESIGN_SYSTEM = "design-system";
+
+const said = new Set<string>();
+
+function sayOnce(notice: string) {
+  if (!said.has(notice)) {
+    said.add(notice);
+    console.warn(`outtrue: ${notice}`);
+  }
+}
+
+function resolve(context: Context, home: string | undefined) {
   const {
     baseline = {},
     primitives,
@@ -53,24 +67,54 @@ function resolve(context: Context) {
     ...(context.options[0] as object | undefined),
   } as { baseline?: Record<string, number> } & Shared;
   const alias = given.alias ?? ALIAS;
-  const folders =
-    primitives === undefined
-      ? undefined
-      : [primitives].flat().map((entry) => folderOf(entry, alias));
+  const source = (folder: string) => sourceFolder(folder, alias);
+  const written = [primitives ?? []]
+    .flat()
+    .map((entry) => folderOf(entry, alias));
+  const root = packageRoot(
+    context.cwd,
+    context.filename,
+    anchorsOf([source(DESIGN_SYSTEM), ...Object.values(alias), ...written]),
+  );
+  const nested = pathFrom(context.cwd, root);
+  const local = (folder: string) => {
+    if (!(nested && folder.startsWith(`${nested}/`))) {
+      return folder;
+    }
+    const inside = folder.slice(nested.length + 1);
+    sayOnce(
+      `${folder} is written from the repo root, which is deprecated. Folders are read from the nearest package.json, here ${nested}, so write ${inside}.`,
+    );
+    return inside;
+  };
+  const configured = primitives === undefined ? undefined : written.map(local);
+  const filled =
+    configured ?? (home === undefined ? undefined : [source(home)]);
 
   return {
     baseline,
-    options: { ...given, ...(folders && { primitives: folders }) },
-    project: { alias, root: packageRoot(context.cwd, context.filename) },
+    configured,
+    nested,
+    options: { ...given, ...(filled && { primitives: filled }) },
+    project: {
+      alias,
+      localFolder: (entry: string) => local(folderOf(entry, alias)),
+      root,
+      source,
+    },
   };
 }
 
 const warned = new Map<string, { file: string; rule: string }>();
 
-function primitivesWarning(cwd: string, folders: string[] | undefined) {
+function primitivesWarning(
+  cwd: string,
+  folders: string[] | undefined,
+  fallback: string,
+) {
   if (!folders) {
-    return missingFolder(cwd, DESIGN_SYSTEM)
-      ? `No primitives folder is set and ${DESIGN_SYSTEM} does not exist, so the rules that check primitives report nothing. Set settings["design-system"].primitives to the folder that holds yours.`
+    return missingFolder(cwd, fallback)
+      ? `No primitives folder is set and ${fallback} does not exist, so the rules that check primitives report nothing. Set settings["design-system"].primitives to the folder that holds yours.`
       : null;
   }
   const missing = folders
@@ -89,10 +133,15 @@ export function ratcheted<Options>(
     report: (report: Report) => void,
     project: Project,
   ) => Visitor,
+  defaults?: { primitives: string },
 ) {
   return {
     create(context: Context): Visitor {
-      const { baseline, options, project } = resolve(context);
+      const { baseline, configured, nested, options, project } = resolve(
+        context,
+        defaults?.primitives,
+      );
+
       const file = pathFrom(project.root, context.filename);
       const counted = pathFrom(context.cwd, context.filename);
       const allowance =
@@ -111,8 +160,12 @@ export function ratcheted<Options>(
       );
 
       const warning =
-        "primitives" in properties
-          ? primitivesWarning(project.root, options.primitives)
+        defaults && nested === ""
+          ? primitivesWarning(
+              project.root,
+              configured,
+              project.source(DESIGN_SYSTEM),
+            )
           : null;
 
       return {
@@ -169,6 +222,9 @@ export function ratcheted<Options>(
               additionalProperties: { type: "number" },
               type: "object",
             },
+            ...(defaults && {
+              primitives: { items: { type: "string" }, type: "array" },
+            }),
             ...properties,
           },
           type: "object",

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, posix } from "node:path";
 import { type Node } from "../lib/ast.ts";
-import { COMPONENTS, isUnder, SOURCE_FILE, sourceFiles } from "../lib/paths.ts";
+import { folderOf, isUnder, SOURCE_FILE, sourceFiles } from "../lib/paths.ts";
 import { ratcheted, type Visitor } from "../lib/ratchet.ts";
 
 function pascalCase(name: string) {
@@ -22,6 +22,8 @@ function mentions(text: string, name: string) {
 
 const INDEX_ENTRY = /^\s*[-*]\s+[\w<*][^:`]*:\s.*`([\w@./-]+)`\s*$/;
 
+const FILE_ENTRY = /\/|\.[jt]sx?$/;
+
 const indexes = new Map<string, string>();
 
 function readIndex(cwd: string, index: string, primitives: string[]) {
@@ -39,23 +41,23 @@ function readIndex(cwd: string, index: string, primitives: string[]) {
 export const indexInSync = ratcheted<{
   ignore?: string[];
   index?: string;
-  primitives?: string[];
+  primitives: string[];
 }>(
   {
     ignore: { items: { type: "string" }, type: "array" },
     index: { type: "string" },
-    primitives: { items: { type: "string" }, type: "array" },
   },
   (
     file,
     {
       ignore = ["\\.(?:test|spec|stories)\\.", "(?:^|/)index\\.[jt]sx?$"],
-      index = "src/design-system/INDEX.md",
-      primitives = [COMPONENTS],
+      index: given,
+      primitives,
     },
     report,
-    { root: cwd },
+    { alias, root: cwd, source },
   ): Visitor => {
+    const index = given ?? source("design-system/INDEX.md");
     if (!isUnder(file, primitives)) {
       return {};
     }
@@ -96,9 +98,18 @@ export const indexInSync = ratcheted<{
             posix.basename(candidate.replace(SOURCE_FILE, "")),
           ),
         );
+        const isFolder = (entry: string) =>
+          statSync(join(cwd, folderOf(entry, alias)), {
+            throwIfNoEntry: false,
+          })?.isDirectory() === true;
         for (const line of text.split("\n")) {
           const entry = INDEX_ENTRY.exec(line)?.[1];
-          if (entry && !names.has(posix.basename(entry))) {
+          if (
+            entry &&
+            FILE_ENTRY.test(entry) &&
+            !isFolder(entry) &&
+            !names.has(posix.basename(entry).replace(SOURCE_FILE, ""))
+          ) {
             report({
               message: `${index} lists ${entry} and no component file matches it. Remove the line or fix the path.`,
               node: program,
@@ -108,4 +119,5 @@ export const indexInSync = ratcheted<{
       },
     };
   },
+  { primitives: "design-system/components" },
 );

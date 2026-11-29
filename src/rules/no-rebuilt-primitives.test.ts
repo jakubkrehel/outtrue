@@ -77,3 +77,36 @@ test("leaves a hidden input and a status element that fills the screen", () => {
     "<input> rebuilds a primitive",
   );
 });
+
+test("names Input only for an input that takes text", () => {
+  const result = lint("no-rebuilt-primitives", {
+    "src/design-system/components/input.tsx": PRIMITIVE,
+    "src/app/page.tsx":
+      'export default function Fixture() {\n  return (\n    <form>\n      <input type="checkbox" />\n      <input type="radio" />\n      <input type="submit" />\n      <input type="range" />\n      <input type="color" />\n      <input type="text" />\n      <input type="email" />\n      <input />\n    </form>\n  );\n}\n',
+  });
+
+  expect(result["src/app/page.tsx"]).toHaveLength(3);
+});
+
+test("leaves a decorative layer that fills the screen", () => {
+  const result = lint("no-rebuilt-primitives", {
+    "src/design-system/components/dialog.tsx": PRIMITIVE,
+    "src/app/page.tsx":
+      'export default function Fixture() {\n  return (\n    <main>\n      <div aria-hidden className="fixed inset-0 bg-noise" />\n      <div className="pointer-events-none fixed inset-0" />\n      <div className="fixed inset-0 bg-black/50" />\n    </main>\n  );\n}\n',
+  });
+
+  expect(result["src/app/page.tsx"]).toHaveLength(1);
+});
+
+test("keeps an input of any type on an explicit input mapping", () => {
+  const result = lint(
+    "no-rebuilt-primitives",
+    {
+      "src/app/page.tsx":
+        'export default function Fixture() {\n  return <input type="checkbox" />;\n}\n',
+    },
+    { elements: { input: "Field" } },
+  );
+
+  expect(result["src/app/page.tsx"]?.join("\n")).toContain("Use Field.");
+});

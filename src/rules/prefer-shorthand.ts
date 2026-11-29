@@ -3,6 +3,7 @@ import {
   classSites,
   tokenFix,
   tokensOf,
+  utilityOf,
   variantOf,
 } from "../lib/classes.ts";
 import { ratcheted } from "../lib/ratchet.ts";
@@ -10,6 +11,11 @@ import { ratcheted } from "../lib/ratchet.ts";
 const SCREEN_HEIGHT = /^((?:min-|max-)?h)-screen$/;
 
 const ARBITRARY_Z = /^z-\[-?\d+\]$/;
+
+const SIZE_VALUE =
+  /^(?:\d+(?:\.\d+)?|\d+\/\d+|px|full|auto|min|max|fit|\[.+\]|\(.+\))!?$/;
+
+const SIZING = /^(?:w|h|size)-/;
 
 interface Checks {
   dvh: boolean;
@@ -25,9 +31,13 @@ function shorthands(text: string, checks: Checks) {
   const found: Shorthand[] = [];
   const widths = new Map<string, { token: string; variant: string }>();
   const heights = new Map<string, string>();
+  const sized = new Map<string, number>();
   for (const token of tokensOf(text)) {
     const variant = variantOf(token);
     const utility = token.slice(variant.length);
+    if (SIZING.test(utilityOf(token))) {
+      sized.set(variant, (sized.get(variant) ?? 0) + 1);
+    }
     const screen = SCREEN_HEIGHT.exec(utility);
     if (screen && checks.dvh) {
       found.push({
@@ -49,8 +59,11 @@ function shorthands(text: string, checks: Checks) {
     const value = key.slice(variant.length);
     const height = heights.get(key);
     if (height && value !== "screen") {
+      const safe = SIZE_VALUE.test(value) && sized.get(variant) === 2;
       found.push({
-        edits: { [height]: "", [token]: `${variant}size-${value}` },
+        ...(safe && {
+          edits: { [height]: "", [token]: `${variant}size-${value}` },
+        }),
         message: `${variant}w-${value} ${variant}h-${value} is a square. Use ${variant}size-${value}.`,
       });
     }

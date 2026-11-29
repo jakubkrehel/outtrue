@@ -1,9 +1,9 @@
-import { COMPONENTS, folderOf, importVisitor, isUnder } from "../lib/paths.ts";
+import { importVisitor, isUnder } from "../lib/paths.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 export const noCrossSurfaceImports = ratcheted<{
   composers?: string[];
-  primitives?: string[];
+  primitives: string[];
   shared?: string[];
   surfaces?: string[];
 }>(
@@ -16,21 +16,16 @@ export const noCrossSurfaceImports = ratcheted<{
   },
   (
     file,
-    {
-      composers = [],
-      primitives: [primitives = COMPONENTS] = [],
-      shared = [],
-      surfaces = ["src/components"],
-    },
+    { composers = [], primitives: [home = ""], shared = [], surfaces },
     report,
-    { alias },
+    { alias, localFolder, source },
   ) => {
+    const folders = surfaces?.map(localFolder) ?? [source("components")];
     const surfaceOf = (path: string) => {
-      if (isUnder(path, [primitives])) {
+      if (isUnder(path, [home])) {
         return null;
       }
-      for (const entry of surfaces) {
-        const folder = folderOf(entry, alias);
+      for (const folder of folders) {
         if (path.startsWith(`${folder}/`)) {
           const [surface = "", ...rest] = path
             .slice(folder.length + 1)
@@ -51,10 +46,11 @@ export const noCrossSurfaceImports = ratcheted<{
         !composers.includes(from)
       ) {
         report({
-          message: `${from} imports from ${to}. A component two parts of the product use belongs to the design system. Move it to ${primitives}, or pass it in through props.`,
+          message: `${from} imports from ${to}. A component two parts of the product use belongs to the design system. Move it to ${home}, or pass it in through props.`,
           node,
         });
       }
     });
   },
+  { primitives: "design-system/components" },
 );
