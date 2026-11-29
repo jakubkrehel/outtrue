@@ -36,7 +36,7 @@ test("lets a primitive style its own inside", () => {
 test("leaves a variant that only targets the component itself", () => {
   const result = lint("no-reach-in-selectors", {
     "src/app/page.tsx":
-      'import { Button } from "@/design-system/components/button";\n\nexport default function Fixture() {\n  return (\n    <Button className="[&:hover]:opacity-50 [&.active]:mt-2 [&[data-state=open]]:mt-2 [&:not(:disabled)]:mt-2 [&:has(>img)]:mt-2" />\n  );\n}\n',
+      'import { Button } from "@/design-system/components/button";\n\nexport default function Fixture() {\n  return (\n    <Button className="[&:hover]:opacity-50 [&.active]:mt-2 [&[data-state=open]]:mt-2 [&:not(:disabled)]:mt-2 [&:has(>img)]:mt-2 [&.is\\_active]:mt-2" />\n  );\n}\n',
   });
 
   expect(result["src/app/page.tsx"]).toHaveLength(0);

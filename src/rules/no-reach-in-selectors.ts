@@ -31,7 +31,9 @@ function reachesIn(variant: string) {
     if (selector === undefined) {
       return true;
     }
-    return selector.includes("&") && COMBINATOR.test(flattened(selector));
+    // An escaped character, such as the underscore in is\_active, is part of a name.
+    const unescaped = flattened(selector).replaceAll(/\\./g, "");
+    return selector.includes("&") && COMBINATOR.test(unescaped);
   });
 }
 
