@@ -75,3 +75,17 @@ test("reads the index beside the default folder the alias gives", () => {
     "card has no line in app/design-system/INDEX.md",
   );
 });
+
+test("only reads a line whose code span names a file as an entry", () => {
+  const result = lint("index-in-sync", {
+    "src/design-system/INDEX.md":
+      "- Button: runs an action. `components/button`\n- Package manager: `pnpm`\n- Node: `22.18`\n- Pages live in: `src/app`\n- Gone: was removed. `components/gone.tsx`\n",
+    "src/app/page.tsx": "export default function Page() {\n  return null;\n}\n",
+    "src/design-system/components/button.tsx":
+      "export default function Fixture() {\n  return <button />;\n}\n",
+  });
+
+  expect(result["src/design-system/components/button.tsx"]).toStrictEqual([
+    "src/design-system/INDEX.md lists components/gone.tsx and no component file matches it. Remove the line or fix the path.",
+  ]);
+});

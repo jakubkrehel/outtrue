@@ -47,6 +47,7 @@ Upgrading from 0.2:
 - `no-rebuilt-primitives` names `Input` only for an input that takes text, and leaves a `fixed inset-0` layer with `aria-hidden` or `pointer-events-none`.
 - `no-reach-in-selectors` leaves an arbitrary variant that targets the element itself, such as `[&:hover]` or `[&[data-state=open]]`.
 - `index-in-sync` matches an index line that names the file with its extension, such as `components/button.tsx`.
+- `index-in-sync` only reads a line as an entry when its code span names a file or a path, so `- Package manager: \`pnpm\`` in `AGENTS.md` is left. A path to a folder that exists, such as `src/app`, is left too.
 - `single-export-default` only reports a lone export it can rewrite, a plain function. `forwardRef`, `createContext`, enums, classes and values are left. It stays out of `recommended` and is on in `all`.
 - `icon-button-label` reports an icon-only button whose `aria-label` or `aria-labelledby` is empty or only spaces.
 

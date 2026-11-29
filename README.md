@@ -10,7 +10,7 @@ Read more in [Interfaces](https://interfaces.dev/?utm_source=outtrue), the first
 
 Oxlint rules that keep your code on your design system. Every error names the fix, so agents and people correct it in the same run.
 
-The rules read Tailwind v4 class names in React code, and `oxlint --fix` writes v4 names. They need Oxlint 1.92 or later, below 2.
+The rules are written for React and Tailwind v4. The class rules read Tailwind class names and `oxlint --fix` writes v4 names. The import, component and attribute rules work with any styling. Oxlint `>=1.92.0 <2` is supported.
 
 ```sh
 npm i -D oxlint outtrue
@@ -25,11 +25,40 @@ npm i -D oxlint outtrue
 
 Set `primitives` to the folder that holds yours. The default is `src/design-system`, or `@/design-system` through your `alias`. A folder that does not exist is reported as an error.
 
+## Configuration
+
+Primitives are the components the design system owns, such as `Button` and `Dialog`. `primitives` is the folder that holds them, and `alias` maps an import prefix to a folder, so `@/components/ui/button` is read as `src/components/ui/button`. The default alias is `@/` to `src/`.
+
+```json
+{
+  "extends": ["./node_modules/outtrue/configs/recommended.json"],
+  "settings": {
+    "design-system": {
+      "alias": { "~/": "app/" },
+      "primitives": "~/components/ui"
+    }
+  }
+}
+```
+
+Folders are read from the nearest `package.json`, so in a monorepo linted from its root one setting covers every package:
+
+```json
+{
+  "extends": ["./node_modules/outtrue/configs/recommended.json"],
+  "settings": { "design-system": { "primitives": "src/components/ui" } }
+}
+```
+
+That is `apps/web/src/components/ui` for `apps/web` and `apps/docs/src/components/ui` for `apps/docs`. A folder written from the repo root, such as `apps/web/src/components/ui`, still works and prints a deprecation notice once.
+
+To adopt the rules in a codebase that already breaks them, `withBaseline` records the current violations so only new ones fail. It goes in `oxlint.config.ts`, which needs Node 22.18 or later. See [OPTIONS.md](OPTIONS.md#existing-codebases).
+
 There are three configs. `base` has the three rules to start with, `recommended` adds twelve more and `all` turns on all twenty-four.
 
 Current list of rules:
 
-- `no-raw-values`: hardcoded lengths and colors in classes, attributes and inline styles.
+- `no-raw-values`: hardcoded lengths and colors in classes, attributes and inline styles. A color in a `data-*` attribute counts too, since it skips the tokens the same way.
 - `layout-only-classname`: a `className` that restyles a primitive instead of placing it.
 - `one-way-imports`: an import from a level above.
 - `no-rebuilt-primitives`: a raw `<button>`, `<input>` or hand-built overlay where a primitive exists.
@@ -52,7 +81,7 @@ Current list of rules:
 - `classname-passthrough`: a primitive that accepts `className` and never applies it.
 - `no-important`: the `!` modifier.
 - `no-inline-style`: a fixed value in a `style` object.
-- `single-export-default`: a lone function component not written as `export default function`. Only in `all`.
+- `single-export-default`: a lone function component not written as `export default function`, so each component file has one import shape. A convention rather than a rule of React, so it is only in `all`.
 
 Every rule has options for your folders, names and exceptions. They are in [OPTIONS.md](OPTIONS.md), along with how to adopt the rules in a codebase that already breaks them.
 
