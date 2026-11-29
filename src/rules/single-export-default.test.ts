@@ -56,3 +56,24 @@ test("still reports a lone arrow component or one exported by name", () => {
 
   expect(result["src/components/plain.tsx"]).toHaveLength(1);
 });
+
+test("counts an enum or a namespace beside a component as another export", () => {
+  const result = lint("single-export-default", {
+    "src/components/card.tsx":
+      "export enum Size {\n  Small,\n  Large,\n}\n\nexport function Card() {\n  return <div />;\n}\n",
+    "src/components/constant.tsx":
+      "export const enum Tone {\n  Light,\n}\n\nexport function Badge() {\n  return <div />;\n}\n",
+    "src/components/panel.tsx":
+      "export namespace Panel {\n  export const gap = 4;\n}\n\nexport function Frame() {\n  return <div />;\n}\n",
+    "src/components/ambient.tsx":
+      "export declare namespace Globals {\n  const gap: number;\n}\n\nexport declare enum Mode {\n  On,\n}\n\nexport function Shell() {\n  return <div />;\n}\n",
+  });
+
+  expect(result["src/components/card.tsx"]).toHaveLength(0);
+
+  expect(result["src/components/constant.tsx"]).toHaveLength(0);
+
+  expect(result["src/components/panel.tsx"]).toHaveLength(0);
+
+  expect(result["src/components/ambient.tsx"]).toHaveLength(1);
+});

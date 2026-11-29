@@ -5,9 +5,7 @@ const COMPONENT_FILE = /\.[jt]sx$/;
 
 const TYPE_DECLARATIONS = new Set([
   "TSDeclareFunction",
-  "TSEnumDeclaration",
   "TSInterfaceDeclaration",
-  "TSModuleDeclaration",
   "TSTypeAliasDeclaration",
 ]);
 
@@ -71,6 +69,7 @@ export const singleExportDefault = ratcheted<Record<string, never>>(
         const { declaration } = node;
         if (
           node.exportKind === "type" ||
+          declaration?.declare === true ||
           TYPE_DECLARATIONS.has(declaration?.type ?? "")
         ) {
           return;

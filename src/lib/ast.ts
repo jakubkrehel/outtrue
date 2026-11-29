@@ -7,6 +7,7 @@ export interface Node {
   children?: Node[];
   consequent?: Node;
   declaration?: Node;
+  declare?: boolean;
   declarations?: Node[];
   elements?: (Node | null)[];
   exported?: Node;
