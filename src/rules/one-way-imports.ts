@@ -1,25 +1,34 @@
-import { importVisitor } from "../lib/classes.ts";
-import { isAtOrUnder } from "../lib/paths.ts";
+import {
+  DESIGN_SYSTEM,
+  folderOf,
+  importVisitor,
+  isUnder,
+} from "../lib/paths.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 export const oneWayImports = ratcheted<{
-  alias?: Record<string, string>;
   layers?: string[];
+  primitives?: string[];
 }>(
   {
     alias: { additionalProperties: { type: "string" }, type: "object" },
     layers: { items: { type: "string" }, type: "array" },
   },
-  (file, { layers: given }, report, { alias, primitives }) => {
-    const layers = given?.map((layer) => [layer]) ?? [
-      primitives.length > 0 ? primitives : ["src/design-system"],
+  (
+    file,
+    { layers: given, primitives = [DESIGN_SYSTEM] },
+    report,
+    { alias },
+  ) => {
+    const layers = given?.map((layer) => [folderOf(layer, alias)]) ?? [
+      primitives,
       ["src/components"],
       ["src/app"],
     ];
 
     const layerOf = (path: string) => {
       for (const [level, folders] of layers.entries()) {
-        const folder = folders.find((layer) => isAtOrUnder(path, layer));
+        const folder = folders.find((layer) => isUnder(path, [layer]));
         if (folder) {
           return { folder, level };
         }

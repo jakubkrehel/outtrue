@@ -51,18 +51,16 @@ test("a violation silenced by a comment does not count against the baseline", ()
 });
 
 test("reads folders from the nearest package.json when linting from above it", () => {
-  const result = lintBare(
-    "wrapped-libraries",
-    {
+  const result = lintBare("wrapped-libraries", {
+    files: {
       "apps/web/package.json": "{}",
       "apps/web/src/app/page.tsx":
         'import { Slot } from "@radix-ui/react-slot";\n\nexport default Slot;\n',
       "apps/web/src/components/ui/button.tsx":
         'import { Slot } from "@radix-ui/react-slot";\n\nexport default Slot;\n',
     },
-    undefined,
-    { primitives: "src/components/ui" },
-  );
+    settings: { primitives: "src/components/ui" },
+  });
 
   expect(result["apps/web/src/components/ui/button.tsx"]).toHaveLength(0);
 
@@ -70,15 +68,14 @@ test("reads folders from the nearest package.json when linting from above it", (
 });
 
 test("keys the baseline by the path from where the linter runs", () => {
-  const result = lintBare(
-    "no-important",
-    {
+  const result = lintBare("no-important", {
+    files: {
       "apps/web/package.json": "{}",
       "apps/web/src/app/page.tsx":
         'export default function Fixture() {\n  return <div className="!mt-0" />;\n}\n',
     },
-    { baseline: { "apps/web/src/app/page.tsx": 1 } },
-  );
+    options: { baseline: { "apps/web/src/app/page.tsx": 1 } },
+  });
 
   expect(result["apps/web/src/app/page.tsx"]).toHaveLength(0);
 });

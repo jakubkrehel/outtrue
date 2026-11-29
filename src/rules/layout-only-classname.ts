@@ -9,10 +9,10 @@ import {
   classAttribute,
   classStrings,
   PLACEMENT_ROOTS,
-  primitiveImports,
   tokensOf,
   utilityOf,
 } from "../lib/classes.ts";
+import { COMPONENTS, importedFrom } from "../lib/paths.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 const LAYOUT_ROOTS = [
@@ -36,7 +36,6 @@ const LAYOUT = new RegExp(
 );
 
 export const layoutOnlyClassName = ratcheted<{
-  alias?: Record<string, string>;
   allow?: string[];
   allowFor?: Record<string, string[]>;
   primitives?: string[];
@@ -52,11 +51,7 @@ export const layoutOnlyClassName = ratcheted<{
   },
   (
     file,
-    {
-      allow = [],
-      allowFor = {},
-      primitives = ["src/design-system/components"],
-    },
+    { allow = [], allowFor = {}, primitives = [COMPONENTS] },
     report,
     { alias },
   ) => {
@@ -67,7 +62,7 @@ export const layoutOnlyClassName = ratcheted<{
         patterns.map((pattern) => new RegExp(pattern)),
       ]),
     );
-    const { collect, sources } = primitiveImports(primitives, file, alias);
+    const { collect, sources } = importedFrom(primitives, file, alias);
     return {
       ImportDeclaration: collect,
       JSXOpeningElement(node: Node) {

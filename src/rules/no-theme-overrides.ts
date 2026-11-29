@@ -6,7 +6,7 @@ import {
   utilityOf,
   variantOf,
 } from "../lib/classes.ts";
-import { isUnder } from "../lib/paths.ts";
+import { DESIGN_SYSTEM, isUnder } from "../lib/paths.ts";
 import { ratcheted, type Visitor } from "../lib/ratchet.ts";
 
 const ROOTS = COLOR_ROOTS.split("|")
@@ -71,7 +71,7 @@ export const noThemeOverrides = ratcheted<{
     file,
     {
       functions = CLASS_FUNCTIONS,
-      primitives = ["src/design-system"],
+      primitives = [DESIGN_SYSTEM],
       sizes = ["hairline", "thin", "thick"],
       variants = ["dark"],
     },

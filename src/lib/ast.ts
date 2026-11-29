@@ -133,3 +133,14 @@ export function stringAttribute(opening: Node, name: string) {
     ? value.value
     : null;
 }
+
+export function innerRange(node: Node, text: string) {
+  const [start, end] = node.range ?? [];
+
+  return node.type === "Literal" &&
+    start !== undefined &&
+    end !== undefined &&
+    end - start === text.length + 2
+    ? ([start + 1, end - 1] as const)
+    : undefined;
+}

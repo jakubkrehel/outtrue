@@ -35,18 +35,23 @@ export function lint(
         typeof entry === "string" && !entry.startsWith("@"),
     );
 
-  return lintBare(rule, files, options, settings, [
-    "src/design-system/components",
-    ...configured,
-  ]);
+  return lintBare(rule, {
+    files,
+    folders: ["src/design-system/components", ...configured],
+    options,
+    settings,
+  });
 }
 
-interface Fixture {
-  args?: string[];
+interface Project {
   files: Record<string, string>;
   folders?: string[];
-  rules: Record<string, unknown>;
   settings?: Record<string, unknown> | undefined;
+}
+
+interface Fixture extends Project {
+  args?: string[];
+  rules: Record<string, unknown>;
 }
 
 export function oxlint<Result>(
@@ -118,16 +123,16 @@ export function oxlint<Result>(
 
 export function lintBare(
   rule: string,
-  files: Record<string, string>,
-  options?: Record<string, unknown>,
-  settings?: Record<string, unknown>,
-  folders: string[] = [],
+  {
+    options,
+    ...project
+  }: Project & { options?: Record<string, unknown> | undefined },
 ) {
   return oxlint(
-    { files, folders, rules: { [rule]: options }, settings },
+    { ...project, rules: { [rule]: options } },
     (_directory, diagnostics) => {
       const messages: Record<string, string[]> = Object.fromEntries(
-        Object.keys(files).map((path) => [path, []]),
+        Object.keys(project.files).map((path) => [path, []]),
       );
 
       for (const { code, filename, message } of diagnostics) {

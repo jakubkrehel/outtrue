@@ -82,3 +82,18 @@ test("accepts a primitives folder written with a trailing slash", () => {
 
   expect(result["src/components/billing/invoice.tsx"]).toHaveLength(0);
 });
+
+test("reads surfaces written as an aliased prefix", () => {
+  const result = lint(
+    "no-cross-surface-imports",
+    {
+      "src/features/article/layout.tsx":
+        'import { Checkout } from "@/features/billing/checkout";\n\nexport const Layout = Checkout;\n',
+    },
+    { surfaces: ["@/features/"] },
+  );
+
+  expect(result["src/features/article/layout.tsx"]?.join("\n")).toContain(
+    "article imports from billing",
+  );
+});

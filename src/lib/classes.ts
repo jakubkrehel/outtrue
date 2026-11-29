@@ -1,11 +1,11 @@
 import {
   cookedOf,
+  innerRange,
   isClassAttribute,
   nameOf,
   type Node,
   valueNode,
 } from "./ast.ts";
-import { type Alias, isAtOrUnder, resolveImport } from "./paths.ts";
 import { type Fixer, type Visitor } from "./ratchet.ts";
 
 export interface ClassString {
@@ -162,17 +162,6 @@ export function tokensOf(text: string) {
   return text.split(/\s+/).filter(Boolean);
 }
 
-export function innerRange(node: Node, text: string) {
-  const [start, end] = node.range ?? [];
-
-  return node.type === "Literal" &&
-    start !== undefined &&
-    end !== undefined &&
-    end - start === text.length + 2
-    ? ([start + 1, end - 1] as const)
-    : undefined;
-}
-
 export function tokenFix(
   { node, text }: ClassString,
   edits: Record<string, string>,
@@ -244,59 +233,6 @@ export function classSites(
     Program(program: Node) {
       constants = moduleConstants(program);
     },
-  };
-}
-
-export function primitiveImports(
-  folders: string[],
-  file: string,
-  alias: Alias,
-) {
-  const sources = new Map<string, string>();
-  const isPrimitive = (source: string) => {
-    if (folders.some((folder) => source.startsWith(folder))) {
-      return true;
-    }
-    const target = resolveImport(file, source, alias);
-    return (
-      target !== null && folders.some((folder) => isAtOrUnder(target, folder))
-    );
-  };
-  return {
-    collect(node: Node) {
-      const source = node.source?.value;
-      if (typeof source !== "string" || !isPrimitive(source)) {
-        return;
-      }
-      for (const specifier of node.specifiers ?? []) {
-        const local = nameOf(specifier.local);
-        if (local) {
-          sources.set(local, source);
-        }
-      }
-    },
-    sources,
-  };
-}
-
-export function importVisitor(
-  file: string,
-  alias: Record<string, string>,
-  check: (target: string, node: Node) => void,
-): Visitor {
-  const visit = (node: Node) => {
-    const source = node.source?.value;
-    const target =
-      typeof source === "string" ? resolveImport(file, source, alias) : null;
-    if (target) {
-      check(target, node.source ?? node);
-    }
-  };
-  return {
-    ExportAllDeclaration: visit,
-    ExportNamedDeclaration: visit,
-    ImportDeclaration: visit,
-    ImportExpression: visit,
   };
 }
 

@@ -8,8 +8,9 @@ const files = {
 };
 
 test("says so when the primitives folder it was given does not exist", () => {
-  const result = lintBare("layout-only-classname", files, undefined, {
-    primitives: "src/componets/ui",
+  const result = lintBare("layout-only-classname", {
+    files,
+    settings: { primitives: "src/componets/ui" },
   });
 
   expect(result["src/app/page.tsx"]).toHaveLength(1);
@@ -20,7 +21,7 @@ test("says so when the primitives folder it was given does not exist", () => {
 });
 
 test("says so when no folder is set and the default one is missing", () => {
-  const result = lintBare("layout-only-classname", files);
+  const result = lintBare("layout-only-classname", { files });
 
   expect(result["src/app/page.tsx"]?.join("\n")).toContain(
     "No primitives folder is set and src/design-system does not exist",
@@ -28,13 +29,11 @@ test("says so when no folder is set and the default one is missing", () => {
 });
 
 test("resolves an aliased folder before looking for it", () => {
-  const result = lintBare(
-    "layout-only-classname",
+  const result = lintBare("layout-only-classname", {
     files,
-    { primitives: ["@/components/ui/"] },
-    undefined,
-    ["src/components/ui"],
-  );
+    folders: ["src/components/ui"],
+    options: { primitives: ["@/components/ui/"] },
+  });
 
   expect(result["src/app/page.tsx"]).toHaveLength(1);
 
@@ -44,20 +43,19 @@ test("resolves an aliased folder before looking for it", () => {
 });
 
 test("leaves a package prefix alone", () => {
-  const result = lintBare(
-    "layout-only-classname",
-    {
+  const result = lintBare("layout-only-classname", {
+    files: {
       "src/app/page.tsx":
         'import { Button } from "@acme/ui/button";\n\nexport default function Fixture() {\n  return <Button className="mt-4" />;\n}\n',
     },
-    { primitives: ["@acme/ui/"] },
-  );
+    options: { primitives: ["@acme/ui/"] },
+  });
 
   expect(result["src/app/page.tsx"]).toHaveLength(0);
 });
 
 test("stays quiet for a rule that does not read primitives", () => {
-  const result = lintBare("no-important", files);
+  const result = lintBare("no-important", { files });
 
   expect(result["src/app/page.tsx"]).toHaveLength(0);
 });

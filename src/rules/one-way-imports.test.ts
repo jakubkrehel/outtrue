@@ -66,3 +66,18 @@ test("keeps several primitives folders on one level", () => {
 
   expect(result["src/ui/button.tsx"]).toHaveLength(0);
 });
+
+test("reads layers written as aliased prefixes", () => {
+  const result = lint(
+    "one-way-imports",
+    {
+      "src/ui/card.tsx":
+        'import { Pricing } from "@/features/pricing";\n\nexport const Card = Pricing;\n',
+    },
+    { layers: ["@/ui/", "@/features/"] },
+  );
+
+  expect(result["src/ui/card.tsx"]?.join("\n")).toContain(
+    "src/ui sits below src/features",
+  );
+});

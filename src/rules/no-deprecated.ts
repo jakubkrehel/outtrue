@@ -2,9 +2,9 @@ import {
   attributeName,
   elementName,
   elementOf,
+  innerRange,
   type Node,
 } from "../lib/ast.ts";
-import { innerRange } from "../lib/classes.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 export const noDeprecated = ratcheted<{

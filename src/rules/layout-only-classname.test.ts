@@ -154,3 +154,16 @@ test("reads a primitive imported from the folder's index", () => {
     "bg-red-500 restyles the component",
   );
 });
+
+test("leaves a package whose name only starts like the primitives package", () => {
+  const result = lint(
+    "layout-only-classname",
+    {
+      "src/app/page.tsx":
+        'import { Chart } from "@acme/ui-extras";\n\nexport default function Fixture() {\n  return <Chart className="bg-red-500" />;\n}\n',
+    },
+    { primitives: ["@acme/ui/"] },
+  );
+
+  expect(result["src/app/page.tsx"]).toHaveLength(0);
+});

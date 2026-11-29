@@ -8,7 +8,7 @@ import {
   utilityOf,
   variantOf,
 } from "../lib/classes.ts";
-import { isUnder } from "../lib/paths.ts";
+import { DESIGN_SYSTEM, isUnder } from "../lib/paths.ts";
 import { ratcheted, type Visitor } from "../lib/ratchet.ts";
 
 export const semanticTokensOnly = ratcheted<{
@@ -27,7 +27,7 @@ export const semanticTokensOnly = ratcheted<{
     file,
     {
       functions = CLASS_FUNCTIONS,
-      primitives = ["src/design-system"],
+      primitives = [DESIGN_SYSTEM],
       scales = PALETTE,
       suggest = {},
     },

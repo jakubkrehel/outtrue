@@ -3,6 +3,7 @@ import { type Directive, isDisabled } from "./directives.ts";
 import {
   ALIAS,
   type Alias,
+  DESIGN_SYSTEM,
   folderOf,
   missingFolder,
   packageRoot,
@@ -37,42 +38,42 @@ interface Shared {
 
 export interface Project {
   alias: Alias;
-  primitives: string[];
   root: string;
 }
 
 export type Visitor = Record<string, (node: Node) => void>;
 
-const SHARED = ["alias", "functions", "primitives"] as const;
+function resolve(context: Context) {
+  const {
+    baseline = {},
+    primitives,
+    ...given
+  } = {
+    ...(context.settings?.["design-system"] as Shared | undefined),
+    ...(context.options[0] as object | undefined),
+  } as { baseline?: Record<string, number> } & Shared;
+  const alias = given.alias ?? ALIAS;
+  const folders =
+    primitives === undefined
+      ? undefined
+      : [primitives].flat().map((entry) => folderOf(entry, alias));
 
-function sharedOptions(shared: Shared, properties: Record<string, unknown>) {
-  return Object.fromEntries(
-    SHARED.filter((key) => shared[key] && key in properties).map((key) => [
-      key,
-      shared[key],
-    ]),
-  ) as Shared;
+  return {
+    baseline,
+    options: { ...given, ...(folders && { primitives: folders }) },
+    project: { alias, root: packageRoot(context.cwd, context.filename) },
+  };
 }
-
-const DEFAULT_ROOT = "src/design-system";
 
 const warned = new Map<string, { file: string; rule: string }>();
 
-function primitivesWarning(
-  cwd: string,
-  properties: Record<string, unknown>,
-  options: Shared,
-) {
-  if (!("primitives" in properties)) {
-    return null;
-  }
-  if (!options.primitives) {
-    return missingFolder(cwd, DEFAULT_ROOT)
-      ? `No primitives folder is set and ${DEFAULT_ROOT} does not exist, so the rules that check primitives report nothing. Set settings["design-system"].primitives to the folder that holds yours.`
+function primitivesWarning(cwd: string, folders: string[] | undefined) {
+  if (!folders) {
+    return missingFolder(cwd, DESIGN_SYSTEM)
+      ? `No primitives folder is set and ${DESIGN_SYSTEM} does not exist, so the rules that check primitives report nothing. Set settings["design-system"].primitives to the folder that holds yours.`
       : null;
   }
-  const missing = [options.primitives]
-    .flat()
+  const missing = folders
     .map((folder) => missingFolder(cwd, folder))
     .find(Boolean);
   return missing
@@ -91,26 +92,8 @@ export function ratcheted<Options>(
 ) {
   return {
     create(context: Context): Visitor {
-      const shared = (context.settings?.["design-system"] ?? {}) as Shared;
-      const { baseline = {}, ...given } = {
-        ...sharedOptions(shared, properties),
-        ...(context.options[0] as object | undefined),
-      } as { baseline?: Record<string, number> } & Shared;
-      const alias = given.alias ?? shared.alias ?? ALIAS;
-      const foldersOf = (entries: string | string[] | undefined) =>
-        [entries ?? []].flat().map((entry) => folderOf(entry, alias));
-      const folders = foldersOf(given.primitives);
-      const [folder] = folders;
-      const takesOne =
-        (properties["primitives"] as { type?: string } | undefined)?.type ===
-        "string";
-      const options =
-        folder === undefined
-          ? given
-          : { ...given, primitives: takesOne ? folder : folders };
-
-      const root = packageRoot(context.cwd, context.filename);
-      const file = pathFrom(root, context.filename);
+      const { baseline, options, project } = resolve(context);
+      const file = pathFrom(project.root, context.filename);
       const counted = pathFrom(context.cwd, context.filename);
       const allowance =
         process.env["OUTTRUE_BASELINE"] === "off"
@@ -124,10 +107,13 @@ export function ratcheted<Options>(
         (report) => {
           reports.push(report);
         },
-        { alias, primitives: foldersOf(shared.primitives), root },
+        project,
       );
 
-      const warning = primitivesWarning(root, properties, options);
+      const warning =
+        "primitives" in properties
+          ? primitivesWarning(project.root, options.primitives)
+          : null;
 
       return {
         ...visitor,

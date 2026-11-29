@@ -4,6 +4,7 @@
 
 - Folders are read from the nearest `package.json` at or below the directory Oxlint runs in, so a monorepo linted from its root works. Baseline keys stay relative to where Oxlint runs.
 - The shared `primitives` setting can be an aliased import prefix such as `@/components/ui/` for every rule, and `settings["design-system"].alias` sets the alias once.
+- `layers` in `one-way-imports` and `surfaces` in `no-cross-surface-imports` can be written as an aliased import prefix or with a trailing slash, like `primitives`.
 - `one-way-imports` puts the shared primitives folder below `src/components` and `src/app` when `layers` is not set.
 - `layout-only-classname`, `no-reach-in-selectors` and `complete-composition` know a primitive imported from the folder's index, such as `@/components/ui`.
 - A violation silenced with an `oxlint-disable` comment no longer counts against the file's baseline.

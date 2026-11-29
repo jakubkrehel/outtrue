@@ -1,9 +1,24 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
-import { dirname, isAbsolute, join, posix, relative, sep } from "node:path";
+import {
+  dirname,
+  isAbsolute,
+  join,
+  posix,
+  relative,
+  resolve,
+  sep,
+} from "node:path";
+
+import { nameOf, type Node } from "./ast.ts";
+import { type Visitor } from "./ratchet.ts";
 
 export type Alias = Record<string, string>;
 
 export const ALIAS: Alias = { "@/": "src/" };
+
+export const DESIGN_SYSTEM = "src/design-system";
+
+export const COMPONENTS = `${DESIGN_SYSTEM}/components`;
 
 function aliased(path: string, alias: Alias) {
   const prefix = Object.keys(alias).find((key) => path.startsWith(key));
@@ -20,56 +35,89 @@ export function folderOf(entry: string, alias: Alias) {
   return (aliased(entry, alias) ?? entry).replace(/\/$/, "");
 }
 
-export function isAtOrUnder(path: string, folder: string) {
-  return path === folder || path.startsWith(`${folder}/`);
+export function isUnder(path: string, folders: string[]) {
+  return folders.some(
+    (folder) => path === folder || path.startsWith(`${folder}/`),
+  );
 }
 
-export function isUnder(file: string, folders: string[]) {
-  return folders.some((folder) => file.startsWith(`${folder}/`));
+export function importedFrom(folders: string[], file: string, alias: Alias) {
+  const sources = new Map<string, string>();
+  const matches = (source: string) => {
+    const target = resolveImport(file, source, alias);
+    return (
+      isUnder(source, folders) || (target !== null && isUnder(target, folders))
+    );
+  };
+  return {
+    collect(node: Node) {
+      const source = node.source?.value;
+      if (typeof source !== "string" || !matches(source)) {
+        return;
+      }
+      for (const specifier of node.specifiers ?? []) {
+        const local = nameOf(specifier.local);
+        if (local) {
+          sources.set(local, source);
+        }
+      }
+    },
+    sources,
+  };
+}
+
+export function importVisitor(
+  file: string,
+  alias: Alias,
+  check: (target: string, node: Node) => void,
+): Visitor {
+  const visit = (node: Node) => {
+    const source = node.source?.value;
+    const target =
+      typeof source === "string" ? resolveImport(file, source, alias) : null;
+    if (target) {
+      check(target, node.source ?? node);
+    }
+  };
+  return {
+    ExportAllDeclaration: visit,
+    ExportNamedDeclaration: visit,
+    ImportDeclaration: visit,
+    ImportExpression: visit,
+  };
 }
 
 export function pathFrom(folder: string, filename: string) {
   return relative(folder, filename).split(sep).join("/");
 }
 
+// A package.json rarely appears mid-session, so unlike the primitives listing this is never re-read.
 const roots = new Map<string, string>();
 
+function nearestPackage(top: string, folder: string): string {
+  const parent = dirname(folder);
+  if (folder === top || parent === folder) {
+    return top;
+  }
+  const known = roots.get(folder);
+  if (known) {
+    return known;
+  }
+  const root = existsSync(join(folder, "package.json"))
+    ? folder
+    : nearestPackage(top, parent);
+  roots.set(folder, root);
+  return root;
+}
+
 export function packageRoot(cwd: string, filename: string) {
-  const start = dirname(filename);
-  const inside = relative(cwd, start);
+  const top = resolve(cwd);
+  const folder = resolve(dirname(filename));
+  const inside = relative(top, folder);
 
-  if (inside.startsWith("..") || isAbsolute(inside)) {
-    return cwd;
-  }
-
-  const visited: string[] = [];
-  let found = cwd;
-
-  for (
-    let folder = start;
-    folder.length > cwd.length;
-    folder = dirname(folder)
-  ) {
-    const known = roots.get(folder);
-
-    if (known) {
-      found = known;
-      break;
-    }
-
-    visited.push(folder);
-
-    if (existsSync(join(folder, "package.json"))) {
-      found = folder;
-      break;
-    }
-  }
-
-  for (const folder of visited) {
-    roots.set(folder, found);
-  }
-
-  return found;
+  return inside.startsWith("..") || isAbsolute(inside)
+    ? top
+    : nearestPackage(top, folder);
 }
 
 export const SOURCE_FILE = /\.(?:tsx?|jsx?)$/;
