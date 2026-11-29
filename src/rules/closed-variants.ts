@@ -1,5 +1,5 @@
 import { isPropsMember, nameOf, type Node } from "../lib/ast.ts";
-import { DESIGN_SYSTEM, isUnder } from "../lib/paths.ts";
+import { isUnder } from "../lib/paths.ts";
 import { ratcheted, type Visitor } from "../lib/ratchet.ts";
 
 function isOpenType(node: Node | undefined): boolean {
@@ -31,9 +31,11 @@ export const closedVariants = ratcheted<{
   },
   (
     file,
-    { primitives = [DESIGN_SYSTEM], props = ["variant", "size"] },
+    { primitives: configured, props = ["variant", "size"] },
     report,
+    { designSystem },
   ): Visitor => {
+    const primitives = configured ?? [designSystem];
     if (!isUnder(file, primitives)) {
       return {};
     }

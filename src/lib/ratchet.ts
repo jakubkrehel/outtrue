@@ -3,7 +3,8 @@ import { type Directive, isDisabled } from "./directives.ts";
 import {
   ALIAS,
   type Alias,
-  DESIGN_SYSTEM,
+  anchorsOf,
+  designSystem,
   folderOf,
   missingFolder,
   packageRoot,
@@ -38,6 +39,9 @@ interface Shared {
 
 export interface Project {
   alias: Alias;
+  components: string;
+  designSystem: string;
+  folder: (entry: string) => string;
   root: string;
 }
 
@@ -53,24 +57,56 @@ function resolve(context: Context) {
     ...(context.options[0] as object | undefined),
   } as { baseline?: Record<string, number> } & Shared;
   const alias = given.alias ?? ALIAS;
-  const folders =
-    primitives === undefined
-      ? undefined
-      : [primitives].flat().map((entry) => folderOf(entry, alias));
+  const entries = [primitives ?? []].flat();
+  const root = packageRoot(
+    context.cwd,
+    context.filename,
+    anchorsOf([
+      ...Object.values(alias),
+      ...entries.map((entry) => folderOf(entry, alias)),
+    ]),
+  );
+  const nested = pathFrom(context.cwd, root);
+  const deprecated = new Set<string>();
+  // 0.2 read folders from where Oxlint runs, so one written that way still resolves.
+  const folder = (entry: string) => {
+    const written = folderOf(entry, alias);
+    if (!(nested && written.startsWith(`${nested}/`))) {
+      return written;
+    }
+    const local = written.slice(nested.length + 1);
+    deprecated.add(
+      `${written} is written from the repo root, which is deprecated. Folders are read from the nearest package.json, here ${nested}, so write ${local}.`,
+    );
+    return local;
+  };
+  const folders = primitives === undefined ? undefined : entries.map(folder);
+  const system = designSystem(alias);
 
   return {
     baseline,
+    deprecated,
     options: { ...given, ...(folders && { primitives: folders }) },
-    project: { alias, root: packageRoot(context.cwd, context.filename) },
+    project: {
+      alias,
+      components: `${system}/components`,
+      designSystem: system,
+      folder,
+      root,
+    },
   };
 }
 
 const warned = new Map<string, { file: string; rule: string }>();
 
-function primitivesWarning(cwd: string, folders: string[] | undefined) {
+function primitivesWarning(
+  cwd: string,
+  folders: string[] | undefined,
+  fallback: string,
+) {
   if (!folders) {
-    return missingFolder(cwd, DESIGN_SYSTEM)
-      ? `No primitives folder is set and ${DESIGN_SYSTEM} does not exist, so the rules that check primitives report nothing. Set settings["design-system"].primitives to the folder that holds yours.`
+    return missingFolder(cwd, fallback)
+      ? `No primitives folder is set and ${fallback} does not exist, so the rules that check primitives report nothing. Set settings["design-system"].primitives to the folder that holds yours.`
       : null;
   }
   const missing = folders
@@ -92,7 +128,13 @@ export function ratcheted<Options>(
 ) {
   return {
     create(context: Context): Visitor {
-      const { baseline, options, project } = resolve(context);
+      const takesPrimitives = "primitives" in properties;
+      const { baseline, deprecated, options, project } = resolve(context);
+
+      if (!takesPrimitives) {
+        deprecated.clear();
+      }
+
       const file = pathFrom(project.root, context.filename);
       const counted = pathFrom(context.cwd, context.filename);
       const allowance =
@@ -110,9 +152,14 @@ export function ratcheted<Options>(
         project,
       );
 
+      // A package of a monorepo that has no primitives folder is not a mistake.
       const warning =
-        "primitives" in properties
-          ? primitivesWarning(project.root, options.primitives)
+        takesPrimitives && file === counted
+          ? primitivesWarning(
+              project.root,
+              options.primitives,
+              project.designSystem,
+            )
           : null;
 
       return {
@@ -120,20 +167,21 @@ export function ratcheted<Options>(
         Program(program) {
           visitor["Program"]?.(program);
 
-          if (!warning) {
-            return;
-          }
+          for (const notice of [...deprecated, ...(warning ? [warning] : [])]) {
+            // An editor lints in one long process, so the warning stays on the file and rule it first landed on.
+            const holder = warned.get(notice) ?? {
+              file: context.filename,
+              rule: context.id,
+            };
 
-          // An editor lints in one long process, so the warning stays on the file and rule it first landed on.
-          const holder = warned.get(warning) ?? {
-            file: context.filename,
-            rule: context.id,
-          };
+            warned.set(notice, holder);
 
-          warned.set(warning, holder);
-
-          if (holder.file === context.filename && holder.rule === context.id) {
-            context.report({ message: warning, node: program });
+            if (
+              holder.file === context.filename &&
+              holder.rule === context.id
+            ) {
+              context.report({ message: notice, node: program });
+            }
           }
         },
         "Program:exit"(program) {

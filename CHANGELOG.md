@@ -1,6 +1,16 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
+
+2026-11-28
+
+Upgrading from 0.2:
+
+- Regenerate the baseline with `OUTTRUE_BASELINE=off npx oxlint -f json . | npx outtrue-baseline <file>`. Silenced violations no longer count and more cases are recognized, so a 0.2 baseline can be above the real count, and a file under its count fails.
+- Folders are now read from the nearest `package.json`, not from where Oxlint runs. In a monorepo linted from its root, write `primitives`, `layers` and `surfaces` relative to the package: `src/components/ui`, not `apps/web/src/components/ui`. The old form still works and is reported once as deprecated, with the value to write. The report fails the run like the missing-folder one, so update the config when you upgrade.
+- The peer range is now `oxlint >=1.92.0 <2`. JS plugins are still alpha in Oxlint, so a new major is checked before the range opens.
+- `oxlint --fix` writes Tailwind v4 class names, such as `p-0.75` or `w-50`. On Tailwind v3 review the fixes, or don't run `--fix`.
+- `withBaseline` needs `oxlint.config.ts`, which Oxlint loads with Node's type stripping, so Node 22.18 or later. The plugin itself runs on `^20.19.0 || >=22.12.0`.
 
 - Folders are read from the nearest `package.json` at or below the directory Oxlint runs in, so a monorepo linted from its root works. Baseline keys stay relative to where Oxlint runs.
 - The shared `primitives` setting can be an aliased import prefix such as `@/components/ui/` for every rule, and `settings["design-system"].alias` sets the alias once.
@@ -18,8 +28,24 @@
 - `settings["design-system"].functions` sets the class functions once for every rule that reads classes.
 - `outtrue-baseline` takes the file to write, and `OUTTRUE_BASELINE=off` makes the rules ignore the baseline, so one command rewrites an existing baseline.
 - Added `withBaseline`, which passes every rule its part of the baseline file in `oxlint.config.ts`.
-- In an editor, the missing-folder warning stays on one file instead of disappearing, and a primitive file added to the folder is picked up.
+- In an editor, the missing-folder warning stays on one file instead of disappearing.
 - The package installs on the Node versions Oxlint supports, `^20.19.0 || >=22.12.0`.
+- With several primitives folders and no `layers`, `one-way-imports` puts them all on the lowest level instead of ordering them against each other.
+- A negative length in brackets, such as `mt-[-16px]`, is reported without a fix.
+- A folder written from the repo root, such as `apps/web/src/components/ui`, still resolves in that package and is reported once as deprecated.
+- A `package.json` inside the source folder, such as `src/app/package.json`, no longer moves the package root. A folder counts as a package when it holds the first folder of `alias` or `primitives`, `src` by default.
+- The missing-folder warning is only given in the package Oxlint runs in, so a monorepo package without primitives is not reported.
+- With `alias` set and no `primitives`, the default folder follows the alias: `@/design-system`.
+- `outtrue-baseline` leaves out the missing-folder warning, the deprecation and the under-count message.
+- A `disable-line` block comment before the code on its line no longer counts as silencing it, as in Oxlint.
+- In an editor, a primitive file added to a subfolder of the primitives folder is picked up.
+- The fixes keep a variant (`min-[320px]:w-80`) and a modifier with a slash of its own (`bg-primary/[calc(1/2)]`).
+- `w-* h-*` is still reported but only fixed to `size-*` when `size-` takes the value and nothing else on the element sets a width or height, so a theme key such as `w-card h-card` and `size-8 w-4 h-4` are left as they are.
+- A cva variant key and a class in a shared constant are reported but no longer rewritten.
+- `no-raw-values` leaves `content`, `action`, `formAction`, `headers`, `itemID`, `itemRef`, `poster` and the ARIA attributes that hold ids, a `#` inside `url()` or quoted text, and `content-[...]`.
+- `no-theme-overrides` reads `dark:shadow-*` as a color only when it looks like one, so a theme shadow such as `dark:shadow-card` is left.
+- `no-rebuilt-primitives` names `Input` only for an input that takes text, and leaves a `fixed inset-0` layer with `aria-hidden` or `pointer-events-none`.
+- `no-reach-in-selectors` leaves an arbitrary variant that targets the element itself, such as `[&:hover]` or `[&[data-state=open]]`.
 
 ## 0.2.2
 

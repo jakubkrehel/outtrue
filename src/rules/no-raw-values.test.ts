@@ -118,3 +118,68 @@ test("leaves a negative length for a person to rewrite", () => {
     "mt-[-16px] hardcodes a length. Use a step from the scale, or add a token to the theme.",
   ]);
 });
+
+test("fixes the utility and leaves an arbitrary variant alone", () => {
+  expect(
+    fixed(
+      "no-raw-values",
+      'export default function Fixture() {\n  return (\n    <div className="min-[320px]:w-[320px] max-[600px]:max-w-[600px]" />\n  );\n}\n',
+    ),
+  ).toContain('className="min-[320px]:w-80 max-[600px]:max-w-150"');
+});
+
+test("fixes the classes cva is given and leaves a variant key alone", () => {
+  expect(
+    fixed(
+      "no-raw-values",
+      'import { cva } from "cva";\n\nconst variants = cva("p-[4px]", {\n  variants: { spacing: { "p-[4px]": "m-[8px]" } },\n});\n\nexport default function Fixture() {\n  return <div className={variants({ spacing: "p-[4px]" })} />;\n}\n',
+    ),
+  ).toContain('cva("p-1", {\n  variants: { spacing: { "p-[4px]": "m-2" } },');
+});
+
+test("reports a constant other code can read and leaves it for a person to rewrite", () => {
+  const code =
+    'const SIZES = { small: "p-[8px]" };\n\nexport default function Fixture({ size }: { size: "small" }) {\n  return <div className={SIZES[size]} data-size={SIZES.small} />;\n}\n';
+
+  expect(fixed("no-raw-values", code)).toBe(code);
+
+  expect(
+    lint("no-raw-values", { "src/app/page.tsx": code })["src/app/page.tsx"],
+  ).toHaveLength(1);
+});
+
+test("leaves a reference, a target or metadata spelled with hex letters", () => {
+  const result = lint("no-raw-values", {
+    "src/app/page.tsx":
+      'export default function Fixture() {\n  return (\n    <form action="#add" aria-flowto="#cab" aria-errormessage="#bad" aria-details="#fed">\n      <meta content="#fff" itemID="#bed" itemRef="#ace" />\n      <video poster="#bad" />\n      <td headers="#ace" />\n      <button formAction="#add" />\n    </form>\n  );\n}\n',
+  });
+
+  expect(result["src/app/page.tsx"]).toHaveLength(0);
+});
+
+test("still reports a color on an attribute that paints", () => {
+  const result = lint("no-raw-values", {
+    "src/app/page.tsx":
+      'export default function Fixture() {\n  return (\n    <svg fill="#fff" color="#abc">\n      <stop stopColor="#123" />\n    </svg>\n  );\n}\n',
+  });
+
+  expect(result["src/app/page.tsx"]).toHaveLength(3);
+});
+
+test("leaves a number sign in a URL, in quoted text or in content", () => {
+  const result = lint("no-raw-values", {
+    "src/app/page.tsx":
+      "export default function Fixture() {\n  return (\n    <div className=\"bg-[url(/sprite.svg#fed)] bg-[url('#fed')] after:content-['#bad'] [content:'#bad']\" />\n  );\n}\n",
+  });
+
+  expect(result["src/app/page.tsx"]).toHaveLength(0);
+});
+
+test("still reports a color beside other values", () => {
+  const result = lint("no-raw-values", {
+    "src/app/page.tsx":
+      'export default function Fixture() {\n  return (\n    <div className="text-[#fff] shadow-[0_0_0_1px_#fff]" />\n  );\n}\n',
+  });
+
+  expect(result["src/app/page.tsx"]).toHaveLength(2);
+});

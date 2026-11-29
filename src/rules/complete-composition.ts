@@ -5,7 +5,7 @@ import {
   type Node,
   rootOf,
 } from "../lib/ast.ts";
-import { COMPONENTS, importedFrom } from "../lib/paths.ts";
+import { importedFrom } from "../lib/paths.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 type Part = string | string[];
@@ -45,7 +45,13 @@ export const completeComposition = ratcheted<{
       type: "object",
     },
   },
-  (file, { parts = {}, primitives = [COMPONENTS] }, report, { alias }) => {
+  (
+    file,
+    { parts = {}, primitives: configured },
+    report,
+    { alias, components },
+  ) => {
+    const primitives = configured ?? [components];
     const open: Composition[] = [];
     const { collect, sources } = importedFrom(primitives, file, alias);
     return {

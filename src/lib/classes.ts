@@ -9,8 +9,14 @@ import {
 import { type Fixer, type Visitor } from "./ratchet.ts";
 
 export interface ClassString {
+  // A key or a shared constant can be read elsewhere, so it is reported but never rewritten.
+  locked?: boolean;
   node: Node;
   text: string;
+}
+
+function locked(strings: ClassString[]): ClassString[] {
+  return strings.map((string) => ({ ...string, locked: true }));
 }
 
 export const CLASS_FUNCTIONS = ["cn", "cva", "clsx", "twMerge"];
@@ -112,7 +118,7 @@ export function classStrings(
     }
     case "ObjectExpression": {
       return (node.properties ?? []).flatMap((property) =>
-        each(property.key).concat(each(valueNode(property))),
+        locked(each(property.key)).concat(each(valueNode(property))),
       );
     }
     case "MemberExpression": {
@@ -122,7 +128,7 @@ export function classStrings(
       const name = nameOf(node) ?? "";
       const constant = constants?.get(name);
       constants?.delete(name);
-      return classStrings(constant, constants, false);
+      return locked(classStrings(constant, constants, false));
     }
     default: {
       return [];
@@ -163,10 +169,10 @@ export function tokensOf(text: string) {
 }
 
 export function tokenFix(
-  { node, text }: ClassString,
+  { locked: shared, node, text }: ClassString,
   edits: Record<string, string>,
 ) {
-  const inner = innerRange(node, text);
+  const inner = shared ? undefined : innerRange(node, text);
   const found = [...text.matchAll(/\S+/g)].filter(([token]) =>
     Object.hasOwn(edits, token),
   );

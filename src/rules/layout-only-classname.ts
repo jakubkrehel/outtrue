@@ -12,7 +12,7 @@ import {
   tokensOf,
   utilityOf,
 } from "../lib/classes.ts";
-import { COMPONENTS, importedFrom } from "../lib/paths.ts";
+import { importedFrom } from "../lib/paths.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 const LAYOUT_ROOTS = [
@@ -51,10 +51,11 @@ export const layoutOnlyClassName = ratcheted<{
   },
   (
     file,
-    { allow = [], allowFor = {}, primitives = [COMPONENTS] },
+    { allow = [], allowFor = {}, primitives: configured },
     report,
-    { alias },
+    { alias, components },
   ) => {
+    const primitives = configured ?? [components];
     const allowed = allow.map((pattern) => new RegExp(pattern));
     const allowedFor = new Map(
       Object.entries(allowFor).map(([name, patterns]) => [

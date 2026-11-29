@@ -12,7 +12,7 @@ import {
   tokensOf,
   utilityOf,
 } from "../lib/classes.ts";
-import { DESIGN_SYSTEM, isUnder, primitivesByName } from "../lib/paths.ts";
+import { isUnder, primitivesByName } from "../lib/paths.ts";
 import { ratcheted, type Visitor } from "../lib/ratchet.ts";
 
 const ELEMENTS: Record<string, string> = {
@@ -25,6 +25,21 @@ const ELEMENTS: Record<string, string> = {
   "input[type=range]": "Slider",
   textarea: "Textarea",
 };
+
+const TEXT_INPUTS = new Set([
+  "date",
+  "datetime-local",
+  "email",
+  "month",
+  "number",
+  "password",
+  "search",
+  "tel",
+  "text",
+  "time",
+  "url",
+  "week",
+]);
 
 const OVERLAY = "Dialog";
 
@@ -40,10 +55,11 @@ export const noRebuiltPrimitives = ratcheted<{
   },
   (
     file,
-    { elements, overlay, primitives = [DESIGN_SYSTEM] },
+    { elements, overlay, primitives: configured },
     report,
-    { root: cwd },
+    { designSystem, root: cwd },
   ): Visitor => {
+    const primitives = configured ?? [designSystem];
     if (isUnder(file, primitives)) {
       return {};
     }
@@ -68,9 +84,13 @@ export const noRebuiltPrimitives = ratcheted<{
             (attribute) => attributeName(attribute) === "hidden",
           );
         const type = hidden ? "hidden" : stringAttribute(node, "type");
-        const replacement =
-          (type === null ? undefined : replacements[`${tag}[type=${type}]`]) ??
-          replacements[tag];
+        const typed =
+          type === null ? undefined : replacements[`${tag}[type=${type}]`];
+        const untyped =
+          tag === "input" && type !== null && !TEXT_INPUTS.has(type)
+            ? undefined
+            : replacements[tag];
+        const replacement = typed ?? untyped;
         if (replacement) {
           report({
             message: `<${tag}> rebuilds a primitive the design system already has. Use ${replacement}.`,
@@ -86,7 +106,12 @@ export const noRebuiltPrimitives = ratcheted<{
             tokensOf(text).map(utilityOf),
           ),
         );
-        if (utilities.has("fixed") && utilities.has("inset-0")) {
+        const decorative =
+          utilities.has("pointer-events-none") ||
+          (node.attributes ?? []).some(
+            (candidate) => attributeName(candidate) === "aria-hidden",
+          );
+        if (utilities.has("fixed") && utilities.has("inset-0") && !decorative) {
           report({
             message: `fixed inset-0 on <${tag}> builds an overlay by hand. Use ${layer}.`,
             node: attribute,

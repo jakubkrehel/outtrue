@@ -8,7 +8,7 @@ import {
   utilityOf,
   variantOf,
 } from "../lib/classes.ts";
-import { DESIGN_SYSTEM, isUnder } from "../lib/paths.ts";
+import { isUnder } from "../lib/paths.ts";
 import { ratcheted, type Visitor } from "../lib/ratchet.ts";
 
 export const semanticTokensOnly = ratcheted<{
@@ -27,12 +27,14 @@ export const semanticTokensOnly = ratcheted<{
     file,
     {
       functions = CLASS_FUNCTIONS,
-      primitives = [DESIGN_SYSTEM],
+      primitives: configured,
       scales = PALETTE,
       suggest = {},
     },
     report,
+    { designSystem },
   ): Visitor => {
+    const primitives = configured ?? [designSystem];
     if (isUnder(file, primitives)) {
       return {};
     }
@@ -47,7 +49,9 @@ export const semanticTokensOnly = ratcheted<{
           if (!raw.test(utility)) {
             continue;
           }
-          const [name = "", modifier = ""] = utility.split(/(?=\/)/, 2);
+          const slash = `${utility}/`.indexOf("/");
+          const name = utility.slice(0, slash);
+          const modifier = utility.slice(slash);
           const replacement = suggest[name];
           const variant = variantOf(token);
           report({

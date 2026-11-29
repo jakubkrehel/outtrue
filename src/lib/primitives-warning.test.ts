@@ -77,3 +77,30 @@ test("says it once when several rules read the same missing folder", () => {
 
   expect(warnings).toHaveLength(1);
 });
+
+test("names the default folder the alias gives", () => {
+  const result = lintBare("layout-only-classname", {
+    files: { "app/page.tsx": files["src/app/page.tsx"] },
+    settings: { alias: { "@/": "app/" } },
+  });
+
+  expect(result["app/page.tsx"]?.join("\n")).toContain(
+    "No primitives folder is set and app/design-system does not exist",
+  );
+});
+
+test("stays quiet in a package of a monorepo that has no primitives folder", () => {
+  const result = lintBare("layout-only-classname", {
+    files: {
+      "apps/web/package.json": "{}",
+      "apps/web/src/components/ui/button.tsx":
+        "export function Button() {\n  return null;\n}\n",
+      "package.json": "{}",
+      "packages/utils/package.json": "{}",
+      "packages/utils/src/index.ts": "export const x = 1;\n",
+    },
+    settings: { primitives: "src/components/ui" },
+  });
+
+  expect(Object.values(result).flat()).toHaveLength(0);
+});

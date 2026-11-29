@@ -3,6 +3,10 @@ import { writeFileSync } from "node:fs";
 
 const RULE = /design-system\((.+)\)$/;
 
+// What the plugin says about the config or the baseline itself, which is not a violation to count.
+const NOTICE =
+  /does not exist, so the rules that check primitives report nothing\.|is written from the repo root, which is deprecated\.|Lower the baseline to \d+ so it only shrinks\.$/;
+
 let input = "";
 for await (const chunk of process.stdin) {
   input += chunk;
@@ -10,9 +14,9 @@ for await (const chunk of process.stdin) {
 
 const baseline = {};
 
-for (const { code, filename } of JSON.parse(input).diagnostics) {
+for (const { code, filename, message } of JSON.parse(input).diagnostics) {
   const rule = RULE.exec(code ?? "")?.[1];
-  if (rule) {
+  if (rule && !NOTICE.test(message)) {
     baseline[rule] ??= {};
     baseline[rule][filename] = (baseline[rule][filename] ?? 0) + 1;
   }

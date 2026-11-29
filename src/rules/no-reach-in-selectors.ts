@@ -11,10 +11,29 @@ import {
   tokensOf,
   variantOf,
 } from "../lib/classes.ts";
-import { COMPONENTS, importedFrom } from "../lib/paths.ts";
+import { importedFrom } from "../lib/paths.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
-const REACH_IN = /(?:^|:)(?:\[[^\]]*&[^\]]*\]|\*{1,2}):/;
+const VARIANT = /(?:^|:)(?:\[((?:[^[\]]|\[[^\]]*\])*)\]|\*{1,2})(?=:)/g;
+
+const NESTED = /\[[^[\]]*\]|\([^()]*\)/g;
+
+const COMBINATOR = /[_>+~]/;
+
+function flattened(selector: string): string {
+  const flat = selector.replaceAll(NESTED, "");
+  return flat === selector ? flat : flattened(flat);
+}
+
+// [&:hover] and [&[data-open]] style the element itself. A combinator reaches past it.
+function reachesIn(variant: string) {
+  return [...variant.matchAll(VARIANT)].some(([, selector]) => {
+    if (selector === undefined) {
+      return true;
+    }
+    return selector.includes("&") && COMBINATOR.test(flattened(selector));
+  });
+}
 
 export const noReachInSelectors = ratcheted<{
   primitives?: string[];
@@ -23,7 +42,8 @@ export const noReachInSelectors = ratcheted<{
     alias: { additionalProperties: { type: "string" }, type: "object" },
     primitives: { items: { type: "string" }, type: "array" },
   },
-  (file, { primitives = [COMPONENTS] }, report, { alias }) => {
+  (file, { primitives: configured }, report, { alias, components }) => {
+    const primitives = configured ?? [components];
     const { collect, sources } = importedFrom(primitives, file, alias);
     return {
       ImportDeclaration: collect,
@@ -38,7 +58,7 @@ export const noReachInSelectors = ratcheted<{
           valueNode(attribute),
         )) {
           for (const token of tokensOf(text)) {
-            if (REACH_IN.test(variantOf(token))) {
+            if (reachesIn(variantOf(token))) {
               report({
                 message: `${token} on <${elementName(element)}> styles the inside of the component from outside. Add a prop or a variant in ${source}.`,
                 node: origin,

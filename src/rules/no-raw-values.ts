@@ -11,6 +11,7 @@ import {
   tokenFix,
   tokensOf,
   utilityOf,
+  variantEnd,
 } from "../lib/classes.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
@@ -32,18 +33,28 @@ const COLOR_ATTRIBUTES = new Set([
 ]);
 
 const REFERENCE_ATTRIBUTES = new Set([
+  "action",
   "aria-activedescendant",
   "aria-controls",
   "aria-describedby",
+  "aria-details",
+  "aria-errormessage",
+  "aria-flowto",
   "aria-labelledby",
   "aria-owns",
+  "content",
   "form",
+  "formAction",
+  "headers",
   "href",
   "htmlFor",
   "id",
+  "itemID",
+  "itemRef",
   "key",
   "list",
   "name",
+  "poster",
   "src",
   "to",
   "xlinkHref",
@@ -52,7 +63,10 @@ const REFERENCE_ATTRIBUTES = new Set([
 const LENGTH = /^(-?\d*\.?\d+)(px|rem)$/;
 
 const COLOR_INSIDE =
-  /(?<!url\()#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{3,4})(?![\w-])|(?:rgba?|hsla?|oklch|oklab|lab|lch)\(/i;
+  /#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{3,4})(?![\w-])|(?:rgba?|hsla?|oklch|oklab|lab|lch)\(/i;
+
+// A # in a URL or in quoted text is not a color.
+const NOT_CSS = /url\([^)]*\)|'[^']*'|"[^"]*"/g;
 
 const ARBITRARY = /^([a-z][a-z\d-]*)-\[(.+)\](\/.+)?$/;
 
@@ -90,10 +104,11 @@ function rawValue(
     return null;
   }
   const [, root = "", value = property ?? ""] = match ?? [];
-  if (value.includes("var(") || value.startsWith("--")) {
+  if (value.includes("var(") || value.startsWith("--") || root === "content") {
     return null;
   }
-  if (COLOR.test(value) || COLOR_INSIDE.test(value)) {
+  const css = value.replaceAll(NOT_CSS, "");
+  if (COLOR.test(css) || COLOR_INSIDE.test(css)) {
     return {
       message: `${token} hardcodes a color. Use a color token, or add one to the theme.`,
     };
@@ -107,7 +122,8 @@ function rawValue(
   const step = pixels / spacing;
   if (SPACING_ROOTS.has(root) && step >= 0 && Number.isInteger(step * 4)) {
     const name = pixels === 1 ? "px" : String(step);
-    const replacement = token.replace(`[${value}]`, name);
+    const cut = variantEnd(token);
+    const replacement = `${token.slice(0, cut)}${token.slice(cut).replace(`[${value}]`, name)}`;
     return {
       message: `${token} hardcodes a length. ${value} is ${replacement} on the spacing scale.`,
       replacement,
@@ -164,12 +180,12 @@ export const noRawValues = ratcheted<{
         }
       }
     });
-    const reportColor = (node: Node | undefined, paints = true) => {
+    const reportColor = (node: Node | undefined, text?: RegExp) => {
       if (
         node?.type === "Literal" &&
         typeof node.value === "string" &&
         COLOR.test(node.value) &&
-        (paints || !NUMBER_SIGN.test(node.value))
+        !text?.test(node.value)
       ) {
         report({
           message: `${node.value} is a hardcoded color. Use a color token: a class, currentColor or a CSS variable.`,
@@ -192,7 +208,10 @@ export const noRawValues = ratcheted<{
           return;
         }
         const value = valueNode(node);
-        reportColor(value, COLOR_ATTRIBUTES.has(attributeName(node) ?? ""));
+        reportColor(
+          value,
+          COLOR_ATTRIBUTES.has(name) ? undefined : NUMBER_SIGN,
+        );
         const style = value?.expression;
         if (
           attributeName(node) === "style" &&

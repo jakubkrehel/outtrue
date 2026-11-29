@@ -1,5 +1,5 @@
 import { nameOf, type Node, valueNode } from "../lib/ast.ts";
-import { DESIGN_SYSTEM, isUnder } from "../lib/paths.ts";
+import { isUnder } from "../lib/paths.ts";
 import { ratcheted, type Visitor } from "../lib/ratchet.ts";
 
 const FUNCTIONS = [
@@ -14,7 +14,8 @@ function isPatternProperty(node: Node | undefined) {
 
 export const classNamePassthrough = ratcheted<{ primitives?: string[] }>(
   { primitives: { items: { type: "string" }, type: "array" } },
-  (file, { primitives = [DESIGN_SYSTEM] }, report): Visitor => {
+  (file, { primitives: configured }, report, { designSystem }): Visitor => {
+    const primitives = configured ?? [designSystem];
     if (!isUnder(file, primitives)) {
       return {};
     }

@@ -137,3 +137,146 @@ test("counts every violation when the baseline is switched off", () => {
     delete process.env["OUTTRUE_BASELINE"];
   }
 });
+
+const monorepo = {
+  "apps/web/package.json": "{}",
+  "apps/web/src/app/page.tsx":
+    'import { Dialog } from "@base-ui/react/dialog";\nimport Button from "@/design-system/components/button";\n\nexport default function Page() {\n  return (\n    <Dialog.Root>\n      <Button className="bg-red-500" />\n    </Dialog.Root>\n  );\n}\n',
+  "apps/web/src/design-system/components/button.tsx":
+    "export default function Button() {\n  return null;\n}\n",
+  "apps/web/src/design-system/components/dialog.tsx":
+    'import { Dialog as Base } from "@base-ui/react/dialog";\n\nexport default function Dialog() {\n  return <Base.Root />;\n}\n',
+  "package.json": "{}",
+};
+
+const WRITTEN = "apps/web/src/design-system/components";
+
+const DEPRECATED = `${WRITTEN} is written from the repo root, which is deprecated. Folders are read from the nearest package.json, here apps/web, so write src/design-system/components.`;
+
+test("still reads a primitives setting written from the repo root and says how to write it now", () => {
+  const result = lintBare("wrapped-libraries", {
+    files: monorepo,
+    settings: { primitives: WRITTEN },
+  });
+
+  expect(
+    result["apps/web/src/design-system/components/dialog.tsx"]?.filter(
+      (message) => message !== DEPRECATED,
+    ),
+  ).toHaveLength(0);
+
+  expect(
+    Object.values(result)
+      .flat()
+      .filter((message) => message === DEPRECATED),
+  ).toHaveLength(1);
+
+  expect(result["apps/web/src/app/page.tsx"]?.join("\n")).toContain(
+    "@base-ui/react/dialog is a library",
+  );
+});
+
+test("still reads a primitives option written from the repo root", () => {
+  const result = lintBare("layout-only-classname", {
+    files: monorepo,
+    options: { primitives: [WRITTEN] },
+  });
+
+  expect(result["apps/web/src/app/page.tsx"]?.join("\n")).toContain(
+    "bg-red-500 restyles the component",
+  );
+
+  expect(Object.values(result).flat()).toContain(DEPRECATED);
+});
+
+test("still reads layers written from the repo root", () => {
+  const result = lintBare("one-way-imports", {
+    files: {
+      "apps/web/package.json": "{}",
+      "apps/web/src/app/thing.ts": "export default 1;\n",
+      "apps/web/src/ui/card.tsx":
+        'import thing from "@/app/thing";\n\nexport default thing;\n',
+    },
+    options: { layers: ["apps/web/src/ui", "apps/web/src/app"] },
+  });
+
+  expect(result["apps/web/src/ui/card.tsx"]?.join("\n")).toContain(
+    "src/ui sits below src/app",
+  );
+
+  expect(Object.values(result).flat().join("\n")).toContain("so write src/ui.");
+});
+
+test("looks past a package.json that does not sit beside the source folder", () => {
+  const result = lintBare("wrapped-libraries", {
+    files: {
+      ...monorepo,
+      "apps/web/src/app/package.json": '{"type":"module"}',
+      "apps/web/src/design-system/package.json": "{}",
+    },
+  });
+
+  expect(
+    result["apps/web/src/design-system/components/dialog.tsx"],
+  ).toHaveLength(0);
+
+  expect(result["apps/web/src/app/page.tsx"]).toHaveLength(1);
+});
+
+test("finds the package by the first folder of the primitives setting", () => {
+  const result = lintBare("wrapped-libraries", {
+    files: {
+      "apps/web/app/page.tsx":
+        'import { Slot } from "@radix-ui/react-slot";\n\nexport default Slot;\n',
+      "apps/web/components/ui/button.tsx":
+        'import { Slot } from "@radix-ui/react-slot";\n\nexport default Slot;\n',
+      "apps/web/package.json": "{}",
+    },
+    settings: { primitives: "components/ui" },
+  });
+
+  expect(result["apps/web/components/ui/button.tsx"]).toHaveLength(0);
+
+  expect(result["apps/web/app/page.tsx"]).toHaveLength(1);
+});
+
+test("the default primitives folder follows the alias", () => {
+  const aliased = {
+    "app/design-system/components/button.tsx":
+      'import { Slot } from "@radix-ui/react-slot";\n\nexport default Slot;\n',
+    "app/page.tsx":
+      'import Button from "@/design-system/components/button";\n\nexport default function Page() {\n  return <Button className="text-red-500" />;\n}\n',
+  };
+  const alias = { "@/": "app/" };
+
+  expect(
+    lintBare("layout-only-classname", { files: aliased, options: { alias } })[
+      "app/page.tsx"
+    ],
+  ).toHaveLength(1);
+
+  expect(
+    lintBare("layout-only-classname", { files: aliased, settings: { alias } })[
+      "app/page.tsx"
+    ],
+  ).toHaveLength(1);
+
+  expect(
+    lintBare("wrapped-libraries", { files: aliased, settings: { alias } })[
+      "app/design-system/components/button.tsx"
+    ],
+  ).toHaveLength(0);
+});
+
+test("counts a block disable-line comment before the code as Oxlint does", () => {
+  const result = lint(
+    "no-important",
+    {
+      "src/app/page.tsx":
+        '/* oxlint-disable-line design-system/no-important */ const before = <div className="!p-4" />;\nconst after = <div className="!m-4" />; /* oxlint-disable-line design-system/no-important */\n\nexport default [before, after];\n',
+    },
+    { baseline: { "src/app/page.tsx": 1 } },
+  );
+
+  expect(result["src/app/page.tsx"]).toHaveLength(0);
+});

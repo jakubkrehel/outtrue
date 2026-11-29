@@ -1,5 +1,5 @@
 import { isPropsMember, nameOf, type Node } from "../lib/ast.ts";
-import { DESIGN_SYSTEM, isUnder } from "../lib/paths.ts";
+import { isUnder } from "../lib/paths.ts";
 import { ratcheted, type Visitor } from "../lib/ratchet.ts";
 
 export const noBooleanVariants = ratcheted<{
@@ -31,10 +31,12 @@ export const noBooleanVariants = ratcheted<{
         "lg",
         "xl",
       ],
-      primitives = [DESIGN_SYSTEM],
+      primitives: configured,
     },
     report,
+    { designSystem },
   ): Visitor => {
+    const primitives = configured ?? [designSystem];
     if (!isUnder(file, primitives)) {
       return {};
     }
