@@ -23,33 +23,46 @@ import { noDuplicatePrimitives } from "./rules/no-duplicate-primitives.ts";
 import { noThemeOverrides } from "./rules/no-theme-overrides.ts";
 import { wrappedLibraries } from "./rules/wrapped-libraries.ts";
 
+export const DOCS = "https://jakub.kr/outtrue";
+
+const rules = {
+  "classname-passthrough": classNamePassthrough,
+  "closed-variants": closedVariants,
+  "complete-composition": completeComposition,
+  "icon-button-label": iconButtonLabel,
+  "index-in-sync": indexInSync,
+  "known-tokens": knownTokens,
+  "layout-only-classname": layoutOnlyClassName,
+  "no-cross-surface-imports": noCrossSurfaceImports,
+  "no-deprecated": noDeprecated,
+  "no-important": noImportant,
+  "no-inline-style": noInlineStyle,
+  "no-raw-values": noRawValues,
+  "no-reach-in-selectors": noReachInSelectors,
+  "no-rebuilt-primitives": noRebuiltPrimitives,
+  "no-template-classname": noTemplateClassname,
+  "one-way-imports": oneWayImports,
+  "prefer-shorthand": preferShorthand,
+  "primitive-naming": primitiveNaming,
+  "semantic-tokens-only": semanticTokensOnly,
+  "single-export-default": singleExportDefault,
+  "no-boolean-variants": noBooleanVariants,
+  "no-duplicate-primitives": noDuplicatePrimitives,
+  "no-theme-overrides": noThemeOverrides,
+  "wrapped-libraries": wrappedLibraries,
+};
+
 const plugin = {
   meta: { name: "design-system" },
-  rules: {
-    "classname-passthrough": classNamePassthrough,
-    "closed-variants": closedVariants,
-    "complete-composition": completeComposition,
-    "icon-button-label": iconButtonLabel,
-    "index-in-sync": indexInSync,
-    "known-tokens": knownTokens,
-    "layout-only-classname": layoutOnlyClassName,
-    "no-cross-surface-imports": noCrossSurfaceImports,
-    "no-deprecated": noDeprecated,
-    "no-important": noImportant,
-    "no-inline-style": noInlineStyle,
-    "no-raw-values": noRawValues,
-    "no-reach-in-selectors": noReachInSelectors,
-    "no-rebuilt-primitives": noRebuiltPrimitives,
-    "no-template-classname": noTemplateClassname,
-    "one-way-imports": oneWayImports,
-    "prefer-shorthand": preferShorthand,
-    "primitive-naming": primitiveNaming,
-    "semantic-tokens-only": semanticTokensOnly,
-    "single-export-default": singleExportDefault,
-    "no-boolean-variants": noBooleanVariants,
-    "no-duplicate-primitives": noDuplicatePrimitives,
-    "no-theme-overrides": noThemeOverrides,
-    "wrapped-libraries": wrappedLibraries,
+  rules: Object.fromEntries(
+    Object.entries(rules).map(([name, rule]) => [
+      name,
+      { ...rule, meta: { ...rule.meta, docs: { url: `${DOCS}#${name}` } } },
+    ]),
+  ) as {
+    [Name in keyof typeof rules]: (typeof rules)[Name] & {
+      meta: { docs: { url: string } };
+    };
   },
 };
 
