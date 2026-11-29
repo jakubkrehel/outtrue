@@ -3,7 +3,6 @@ import { writeFileSync } from "node:fs";
 
 const RULE = /design-system\((.+)\)$/;
 
-// What the plugin says about the config or the baseline itself, which is not a violation to count.
 const NOTICE =
   /does not exist, so the rules that check primitives report nothing\.|Lower the baseline to \d+ so it only shrinks\.$/;
 

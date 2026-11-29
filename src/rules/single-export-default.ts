@@ -13,7 +13,6 @@ const TYPE_DECLARATIONS = new Set([
 
 const FUNCTIONS = new Set(["ArrowFunctionExpression", "FunctionExpression"]);
 
-// Only a plain function can become export default function. forwardRef, createContext, a class or a value can't.
 function isPlainFunction(node: Node | undefined) {
   return (
     node?.type === "FunctionDeclaration" || FUNCTIONS.has(node?.type ?? "")
@@ -98,7 +97,6 @@ export const singleExportDefault = ratcheted<Record<string, never>>(
               defaultFunction: false,
               name: nameOf(specifier.exported) ?? "",
               node,
-              // A name passed on from another module can't be followed here.
               value: node.source ? undefined : (nameOf(specifier.local) ?? ""),
             });
           }

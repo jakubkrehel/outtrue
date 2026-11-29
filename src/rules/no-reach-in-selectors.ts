@@ -25,13 +25,11 @@ function flattened(selector: string): string {
   return flat === selector ? flat : flattened(flat);
 }
 
-// [&:hover] and [&[data-open]] style the element itself. A combinator reaches past it.
 function reachesIn(variant: string) {
   return [...variant.matchAll(VARIANT)].some(([, selector]) => {
     if (selector === undefined) {
       return true;
     }
-    // An escaped character, such as the underscore in is\_active, is part of a name.
     const unescaped = flattened(selector).replaceAll(/\\./g, "");
     return selector.includes("&") && COMBINATOR.test(unescaped);
   });

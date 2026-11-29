@@ -32,7 +32,6 @@ function isSilent(opening: Node) {
   return typeof as === "string" && !INTERACTIVE.has(as);
 }
 
-// A label with no text names nothing, so aria-label="" is the same as no label.
 function isEmpty(attribute: Node) {
   const held = valueNode(attribute);
   const value =

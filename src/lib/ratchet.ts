@@ -69,7 +69,6 @@ function resolve(context: Context) {
   );
   const nested = pathFrom(context.cwd, root);
   const deprecated = new Set<string>();
-  // 0.2 read folders from where Oxlint runs, so one written that way still resolves.
   const folder = (entry: string) => {
     const written = folderOf(entry, alias);
     if (!(nested && written.startsWith(`${nested}/`))) {
@@ -151,7 +150,6 @@ export function ratcheted<Options>(
         project,
       );
 
-      // Oxlint gives a report the rule's severity, so the deprecation goes to stderr and never fails a run.
       for (const notice of deprecated) {
         if (!said.has(notice)) {
           said.add(notice);
@@ -159,7 +157,6 @@ export function ratcheted<Options>(
         }
       }
 
-      // A package of a monorepo that has no primitives folder is not a mistake.
       const warning =
         takesPrimitives && file === counted
           ? primitivesWarning(

@@ -27,7 +27,6 @@ export function isDisabled(directives: Directive[], rule: string, node: Node) {
     }
 
     if (directive.type === "disable-line") {
-      // Oxlint ignores a block comment that sits before the code on its line.
       if (
         comment.loc?.start.line === line &&
         (comment.range?.[0] ?? 0) >= offset

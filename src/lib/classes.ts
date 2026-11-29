@@ -9,7 +9,6 @@ import {
 import { type Fixer, type Visitor } from "./ratchet.ts";
 
 export interface ClassString {
-  // A key or a shared constant can be read elsewhere, so it is reported but never rewritten.
   locked?: boolean;
   node: Node;
   text: string;

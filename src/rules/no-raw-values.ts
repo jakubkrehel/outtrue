@@ -65,7 +65,6 @@ const LENGTH = /^(-?\d*\.?\d+)(px|rem)$/;
 const COLOR_INSIDE =
   /#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{3,4})(?![\w-])|(?:rgba?|hsla?|oklch|oklab|lab|lch)\(/i;
 
-// A # in a URL or in quoted text is not a color.
 const NOT_CSS = /url\([^)]*\)|'[^']*'|"[^"]*"/g;
 
 const ARBITRARY = /^([a-z][a-z\d-]*)-\[(.+)\](\/.+)?$/;

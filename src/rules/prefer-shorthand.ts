@@ -12,7 +12,6 @@ const SCREEN_HEIGHT = /^((?:min-|max-)?h)-screen$/;
 
 const ARBITRARY_Z = /^z-\[-?\d+\]$/;
 
-// What size- takes in Tailwind 3.4 and 4. A theme key such as w-card has no size- twin.
 const SIZE_VALUE =
   /^(?:\d+(?:\.\d+)?|\d+\/\d+|px|full|auto|min|max|fit|\[.+\]|\(.+\))!?$/;
 
@@ -60,7 +59,6 @@ function shorthands(text: string, checks: Checks) {
     const value = key.slice(variant.length);
     const height = heights.get(key);
     if (height && value !== "screen") {
-      // Tailwind 4 orders size- before w- and h-, so the fix is only safe when nothing else sizes the element.
       const safe = SIZE_VALUE.test(value) && sized.get(variant) === 2;
       found.push({
         ...(safe && {

@@ -35,7 +35,6 @@ export function designSystem(alias: Alias) {
   return aliased("@/design-system", alias) ?? "src/design-system";
 }
 
-// A package.json only marks a package when one of these sits beside it.
 export function anchorsOf(folders: string[]) {
   return [...new Set(folders.map((folder) => folder.split("/", 1)[0] ?? ""))];
 }
@@ -173,17 +172,14 @@ function foldersUnder(root: string) {
     : [root];
 }
 
-// A file added or removed changes the mtime of the folder that holds it.
 function mtimesOf(folders: string[]) {
   return folders.map(
     (folder) => statSync(folder, { throwIfNoEntry: false })?.mtimeMs ?? 0,
   );
 }
 
-// A run lints thousands of files in a row, so the folders are only looked at again after this many milliseconds.
 export const SETTLED = 20;
 
-// The file system stamps times in coarse ticks, so a folder changed this recently may change again under the same mtime.
 const RACY = 1000;
 
 const primitiveFiles = new Map<

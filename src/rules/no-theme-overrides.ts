@@ -43,7 +43,6 @@ const NOT_A_COLOR = new RegExp(
 
 const SIDED = /^[xytrblse]-(.+)$/;
 
-// A theme can name its own shadows, so shadow-card is only a color when it looks like one.
 const SHADOW = /^(?:inset-)?shadow$/;
 
 const NAMED_COLOR = new RegExp(
