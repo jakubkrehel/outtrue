@@ -35,7 +35,7 @@ Upgrading from 0.2:
 - A folder written from the repo root, such as `apps/web/src/components/ui`, still resolves in that package, and a one-time deprecation notice goes to stderr instead of a lint error.
 - A `package.json` inside the source folder, such as `src/app/package.json`, no longer moves the package root. A folder counts as a package when it holds the first folder of `alias` or `primitives`, `src` by default.
 - The missing-folder warning is only given in the package Oxlint runs in, so a monorepo package without primitives is not reported.
-- With `alias` set and no `primitives`, the default folder follows the alias: `@/design-system`.
+- With `alias` set, the default folders follow the alias: `@/design-system` for `primitives`, `@/design-system/INDEX.md` for `index`, `@/components` for `surfaces` and `@/components` and `@/app` for `layers`.
 - `outtrue-baseline` leaves out the missing-folder warning and the under-count message.
 - A `disable-line` block comment before the code on its line no longer counts as silencing it, as in Oxlint.
 - In an editor, a primitive file added to a subfolder of the primitives folder is picked up.

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { lint } from "./rule.test-utils.ts";
+import { lint, lintBare } from "./rule.test-utils.ts";
 
 test("reports an import between two surfaces", () => {
   const result = lint("no-cross-surface-imports", {
@@ -94,6 +94,22 @@ test("reads surfaces written as an aliased prefix", () => {
   );
 
   expect(result["src/features/article/layout.tsx"]?.join("\n")).toContain(
+    "article imports from billing",
+  );
+});
+
+test("reads the default surfaces folder the alias gives", () => {
+  const result = lintBare("no-cross-surface-imports", {
+    files: {
+      "app/components/article/layout.tsx":
+        'import { Checkout } from "@/components/billing/checkout";\n\nexport const Layout = Checkout;\n',
+      "app/components/billing/checkout.tsx":
+        'export const Checkout = "checkout";\n',
+    },
+    settings: { alias: { "@/": "app/" } },
+  });
+
+  expect(result["app/components/article/layout.tsx"]?.join("\n")).toContain(
     "article imports from billing",
   );
 });

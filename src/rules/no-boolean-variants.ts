@@ -4,11 +4,10 @@ import { ratcheted, type Visitor } from "../lib/ratchet.ts";
 
 export const noBooleanVariants = ratcheted<{
   names?: string[];
-  primitives?: string[];
+  primitives: string[];
 }>(
   {
     names: { items: { type: "string" }, type: "array" },
-    primitives: { items: { type: "string" }, type: "array" },
   },
   (
     file,
@@ -31,12 +30,10 @@ export const noBooleanVariants = ratcheted<{
         "lg",
         "xl",
       ],
-      primitives: configured,
+      primitives,
     },
     report,
-    { designSystem },
   ): Visitor => {
-    const primitives = configured ?? [designSystem];
     if (!isUnder(file, primitives)) {
       return {};
     }
@@ -57,4 +54,5 @@ export const noBooleanVariants = ratcheted<{
       },
     };
   },
+  { primitives: "design-system" },
 );

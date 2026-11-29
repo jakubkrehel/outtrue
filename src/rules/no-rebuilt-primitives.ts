@@ -19,8 +19,6 @@ const ELEMENTS: Record<string, string> = {
   button: "Button",
   input: "Input",
   "input[type=checkbox]": "Checkbox",
-  "input[type=file]": "",
-  "input[type=hidden]": "",
   "input[type=radio]": "Radio",
   "input[type=range]": "Slider",
   textarea: "Textarea",
@@ -46,26 +44,18 @@ const OVERLAY = "Dialog";
 export const noRebuiltPrimitives = ratcheted<{
   elements?: Record<string, string>;
   overlay?: string;
-  primitives?: string[];
+  primitives: string[];
 }>(
   {
     elements: { additionalProperties: { type: "string" }, type: "object" },
     overlay: { type: "string" },
-    primitives: { items: { type: "string" }, type: "array" },
   },
-  (
-    file,
-    { elements, overlay, primitives: configured },
-    report,
-    { designSystem, root: cwd },
-  ): Visitor => {
-    const primitives = configured ?? [designSystem];
+  (file, { elements, overlay, primitives }, report, { root: cwd }): Visitor => {
     if (isUnder(file, primitives)) {
       return {};
     }
     const existing = primitivesByName(cwd, primitives);
-    const exists = (component: string) =>
-      component === "" || existing.has(component.toLowerCase());
+    const exists = (component: string) => existing.has(component.toLowerCase());
     const replacements =
       elements ??
       Object.fromEntries(
@@ -123,4 +113,5 @@ export const noRebuiltPrimitives = ratcheted<{
       },
     };
   },
+  { primitives: "design-system" },
 );

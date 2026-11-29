@@ -22,20 +22,13 @@ function isOpenType(node: Node | undefined): boolean {
 }
 
 export const closedVariants = ratcheted<{
-  primitives?: string[];
+  primitives: string[];
   props?: string[];
 }>(
   {
-    primitives: { items: { type: "string" }, type: "array" },
     props: { items: { type: "string" }, type: "array" },
   },
-  (
-    file,
-    { primitives: configured, props = ["variant", "size"] },
-    report,
-    { designSystem },
-  ): Visitor => {
-    const primitives = configured ?? [designSystem];
+  (file, { primitives, props = ["variant", "size"] }, report): Visitor => {
     if (!isUnder(file, primitives)) {
       return {};
     }
@@ -56,4 +49,5 @@ export const closedVariants = ratcheted<{
       },
     };
   },
+  { primitives: "design-system" },
 );

@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import {
   dirname,
   isAbsolute,
@@ -31,8 +31,8 @@ export function folderOf(entry: string, alias: Alias) {
   return (aliased(entry, alias) ?? entry).replace(/\/$/, "");
 }
 
-export function designSystem(alias: Alias) {
-  return aliased("@/design-system", alias) ?? "src/design-system";
+export function sourceFolder(folder: string, alias: Alias) {
+  return aliased(`@/${folder}`, alias) ?? `src/${folder}`;
 }
 
 export function anchorsOf(folders: string[]) {
@@ -161,51 +161,19 @@ export function componentKey(file: string) {
     .toLowerCase();
 }
 
-function foldersUnder(root: string) {
-  return existsSync(root)
-    ? [
-        root,
-        ...readdirSync(root, { recursive: true, withFileTypes: true })
-          .filter((entry) => entry.isDirectory())
-          .map((entry) => join(entry.parentPath, entry.name)),
-      ]
-    : [root];
-}
-
-function mtimesOf(folders: string[]) {
-  return folders.map(
-    (folder) => statSync(folder, { throwIfNoEntry: false })?.mtimeMs ?? 0,
-  );
-}
-
 export const SETTLED = 20;
-
-const RACY = 1000;
 
 const primitiveFiles = new Map<
   string,
-  {
-    names: Map<string, string>;
-    racy: boolean;
-    read: number;
-    stamp: string;
-    watched: string[];
-  }
+  { names: Map<string, string>; read: number }
 >();
 
 export function primitivesByName(cwd: string, folders: string[]) {
   const key = [cwd, ...folders].join("\n");
   const known = primitiveFiles.get(key);
-  const now = performance.now();
-  if (known && now - known.read < SETTLED) {
+  if (known && performance.now() - known.read < SETTLED) {
     return known.names;
   }
-  if (known && !known.racy && known.stamp === mtimesOf(known.watched).join()) {
-    known.read = now;
-    return known.names;
-  }
-  const watched = folders.flatMap((folder) => foldersUnder(join(cwd, folder)));
-  const mtimes = mtimesOf(watched);
   const names = new Map(
     folders
       .flatMap((folder) => sourceFiles(cwd, folder))
@@ -213,12 +181,6 @@ export function primitivesByName(cwd: string, folders: string[]) {
       .map((file) => [componentKey(file), file]),
   );
   names.delete("index");
-  primitiveFiles.set(key, {
-    names,
-    racy: Math.max(...mtimes) > Date.now() - RACY,
-    read: now,
-    stamp: mtimes.join(),
-    watched,
-  });
+  primitiveFiles.set(key, { names, read: performance.now() });
   return names;
 }

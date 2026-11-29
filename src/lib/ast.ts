@@ -57,6 +57,14 @@ export function nameOf(node: Node | undefined) {
   return typeof node?.name === "string" ? node.name : null;
 }
 
+export function declarationsOf(program: Node) {
+  return (program.body ?? []).map((statement) =>
+    statement.type === "ExportNamedDeclaration"
+      ? statement.declaration
+      : statement,
+  );
+}
+
 export function attributeName(node: Node | undefined) {
   return typeof node?.name === "object" ? nameOf(node.name) : null;
 }

@@ -11,15 +11,14 @@ export const oneWayImports = ratcheted<{
   },
   (
     file,
-    { layers: given, primitives: configured },
+    { layers: given, primitives },
     report,
-    { alias, designSystem, folder: folderOf },
+    { alias, localFolder, source },
   ) => {
-    const primitives = configured ?? [designSystem];
-    const layers = given?.map((layer) => [folderOf(layer)]) ?? [
-      primitives,
-      ["src/components"],
-      ["src/app"],
+    const layers = given?.map((layer) => [localFolder(layer)]) ?? [
+      primitives ?? [source("design-system")],
+      [source("components")],
+      [source("app")],
     ];
 
     const layerOf = (path: string) => {

@@ -4,11 +4,10 @@ import { ratcheted, type Visitor } from "../lib/ratchet.ts";
 
 export const wrappedLibraries = ratcheted<{
   libraries?: string[];
-  primitives?: string[];
+  primitives: string[];
 }>(
   {
     libraries: { items: { type: "string" }, type: "array" },
-    primitives: { items: { type: "string" }, type: "array" },
   },
   (
     file,
@@ -22,12 +21,10 @@ export const wrappedLibraries = ratcheted<{
         "@ark-ui/react",
         "react-aria-components",
       ],
-      primitives: configured,
+      primitives,
     },
     report,
-    { designSystem },
   ): Visitor => {
-    const primitives = configured ?? [designSystem];
     if (isUnder(file, primitives)) {
       return {};
     }
@@ -55,4 +52,5 @@ export const wrappedLibraries = ratcheted<{
     };
     return { ImportDeclaration: visit, ImportExpression: visit };
   },
+  { primitives: "design-system" },
 );

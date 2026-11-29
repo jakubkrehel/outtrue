@@ -9,19 +9,12 @@ const ROUTE_FILE =
 
 export const noDuplicatePrimitives = ratcheted<{
   allow?: string[];
-  primitives?: string[];
+  primitives: string[];
 }>(
   {
     allow: { items: { type: "string" }, type: "array" },
-    primitives: { items: { type: "string" }, type: "array" },
   },
-  (
-    file,
-    { allow = [], primitives: configured },
-    report,
-    { designSystem, root: cwd },
-  ): Visitor => {
-    const primitives = configured ?? [designSystem];
+  (file, { allow = [], primitives }, report, { root: cwd }): Visitor => {
     if (
       !COMPONENT_FILE.test(file) ||
       ROUTE_FILE.test(file) ||
@@ -43,4 +36,5 @@ export const noDuplicatePrimitives = ratcheted<{
       },
     };
   },
+  { primitives: "design-system" },
 );

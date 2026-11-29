@@ -5,7 +5,7 @@ import {
   PALETTE,
   tokensOf,
   utilityOf,
-  variantOf,
+  variantsOf,
 } from "../lib/classes.ts";
 import { isUnder } from "../lib/paths.ts";
 import { ratcheted, type Visitor } from "../lib/ratchet.ts";
@@ -67,13 +67,12 @@ function isColor(root: string, value: string, sizes: string[]) {
 
 export const noThemeOverrides = ratcheted<{
   functions?: string[];
-  primitives?: string[];
+  primitives: string[];
   sizes?: string[];
   variants?: string[];
 }>(
   {
     functions: { items: { type: "string" }, type: "array" },
-    primitives: { items: { type: "string" }, type: "array" },
     sizes: { items: { type: "string" }, type: "array" },
     variants: { items: { type: "string" }, type: "array" },
   },
@@ -81,23 +80,21 @@ export const noThemeOverrides = ratcheted<{
     file,
     {
       functions = CLASS_FUNCTIONS,
-      primitives: configured,
+      primitives,
       sizes = ["hairline", "thin", "thick"],
       variants = ["dark"],
     },
     report,
-    { designSystem },
   ): Visitor => {
-    const primitives = configured ?? [designSystem];
     if (isUnder(file, primitives)) {
       return {};
     }
     return classSites(functions, (strings) => {
       for (const { node, text } of strings) {
         for (const token of tokensOf(text)) {
-          const theme = variantOf(token)
-            .split(":")
-            .find((variant) => variants.includes(variant));
+          const theme = variantsOf(token).find((variant) =>
+            variants.includes(variant),
+          );
           const [, root = "", value] =
             COLOR_UTILITY.exec(utilityOf(token)) ?? [];
           if (theme && value && isColor(root, value, sizes)) {
@@ -110,4 +107,5 @@ export const noThemeOverrides = ratcheted<{
       }
     });
   },
+  { primitives: "design-system" },
 );

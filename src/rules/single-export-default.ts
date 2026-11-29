@@ -1,4 +1,4 @@
-import { nameOf, type Node } from "../lib/ast.ts";
+import { declarationsOf, nameOf, type Node } from "../lib/ast.ts";
 import { ratcheted, type Visitor } from "../lib/ratchet.ts";
 
 const COMPONENT_FILE = /\.[jt]sx$/;
@@ -17,12 +17,8 @@ function isPlainFunction(node: Node | undefined) {
   );
 }
 
-function declared(program: Node | undefined, name: string) {
-  for (const statement of program?.body ?? []) {
-    const declaration =
-      statement.type === "ExportNamedDeclaration"
-        ? statement.declaration
-        : statement;
+function declared(program: Node, name: string) {
+  for (const declaration of declarationsOf(program)) {
     if (nameOf(declaration?.id) === name) {
       return declaration;
     }
@@ -43,26 +39,23 @@ export const singleExportDefault = ratcheted<Record<string, never>>(
       return {};
     }
     const exports: {
-      defaultFunction: boolean;
+      local?: string | null;
       name: string;
       node: Node;
-      value: Node | string | undefined;
+      value?: Node | undefined;
     }[] = [];
-    let program: Node | undefined;
     return {
       ExportAllDeclaration(node: Node) {
-        exports.push({ defaultFunction: false, name: "", node, value: "" });
+        exports.push({ name: "", node });
       },
       ExportDefaultDeclaration(node: Node) {
         const { declaration } = node;
         exports.push({
-          defaultFunction: declaration?.type === "FunctionDeclaration",
           name: nameOf(declaration?.id) ?? nameOf(declaration) ?? "",
           node,
-          value:
-            declaration?.type === "Identifier"
-              ? (nameOf(declaration) ?? "")
-              : declaration,
+          ...(declaration?.type === "Identifier"
+            ? { local: nameOf(declaration) }
+            : { value: declaration }),
         });
       },
       ExportNamedDeclaration(node: Node) {
@@ -76,7 +69,6 @@ export const singleExportDefault = ratcheted<Record<string, never>>(
         }
         for (const declarator of declaration?.declarations ?? []) {
           exports.push({
-            defaultFunction: false,
             name: nameOf(declarator.id) ?? "",
             node,
             value: declarator.init,
@@ -84,7 +76,6 @@ export const singleExportDefault = ratcheted<Record<string, never>>(
         }
         if (declaration && !declaration.declarations) {
           exports.push({
-            defaultFunction: false,
             name: nameOf(declaration.id) ?? "",
             node,
             value: declaration,
@@ -93,27 +84,25 @@ export const singleExportDefault = ratcheted<Record<string, never>>(
         for (const specifier of node.specifiers ?? []) {
           if (specifier.exportKind !== "type") {
             exports.push({
-              defaultFunction: false,
+              local: node.source ? null : nameOf(specifier.local),
               name: nameOf(specifier.exported) ?? "",
               node,
-              value: node.source ? undefined : (nameOf(specifier.local) ?? ""),
             });
           }
         }
       },
-      Program(node: Node) {
-        program = node;
-      },
-      "Program:exit"() {
+      "Program:exit"(program: Node) {
         const [only] = exports;
         const value =
-          typeof only?.value === "string"
-            ? declared(program, only.value)
-            : only?.value;
+          only?.value ??
+          (only?.local ? declared(program, only.local) : undefined);
+        const defaultFunction =
+          only?.node.type === "ExportDefaultDeclaration" &&
+          only.value?.type === "FunctionDeclaration";
         if (
           exports.length === 1 &&
           only &&
-          !only.defaultFunction &&
+          !defaultFunction &&
           isPlainFunction(value) &&
           /^[A-Z][A-Za-z\d]*$/.test(only.name) &&
           only.name !== only.name.toUpperCase()

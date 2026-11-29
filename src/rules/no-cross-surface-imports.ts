@@ -3,7 +3,7 @@ import { ratcheted } from "../lib/ratchet.ts";
 
 export const noCrossSurfaceImports = ratcheted<{
   composers?: string[];
-  primitives?: string[];
+  primitives: string[];
   shared?: string[];
   surfaces?: string[];
 }>(
@@ -16,17 +16,11 @@ export const noCrossSurfaceImports = ratcheted<{
   },
   (
     file,
-    {
-      composers = [],
-      primitives: [primitives] = [],
-      shared = [],
-      surfaces = ["src/components"],
-    },
+    { composers = [], primitives: [home = ""], shared = [], surfaces },
     report,
-    { alias, components, folder: folderOf },
+    { alias, localFolder, source },
   ) => {
-    const home = primitives ?? components;
-    const folders = surfaces.map(folderOf);
+    const folders = surfaces?.map(localFolder) ?? [source("components")];
     const surfaceOf = (path: string) => {
       if (isUnder(path, [home])) {
         return null;
@@ -58,4 +52,5 @@ export const noCrossSurfaceImports = ratcheted<{
       }
     });
   },
+  { primitives: "design-system/components" },
 );

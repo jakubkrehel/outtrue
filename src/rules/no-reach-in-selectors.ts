@@ -9,12 +9,10 @@ import {
   classAttribute,
   classStrings,
   tokensOf,
-  variantOf,
+  variantsOf,
 } from "../lib/classes.ts";
 import { importedFrom } from "../lib/paths.ts";
 import { ratcheted } from "../lib/ratchet.ts";
-
-const VARIANT = /(?:^|:)(?:\[((?:[^[\]]|\[[^\]]*\])*)\]|\*{1,2})(?=:)/g;
 
 const NESTED = /\[[^[\]]*\]|\([^()]*\)/g;
 
@@ -26,24 +24,26 @@ function flattened(selector: string): string {
 }
 
 function reachesIn(variant: string) {
-  return [...variant.matchAll(VARIANT)].some(([, selector]) => {
-    if (selector === undefined) {
-      return true;
-    }
-    const unescaped = flattened(selector).replaceAll(/\\./g, "");
-    return selector.includes("&") && COMBINATOR.test(unescaped);
-  });
+  if (variant === "*" || variant === "**") {
+    return true;
+  }
+  if (!(variant.startsWith("[") && variant.endsWith("]"))) {
+    return false;
+  }
+  const selector = variant.slice(1, -1);
+  return (
+    selector.includes("&") &&
+    COMBINATOR.test(flattened(selector).replaceAll(/\\./g, ""))
+  );
 }
 
 export const noReachInSelectors = ratcheted<{
-  primitives?: string[];
+  primitives: string[];
 }>(
   {
     alias: { additionalProperties: { type: "string" }, type: "object" },
-    primitives: { items: { type: "string" }, type: "array" },
   },
-  (file, { primitives: configured }, report, { alias, components }) => {
-    const primitives = configured ?? [components];
+  (file, { primitives }, report, { alias }) => {
     const { collect, sources } = importedFrom(primitives, file, alias);
     return {
       ImportDeclaration: collect,
@@ -58,7 +58,7 @@ export const noReachInSelectors = ratcheted<{
           valueNode(attribute),
         )) {
           for (const token of tokensOf(text)) {
-            if (reachesIn(variantOf(token))) {
+            if (variantsOf(token).some(reachesIn)) {
               report({
                 message: `${token} on <${elementName(element)}> styles the inside of the component from outside. Add a prop or a variant in ${source}.`,
                 node: origin,
@@ -69,4 +69,5 @@ export const noReachInSelectors = ratcheted<{
       },
     };
   },
+  { primitives: "design-system/components" },
 );

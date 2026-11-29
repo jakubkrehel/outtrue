@@ -38,7 +38,7 @@ const LAYOUT = new RegExp(
 export const layoutOnlyClassName = ratcheted<{
   allow?: string[];
   allowFor?: Record<string, string[]>;
-  primitives?: string[];
+  primitives: string[];
 }>(
   {
     alias: { additionalProperties: { type: "string" }, type: "object" },
@@ -47,15 +47,8 @@ export const layoutOnlyClassName = ratcheted<{
       additionalProperties: { items: { type: "string" }, type: "array" },
       type: "object",
     },
-    primitives: { items: { type: "string" }, type: "array" },
   },
-  (
-    file,
-    { allow = [], allowFor = {}, primitives: configured },
-    report,
-    { alias, components },
-  ) => {
-    const primitives = configured ?? [components];
+  (file, { allow = [], allowFor = {}, primitives }, report, { alias }) => {
     const allowed = allow.map((pattern) => new RegExp(pattern));
     const allowedFor = new Map(
       Object.entries(allowFor).map(([name, patterns]) => [
@@ -102,4 +95,5 @@ export const layoutOnlyClassName = ratcheted<{
       },
     };
   },
+  { primitives: "design-system/components" },
 );

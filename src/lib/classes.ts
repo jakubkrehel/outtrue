@@ -1,5 +1,6 @@
 import {
   cookedOf,
+  declarationsOf,
   innerRange,
   isClassAttribute,
   nameOf,
@@ -14,7 +15,7 @@ export interface ClassString {
   text: string;
 }
 
-function locked(strings: ClassString[]): ClassString[] {
+function lock(strings: ClassString[]): ClassString[] {
   return strings.map((string) => ({ ...string, locked: true }));
 }
 
@@ -60,11 +61,7 @@ export const CONSTANT_TYPES = new Set([
 
 export function moduleConstants(program: Node) {
   const constants = new Map<string, Node>();
-  for (const statement of program.body ?? []) {
-    const declaration =
-      statement.type === "ExportNamedDeclaration"
-        ? statement.declaration
-        : statement;
+  for (const declaration of declarationsOf(program)) {
     for (const { id, init } of declaration?.declarations ?? []) {
       const name = nameOf(id);
       if (name && init && CONSTANT_TYPES.has(init.type)) {
@@ -117,7 +114,7 @@ export function classStrings(
     }
     case "ObjectExpression": {
       return (node.properties ?? []).flatMap((property) =>
-        locked(each(property.key)).concat(each(valueNode(property))),
+        lock(each(property.key)).concat(each(valueNode(property))),
       );
     }
     case "MemberExpression": {
@@ -127,7 +124,7 @@ export function classStrings(
       const name = nameOf(node) ?? "";
       const constant = constants?.get(name);
       constants?.delete(name);
-      return locked(classStrings(constant, constants, false));
+      return lock(classStrings(constant, constants, false));
     }
     default: {
       return [];
@@ -135,9 +132,10 @@ export function classStrings(
   }
 }
 
-export function variantEnd(token: string) {
+export function variantsOf(token: string) {
+  const variants: string[] = [];
   let depth = 0;
-  let end = 0;
+  let start = 0;
   for (let index = 0; index < token.length; index++) {
     const character = token[index];
     if (character === "[" || character === "(") {
@@ -145,10 +143,18 @@ export function variantEnd(token: string) {
     } else if (character === "]" || character === ")") {
       depth--;
     } else if (character === ":" && depth === 0) {
-      end = index + 1;
+      variants.push(token.slice(start, index));
+      start = index + 1;
     }
   }
-  return end;
+  return variants;
+}
+
+function variantEnd(token: string) {
+  return variantsOf(token).reduce(
+    (end, variant) => end + variant.length + 1,
+    0,
+  );
 }
 
 export function variantOf(token: string) {
@@ -168,10 +174,10 @@ export function tokensOf(text: string) {
 }
 
 export function tokenFix(
-  { locked: shared, node, text }: ClassString,
+  { locked, node, text }: ClassString,
   edits: Record<string, string>,
 ) {
-  const inner = shared ? undefined : innerRange(node, text);
+  const inner = locked ? undefined : innerRange(node, text);
   const found = [...text.matchAll(/\S+/g)].filter(([token]) =>
     Object.hasOwn(edits, token),
   );

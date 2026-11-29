@@ -11,7 +11,7 @@ import {
   tokenFix,
   tokensOf,
   utilityOf,
-  variantEnd,
+  variantOf,
 } from "../lib/classes.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
@@ -121,8 +121,8 @@ function rawValue(
   const step = pixels / spacing;
   if (SPACING_ROOTS.has(root) && step >= 0 && Number.isInteger(step * 4)) {
     const name = pixels === 1 ? "px" : String(step);
-    const cut = variantEnd(token);
-    const replacement = `${token.slice(0, cut)}${token.slice(cut).replace(`[${value}]`, name)}`;
+    const variant = variantOf(token);
+    const replacement = `${variant}${token.slice(variant.length).replace(`[${value}]`, name)}`;
     return {
       message: `${token} hardcodes a length. ${value} is ${replacement} on the spacing scale.`,
       replacement,
@@ -179,12 +179,12 @@ export const noRawValues = ratcheted<{
         }
       }
     });
-    const reportColor = (node: Node | undefined, text?: RegExp) => {
+    const reportColor = (node: Node | undefined, paints = true) => {
       if (
         node?.type === "Literal" &&
         typeof node.value === "string" &&
         COLOR.test(node.value) &&
-        !text?.test(node.value)
+        (paints || !NUMBER_SIGN.test(node.value))
       ) {
         report({
           message: `${node.value} is a hardcoded color. Use a color token: a class, currentColor or a CSS variable.`,
@@ -207,15 +207,9 @@ export const noRawValues = ratcheted<{
           return;
         }
         const value = valueNode(node);
-        reportColor(
-          value,
-          COLOR_ATTRIBUTES.has(name) ? undefined : NUMBER_SIGN,
-        );
+        reportColor(value, COLOR_ATTRIBUTES.has(name));
         const style = value?.expression;
-        if (
-          attributeName(node) === "style" &&
-          style?.type === "ObjectExpression"
-        ) {
+        if (name === "style" && style?.type === "ObjectExpression") {
           for (const property of style.properties ?? []) {
             reportColor(valueNode(property));
           }

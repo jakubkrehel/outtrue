@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { lint } from "./rule.test-utils.ts";
+import { lint, lintBare } from "./rule.test-utils.ts";
 
 test("reports a missing component and a stale line", () => {
   const result = lint("index-in-sync", {
@@ -55,4 +55,23 @@ test("matches a line that names the file with its extension", () => {
   ]);
 
   expect(result["src/design-system/components/card.tsx"]).toHaveLength(0);
+});
+
+test("reads the index beside the default folder the alias gives", () => {
+  const result = lintBare("index-in-sync", {
+    files: {
+      "app/design-system/INDEX.md": "- Button: runs an action. `ui/button`\n",
+      "app/design-system/components/button.tsx":
+        "export default function Fixture() {\n  return <div />;\n}\n",
+      "app/design-system/components/card.tsx":
+        "export default function Fixture() {\n  return <div />;\n}\n",
+    },
+    settings: { alias: { "@/": "app/" } },
+  });
+
+  expect(result["app/design-system/components/button.tsx"]).toHaveLength(0);
+
+  expect(result["app/design-system/components/card.tsx"]?.join("\n")).toContain(
+    "card has no line in app/design-system/INDEX.md",
+  );
 });

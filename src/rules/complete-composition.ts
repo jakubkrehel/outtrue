@@ -27,11 +27,10 @@ function isChildrenExpression(node: Node | undefined) {
 
 export const completeComposition = ratcheted<{
   parts?: Record<string, Part[]>;
-  primitives?: string[];
+  primitives: string[];
 }>(
   {
     alias: { additionalProperties: { type: "string" }, type: "object" },
-    primitives: { items: { type: "string" }, type: "array" },
     parts: {
       additionalProperties: {
         items: {
@@ -45,13 +44,7 @@ export const completeComposition = ratcheted<{
       type: "object",
     },
   },
-  (
-    file,
-    { parts = {}, primitives: configured },
-    report,
-    { alias, components },
-  ) => {
-    const primitives = configured ?? [components];
+  (file, { parts = {}, primitives }, report, { alias }) => {
     const open: Composition[] = [];
     const { collect, sources } = importedFrom(primitives, file, alias);
     return {
@@ -127,4 +120,5 @@ export const completeComposition = ratcheted<{
       },
     };
   },
+  { primitives: "design-system/components" },
 );

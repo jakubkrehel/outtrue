@@ -39,24 +39,23 @@ function readIndex(cwd: string, index: string, primitives: string[]) {
 export const indexInSync = ratcheted<{
   ignore?: string[];
   index?: string;
-  primitives?: string[];
+  primitives: string[];
 }>(
   {
     ignore: { items: { type: "string" }, type: "array" },
     index: { type: "string" },
-    primitives: { items: { type: "string" }, type: "array" },
   },
   (
     file,
     {
       ignore = ["\\.(?:test|spec|stories)\\.", "(?:^|/)index\\.[jt]sx?$"],
-      index = "src/design-system/INDEX.md",
-      primitives: configured,
+      index: given,
+      primitives,
     },
     report,
-    { components, root: cwd },
+    { root: cwd, source },
   ): Visitor => {
-    const primitives = configured ?? [components];
+    const index = given ?? source("design-system/INDEX.md");
     if (!isUnder(file, primitives)) {
       return {};
     }
@@ -112,4 +111,5 @@ export const indexInSync = ratcheted<{
       },
     };
   },
+  { primitives: "design-system/components" },
 );

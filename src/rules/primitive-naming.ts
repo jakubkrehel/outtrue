@@ -5,11 +5,10 @@ import { ratcheted, type Visitor } from "../lib/ratchet.ts";
 
 export const primitiveNaming = ratcheted<{
   banned?: string[];
-  primitives?: string[];
+  primitives: string[];
 }>(
   {
     banned: { items: { type: "string" }, type: "array" },
-    primitives: { items: { type: "string" }, type: "array" },
   },
   (
     file,
@@ -29,12 +28,10 @@ export const primitiveNaming = ratcheted<{
         "old",
         "v2",
       ],
-      primitives: configured,
+      primitives,
     },
     report,
-    { components },
   ): Visitor => {
-    const primitives = configured ?? [components];
     if (!isUnder(file, primitives)) {
       return {};
     }
@@ -57,4 +54,5 @@ export const primitiveNaming = ratcheted<{
       },
     };
   },
+  { primitives: "design-system/components" },
 );
