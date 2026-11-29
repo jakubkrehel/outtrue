@@ -280,3 +280,20 @@ test("counts a block disable-line comment before the code as Oxlint does", () =>
 
   expect(result["src/app/page.tsx"]).toHaveLength(0);
 });
+
+test("finds the package by the default folder when the alias is empty", () => {
+  const result = lintBare("wrapped-libraries", {
+    files: {
+      "apps/web/package.json": "{}",
+      "apps/web/src/app/page.tsx":
+        'import { Slot } from "@radix-ui/react-slot";\n\nexport default Slot;\n',
+      "apps/web/src/design-system/button.tsx":
+        'import { Slot } from "@radix-ui/react-slot";\n\nexport default Slot;\n',
+    },
+    settings: { alias: {} },
+  });
+
+  expect(result["apps/web/src/design-system/button.tsx"]).toHaveLength(0);
+
+  expect(result["apps/web/src/app/page.tsx"]).toHaveLength(1);
+});

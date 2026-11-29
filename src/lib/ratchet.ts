@@ -62,6 +62,7 @@ function resolve(context: Context) {
     context.cwd,
     context.filename,
     anchorsOf([
+      designSystem(alias),
       ...Object.values(alias),
       ...entries.map((entry) => folderOf(entry, alias)),
     ]),

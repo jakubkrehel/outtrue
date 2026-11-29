@@ -108,7 +108,7 @@ function nearestPackage(
   if (folder === top || parent === folder) {
     return top;
   }
-  const key = [folder, ...anchors].join("\n");
+  const key = [top, folder, ...anchors].join("\n");
   const known = roots.get(key);
   if (known) {
     return known;

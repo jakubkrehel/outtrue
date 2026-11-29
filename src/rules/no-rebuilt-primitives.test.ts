@@ -97,3 +97,16 @@ test("leaves a decorative layer that fills the screen", () => {
 
   expect(result["src/app/page.tsx"]).toHaveLength(1);
 });
+
+test("keeps an input of any type on an explicit input mapping", () => {
+  const result = lint(
+    "no-rebuilt-primitives",
+    {
+      "src/app/page.tsx":
+        'export default function Fixture() {\n  return <input type="checkbox" />;\n}\n',
+    },
+    { elements: { input: "Field" } },
+  );
+
+  expect(result["src/app/page.tsx"]?.join("\n")).toContain("Use Field.");
+});

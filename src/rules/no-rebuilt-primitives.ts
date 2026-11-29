@@ -87,7 +87,10 @@ export const noRebuiltPrimitives = ratcheted<{
         const typed =
           type === null ? undefined : replacements[`${tag}[type=${type}]`];
         const untyped =
-          tag === "input" && type !== null && !TEXT_INPUTS.has(type)
+          !elements &&
+          tag === "input" &&
+          type !== null &&
+          !TEXT_INPUTS.has(type)
             ? undefined
             : replacements[tag];
         const replacement = typed ?? untyped;
