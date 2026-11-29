@@ -67,3 +67,33 @@ test("accepts any import made by a composing surface", () => {
 
   expect(result["src/components/billing/checkout.tsx"]).toHaveLength(1);
 });
+
+test("accepts a primitives folder written with a trailing slash", () => {
+  const result = lint(
+    "no-cross-surface-imports",
+    {
+      "src/components/billing/invoice.tsx":
+        'import { Button } from "@/components/ui/button";\n\nexport const Invoice = Button;\n',
+      "src/components/ui/button.tsx": 'export const Button = "button";\n',
+    },
+    undefined,
+    { primitives: "src/components/ui/" },
+  );
+
+  expect(result["src/components/billing/invoice.tsx"]).toHaveLength(0);
+});
+
+test("reads surfaces written as an aliased prefix", () => {
+  const result = lint(
+    "no-cross-surface-imports",
+    {
+      "src/features/article/layout.tsx":
+        'import { Checkout } from "@/features/billing/checkout";\n\nexport const Layout = Checkout;\n',
+    },
+    { surfaces: ["@/features/"] },
+  );
+
+  expect(result["src/features/article/layout.tsx"]?.join("\n")).toContain(
+    "article imports from billing",
+  );
+});

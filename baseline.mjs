@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { writeFileSync } from "node:fs";
+
 const RULE = /design-system\((.+)\)$/;
 
 let input = "";
@@ -25,4 +27,11 @@ for (const rule of Object.keys(baseline)) {
   baseline[rule] = sorted(baseline[rule]);
 }
 
-console.log(JSON.stringify(sorted(baseline), null, 2));
+const output = `${JSON.stringify(sorted(baseline), null, 2)}\n`;
+const [file] = process.argv.slice(2);
+
+if (file) {
+  writeFileSync(file, output);
+} else {
+  process.stdout.write(output);
+}

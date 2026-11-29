@@ -10,7 +10,25 @@ Set the primitives folder once for every rule that needs it. A rule's own `primi
 }
 ```
 
+The setting is a folder or an aliased import prefix such as `@/components/ui/`. Set `alias` beside it when the project's is not `@/` to `src/`, and `functions` when classes go through other calls than `cn`, `cva`, `clsx` and `twMerge`:
+
+```json
+{
+  "settings": {
+    "design-system": {
+      "alias": { "~/": "app/" },
+      "functions": ["cn", "cva", "tv"],
+      "primitives": "~/components/ui"
+    }
+  }
+}
+```
+
+Folders are read from the nearest `package.json` at or below the directory Oxlint runs in, so in a monorepo linted from its root `src/components/ui` means the one in each package. Baseline keys stay relative to where Oxlint runs.
+
 A `primitives` folder that does not exist is reported once per run. So is a project with no folder set and no `src/design-system`. An import prefix that points at a package is not checked.
+
+`oxlint --fix` rewrites what has one exact replacement: a length that is a step on the spacing scale, `w-4 h-4`, a raw token listed in `suggest` and a deprecated import path.
 
 With no theme file found, `known-tokens` reports nothing.
 
@@ -21,10 +39,10 @@ A color in a `style` object is reported by `no-raw-values` alone. `no-inline-sty
 | `no-raw-values`                  | `functions`: calls whose string arguments are classes                                                               | `cn`, `cva`, `clsx`, `twMerge`                                                                          |
 | `no-raw-values`                  | `spacing`: pixels per step of the spacing scale                                                                     | `4`                                                                                                     |
 | `no-raw-values`                  | `text`: attributes that hold content, where a color value is not styling                                            | `placeholder`, `alt`, `title`, `aria-label`, `aria-description`, `label`, `value`, `defaultValue`       |
-| `layout-only-classname`          | `primitives`: import path prefixes or folders that mark a primitive                                                 | `@/design-system/components/`                                                                           |
+| `layout-only-classname`          | `primitives`: import path prefixes or folders that mark a primitive                                                 | `src/design-system/components`                                                                          |
 | `layout-only-classname`          | `allow`: regular expressions for extra classes to permit, tested with and without the class's variants              | none                                                                                                    |
 | `layout-only-classname`          | `allowFor`: the same, per component name as written, such as padding on `Card` or `Dialog.Content`                  | none                                                                                                    |
-| `one-way-imports`                | `layers`: folders ordered lowest first                                                                              | `src/design-system`, `src/components`, `src/app`                                                        |
+| `one-way-imports`                | `layers`: folders ordered lowest first                                                                              | the primitives folder, `src/components`, `src/app`                                                      |
 | `one-way-imports`                | `alias`: import prefixes mapped to folders                                                                          | `@/` to `src/`                                                                                          |
 | `no-rebuilt-primitives`          | `elements`: tag mapped to the component to use. `tag[type=value]` narrows it and an empty string allows the tag     | `button`, `input`, `textarea` and checkbox, radio and range inputs, with hidden and file inputs allowed |
 | `no-rebuilt-primitives`          | `elements` left unset only names primitives whose file exists in the primitives folder. The same goes for `overlay` |                                                                                                         |
@@ -39,6 +57,7 @@ A color in a `style` object is reported by `no-raw-values` alone. `no-inline-sty
 | `primitive-naming`               | `banned`: words a primitive file name can't contain                                                                 | page, tier and variant words such as `pricing`, `pro`, `large`                                          |
 | `no-template-classname`          | `compose`: the function the message names for joining classes                                                       | `cn`                                                                                                    |
 | `icon-button-label`              | `components`: buttons to check. `icons`: regular expression for icon element names                                  | `Button`, names starting or ending in `Icon`                                                            |
+| `icon-button-label`              | `libraries`: packages whose every import is an icon                                                                 | Lucide, Heroicons, Phosphor, Radix Icons, Tabler, Remix Icon and React Icons                            |
 | `no-cross-surface-imports`       | `surfaces`: folders whose direct children are surfaces                                                              | `src/components`                                                                                        |
 | `no-cross-surface-imports`       | `shared`: surfaces any other may import, such as shared page chrome                                                 | none                                                                                                    |
 | `no-cross-surface-imports`       | `composers`: surfaces that may import any other, such as the app shell that assembles them                          | none                                                                                                    |
@@ -93,25 +112,22 @@ lines shaped like this:
 Record the violations you already have, so only new ones fail:
 
 ```sh
-npx oxlint -f json . | npx outtrue-baseline > lint/design-system-baseline.json
+OUTTRUE_BASELINE=off npx oxlint -f json . | npx outtrue-baseline lint/design-system-baseline.json
 ```
 
-Pass each rule its part of that file as the `baseline` option. A JSON config can't read another file, so this needs `oxlint.config.ts`, where `extends` takes the imported config:
+`OUTTRUE_BASELINE=off` makes the rules report everything, so the same command writes the file the first time and rewrites it later. Give `outtrue-baseline` the file to write instead of redirecting into it: a redirect empties the file before Oxlint has read the config that imports it.
+
+`withBaseline` passes each rule its part of that file as the `baseline` option, on top of the options the rule already has. A JSON config can't read another file, so this needs `oxlint.config.ts`:
 
 ```ts
 import { defineConfig } from "oxlint";
+import { withBaseline } from "outtrue";
 import recommended from "outtrue/configs/recommended.json" with { type: "json" };
 import baseline from "./lint/design-system-baseline.json" with { type: "json" };
 
-export default defineConfig({
-  extends: [recommended],
-  rules: {
-    "design-system/no-raw-values": [
-      "error",
-      { baseline: baseline["no-raw-values"] },
-    ],
-  },
-});
+export default defineConfig(withBaseline({ extends: [recommended] }, baseline));
 ```
+
+A violation silenced with an `oxlint-disable` comment is not counted.
 
 A file over its count fails and so does a file under it, so the baseline only shrinks.

@@ -23,3 +23,12 @@ test("leaves components outside the design system alone", () => {
 
   expect(result["src/app/page.tsx"]).toHaveLength(0);
 });
+
+test("leaves a type that is not the props of a component", () => {
+  const result = lint("no-boolean-variants", {
+    "src/design-system/components/table.tsx":
+      "interface Density {\n  compact: boolean;\n}\n\nexport default function Table({ density }: { density: Density }) {\n  return <table data-compact={density.compact} />;\n}\n",
+  });
+
+  expect(result["src/design-system/components/table.tsx"]).toHaveLength(0);
+});

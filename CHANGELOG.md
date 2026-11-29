@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+- Folders are read from the nearest `package.json` at or below the directory Oxlint runs in, so a monorepo linted from its root works. Baseline keys stay relative to where Oxlint runs.
+- The shared `primitives` setting can be an aliased import prefix such as `@/components/ui/` for every rule, and `settings["design-system"].alias` sets the alias once.
+- `layers` in `one-way-imports` and `surfaces` in `no-cross-surface-imports` can be written as an aliased import prefix or with a trailing slash, like `primitives`.
+- `one-way-imports` puts the shared primitives folder below `src/components` and `src/app` when `layers` is not set.
+- `layout-only-classname`, `no-reach-in-selectors` and `complete-composition` know a primitive imported from the folder's index, such as `@/components/ui`.
+- A violation silenced with an `oxlint-disable` comment no longer counts against the file's baseline.
+- `no-raw-values` leaves `href`, `to`, `id` and other attributes that hold a reference, so `href="#feed"` is not read as a color.
+- `closed-variants` and `no-boolean-variants` only check props: a type named `…Props` or the type of a component's first parameter.
+- `no-theme-overrides` no longer reads `dark:text-sm/6` or `dark:bg-opacity-50` as a color.
+- `no-duplicate-primitives` leaves the files Next.js names inside `app`, such as `icon.tsx` and `loading.tsx`.
+- `icon-button-label` counts anything imported from an icon library as an icon, so `<X />` from `lucide-react` is checked. It takes `libraries`.
+- `no-cross-surface-imports` accepts a `primitives` folder written with a trailing slash.
+- `oxlint --fix` rewrites a length that is a step on the spacing scale, `w-4 h-4`, a raw token listed in `suggest` and a deprecated import path.
+- `settings["design-system"].functions` sets the class functions once for every rule that reads classes.
+- `outtrue-baseline` takes the file to write, and `OUTTRUE_BASELINE=off` makes the rules ignore the baseline, so one command rewrites an existing baseline.
+- Added `withBaseline`, which passes every rule its part of the baseline file in `oxlint.config.ts`.
+- In an editor, the missing-folder warning stays on one file instead of disappearing, and a primitive file added to the folder is picked up.
+- The package installs on the Node versions Oxlint supports, `^20.19.0 || >=22.12.0`.
+
 ## 0.2.2
 
 2026-11-27

@@ -12,7 +12,7 @@ import {
   tokensOf,
   utilityOf,
 } from "../lib/classes.ts";
-import { isUnder, primitivesByName } from "../lib/paths.ts";
+import { DESIGN_SYSTEM, isUnder, primitivesByName } from "../lib/paths.ts";
 import { ratcheted, type Visitor } from "../lib/ratchet.ts";
 
 const ELEMENTS: Record<string, string> = {
@@ -40,9 +40,9 @@ export const noRebuiltPrimitives = ratcheted<{
   },
   (
     file,
-    { elements, overlay, primitives = ["src/design-system"] },
+    { elements, overlay, primitives = [DESIGN_SYSTEM] },
     report,
-    cwd,
+    { root: cwd },
   ): Visitor => {
     if (isUnder(file, primitives)) {
       return {};

@@ -1,12 +1,12 @@
 import {
   cookedOf,
+  innerRange,
   isClassAttribute,
   nameOf,
   type Node,
   valueNode,
 } from "./ast.ts";
-import { resolveImport } from "./paths.ts";
-import { type Visitor } from "./ratchet.ts";
+import { type Fixer, type Visitor } from "./ratchet.ts";
 
 export interface ClassString {
   node: Node;
@@ -162,6 +162,42 @@ export function tokensOf(text: string) {
   return text.split(/\s+/).filter(Boolean);
 }
 
+export function tokenFix(
+  { node, text }: ClassString,
+  edits: Record<string, string>,
+) {
+  const inner = innerRange(node, text);
+  const found = [...text.matchAll(/\S+/g)].filter(([token]) =>
+    Object.hasOwn(edits, token),
+  );
+  const [first] = found;
+  const last = found.at(-1);
+
+  if (
+    !(inner && first && last) ||
+    found.length !== Object.keys(edits).length ||
+    new Set(found.map(([token]) => token)).size !== found.length
+  ) {
+    return undefined;
+  }
+
+  const from = first.index;
+  const to = last.index + last[0].length;
+  const replaced = text
+    .slice(from, to)
+    .replaceAll(/(\s*)(\S+)/g, (kept: string, space: string, token: string) => {
+      const edit = edits[token];
+      if (edit === undefined) {
+        return kept;
+      }
+      return edit && `${space}${edit}`;
+    })
+    .trimStart();
+
+  return (fixer: Fixer) =>
+    fixer.replaceTextRange([inner[0] + from, inner[0] + to], replaced);
+}
+
 export function classAttribute(opening: Node) {
   return (opening.attributes ?? []).find(isClassAttribute);
 }
@@ -197,65 +233,6 @@ export function classSites(
     Program(program: Node) {
       constants = moduleConstants(program);
     },
-  };
-}
-
-export const ALIAS = { "@/": "src/" };
-
-export function primitiveImports(
-  prefixes: string[],
-  file: string,
-  alias: Record<string, string> = ALIAS,
-) {
-  const sources = new Map<string, string>();
-  const folders = prefixes.map((prefix) =>
-    (resolveImport(file, prefix, alias) ?? prefix).replace(/\/$/, ""),
-  );
-  const isPrimitive = (source: string) => {
-    if (prefixes.some((prefix) => source.startsWith(prefix))) {
-      return true;
-    }
-    const target = resolveImport(file, source, alias);
-    return (
-      target !== null &&
-      folders.some((folder) => target.startsWith(`${folder}/`))
-    );
-  };
-  return {
-    collect(node: Node) {
-      const source = node.source?.value;
-      if (typeof source !== "string" || !isPrimitive(source)) {
-        return;
-      }
-      for (const specifier of node.specifiers ?? []) {
-        const local = nameOf(specifier.local);
-        if (local) {
-          sources.set(local, source);
-        }
-      }
-    },
-    sources,
-  };
-}
-
-export function importVisitor(
-  file: string,
-  alias: Record<string, string>,
-  check: (target: string, node: Node) => void,
-): Visitor {
-  const visit = (node: Node) => {
-    const source = node.source?.value;
-    const target =
-      typeof source === "string" ? resolveImport(file, source, alias) : null;
-    if (target) {
-      check(target, node.source ?? node);
-    }
-  };
-  return {
-    ExportAllDeclaration: visit,
-    ExportNamedDeclaration: visit,
-    ImportDeclaration: visit,
-    ImportExpression: visit,
   };
 }
 

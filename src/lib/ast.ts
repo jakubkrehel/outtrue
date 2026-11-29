@@ -18,14 +18,17 @@ export interface Node {
   init?: Node;
   key?: Node;
   left?: Node;
+  loc?: { end: { line: number }; start: { line: number } };
   local?: Node;
   name?: Node | string;
   object?: Node;
   openingElement?: Node;
+  params?: Node[];
   parent?: Node;
   properties?: Node[];
   property?: Node;
   quasis?: Node[];
+  range?: [number, number];
   right?: Node;
   source?: Node;
   specifiers?: Node[];
@@ -79,6 +82,47 @@ export function elementName(node: Node | undefined): string {
   return nameOf(node) ?? "";
 }
 
+const TYPE_WRAPPERS = new Set([
+  "TSIntersectionType",
+  "TSParenthesizedType",
+  "TSTypeLiteral",
+  "TSUnionType",
+]);
+
+const FUNCTIONS = new Set([
+  "ArrowFunctionExpression",
+  "FunctionDeclaration",
+  "FunctionExpression",
+]);
+
+export function isPropsMember(member: Node) {
+  let holder = member.parent;
+
+  while (holder && TYPE_WRAPPERS.has(holder.type)) {
+    holder = holder.parent;
+  }
+
+  if (holder?.type === "TSInterfaceBody") {
+    holder = holder.parent;
+  }
+
+  if (
+    holder?.type === "TSInterfaceDeclaration" ||
+    holder?.type === "TSTypeAliasDeclaration"
+  ) {
+    return (nameOf(holder.id) ?? "").endsWith("Props");
+  }
+
+  const parameter = holder?.type === "TSTypeAnnotation" ? holder.parent : null;
+  const owner = parameter?.parent;
+
+  return (
+    owner !== undefined &&
+    FUNCTIONS.has(owner.type) &&
+    owner.params?.[0] === parameter
+  );
+}
+
 export function stringAttribute(opening: Node, name: string) {
   const attribute = (opening.attributes ?? []).find(
     (candidate) =>
@@ -88,4 +132,15 @@ export function stringAttribute(opening: Node, name: string) {
   return value?.type === "Literal" && typeof value.value === "string"
     ? value.value
     : null;
+}
+
+export function innerRange(node: Node, text: string) {
+  const [start, end] = node.range ?? [];
+
+  return node.type === "Literal" &&
+    start !== undefined &&
+    end !== undefined &&
+    end - start === text.length + 2
+    ? ([start + 1, end - 1] as const)
+    : undefined;
 }

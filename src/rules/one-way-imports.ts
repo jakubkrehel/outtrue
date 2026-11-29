@@ -1,9 +1,14 @@
-import { importVisitor } from "../lib/classes.ts";
+import {
+  DESIGN_SYSTEM,
+  folderOf,
+  importVisitor,
+  isUnder,
+} from "../lib/paths.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 export const oneWayImports = ratcheted<{
-  alias?: Record<string, string>;
   layers?: string[];
+  primitives?: string[];
 }>(
   {
     alias: { additionalProperties: { type: "string" }, type: "object" },
@@ -11,22 +16,31 @@ export const oneWayImports = ratcheted<{
   },
   (
     file,
-    {
-      alias = { "@/": "src/" },
-      layers = ["src/design-system", "src/components", "src/app"],
-    },
+    { layers: given, primitives = [DESIGN_SYSTEM] },
     report,
+    { alias },
   ) => {
-    const layerOf = (path: string) =>
-      layers.findIndex(
-        (layer) => path === layer || path.startsWith(`${layer}/`),
-      );
+    const layers = given?.map((layer) => [folderOf(layer, alias)]) ?? [
+      primitives,
+      ["src/components"],
+      ["src/app"],
+    ];
+
+    const layerOf = (path: string) => {
+      for (const [level, folders] of layers.entries()) {
+        const folder = folders.find((layer) => isUnder(path, [layer]));
+        if (folder) {
+          return { folder, level };
+        }
+      }
+      return null;
+    };
     const from = layerOf(file);
     return importVisitor(file, alias, (target, node) => {
       const to = layerOf(target);
-      if (from !== -1 && to > from) {
+      if (from && to && to.level > from.level) {
         report({
-          message: `${layers[from]} sits below ${layers[to]} and can't import from it. Pass what this needs through props, or move the file up to ${layers[to]}.`,
+          message: `${from.folder} sits below ${to.folder} and can't import from it. Pass what this needs through props, or move the file up to ${to.folder}.`,
           node,
         });
       }

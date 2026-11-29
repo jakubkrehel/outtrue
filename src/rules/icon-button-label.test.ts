@@ -32,3 +32,16 @@ test("reports an icon button whose aria-hidden is the boolean false", () => {
 
   expect(result["src/app/page.tsx"]).toHaveLength(1);
 });
+
+test("knows an icon by the library it is imported from", () => {
+  const files = {
+    "src/app/page.tsx":
+      'import { Button } from "@/design-system/components/button";\nimport { X } from "lucide-react";\nimport { FiPlus } from "react-icons/fi";\nimport { Badge } from "@/design-system/components/badge";\n\nexport default function Fixture() {\n  return (\n    <div>\n      <Button>\n        <X />\n      </Button>\n      <Button>\n        <FiPlus />\n      </Button>\n      <Button>\n        <Badge />\n      </Button>\n    </div>\n  );\n}\n',
+  };
+
+  expect(lint("icon-button-label", files)["src/app/page.tsx"]).toHaveLength(2);
+
+  expect(
+    lint("icon-button-label", files, { libraries: [] })["src/app/page.tsx"],
+  ).toHaveLength(0);
+});

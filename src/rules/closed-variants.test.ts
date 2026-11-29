@@ -28,3 +28,21 @@ test("reads the primitives folder from the shared setting", () => {
 
   expect(result["src/components/ui/button.tsx"]).toHaveLength(1);
 });
+
+test("leaves a type that is not the props of a component", () => {
+  const result = lint("closed-variants", {
+    "src/design-system/components/chart.tsx":
+      "interface Point {\n  size: number;\n}\n\ntype Column = { variant: string };\n\ninterface ChartProps {\n  points: { size: number }[];\n}\n\nexport default function Chart(_props: ChartProps) {\n  const point: Point | Column | null = null;\n  return <svg data-point={point} />;\n}\n",
+  });
+
+  expect(result["src/design-system/components/chart.tsx"]).toHaveLength(0);
+});
+
+test("reports props typed in the parameter or joined to another type", () => {
+  const result = lint("closed-variants", {
+    "src/design-system/components/badge.tsx":
+      'type TagProps = React.ComponentProps<"span"> & { variant?: string };\n\nexport function Tag(props: TagProps) {\n  return <span {...props} />;\n}\n\nexport function Badge({ size }: { size: number }) {\n  return <span data-size={size} />;\n}\n',
+  });
+
+  expect(result["src/design-system/components/badge.tsx"]).toHaveLength(2);
+});

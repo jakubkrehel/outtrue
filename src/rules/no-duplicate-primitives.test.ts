@@ -52,3 +52,19 @@ test("reads the allow option", () => {
 
   expect(result["src/components/billing/button.tsx"]).toHaveLength(0);
 });
+
+test("leaves a file the framework names", () => {
+  const result = lint("no-duplicate-primitives", {
+    "src/design-system/components/icon.tsx": PRIMITIVE,
+    "src/design-system/components/loading.tsx": PRIMITIVE,
+    "src/app/icon.tsx": PRIMITIVE,
+    "src/app/(shop)/cart/loading.tsx": PRIMITIVE,
+    "src/components/billing/icon.tsx": PRIMITIVE,
+  });
+
+  expect(result["src/app/icon.tsx"]).toHaveLength(0);
+
+  expect(result["src/app/(shop)/cart/loading.tsx"]).toHaveLength(0);
+
+  expect(result["src/components/billing/icon.tsx"]).toHaveLength(1);
+});

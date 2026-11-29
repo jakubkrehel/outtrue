@@ -31,3 +31,53 @@ test("accepts imports that point down and ones from packages", () => {
 
   expect(result["src/components/card.tsx"]).toHaveLength(0);
 });
+
+test("puts the shared primitives folder below the components around it", () => {
+  const result = lint(
+    "one-way-imports",
+    {
+      "src/components/ui/button.tsx":
+        'import { Invoice } from "@/components/billing/invoice";\n\nexport const Button = Invoice;\n',
+      "src/components/billing/invoice.tsx":
+        'import { Button } from "@/components/ui/button";\n\nexport const Invoice = Button;\n',
+    },
+    undefined,
+    { primitives: "src/components/ui" },
+  );
+
+  expect(result["src/components/ui/button.tsx"]?.join("\n")).toContain(
+    "src/components/ui sits below src/components",
+  );
+
+  expect(result["src/components/billing/invoice.tsx"]).toHaveLength(0);
+});
+
+test("keeps several primitives folders on one level", () => {
+  const result = lint(
+    "one-way-imports",
+    {
+      "src/base/token.tsx": 'export const token = "token";\n',
+      "src/ui/button.tsx":
+        'import { token } from "@/base/token";\n\nexport const Button = token;\n',
+    },
+    undefined,
+    { primitives: ["src/ui", "src/base"] },
+  );
+
+  expect(result["src/ui/button.tsx"]).toHaveLength(0);
+});
+
+test("reads layers written as aliased prefixes", () => {
+  const result = lint(
+    "one-way-imports",
+    {
+      "src/ui/card.tsx":
+        'import { Pricing } from "@/features/pricing";\n\nexport const Card = Pricing;\n',
+    },
+    { layers: ["@/ui/", "@/features/"] },
+  );
+
+  expect(result["src/ui/card.tsx"]?.join("\n")).toContain(
+    "src/ui sits below src/features",
+  );
+});

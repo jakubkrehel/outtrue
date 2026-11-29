@@ -1,5 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,18 +35,28 @@ export function lint(
         typeof entry === "string" && !entry.startsWith("@"),
     );
 
-  return lintBare(rule, files, options, settings, [
-    "src/design-system/components",
-    ...configured,
-  ]);
+  return lintBare(rule, {
+    files,
+    folders: ["src/design-system/components", ...configured],
+    options,
+    settings,
+  });
 }
 
-export function lintBare(
-  rule: string,
-  files: Record<string, string>,
-  options?: Record<string, unknown>,
-  settings?: Record<string, unknown>,
-  folders: string[] = [],
+interface Project {
+  files: Record<string, string>;
+  folders?: string[];
+  settings?: Record<string, unknown> | undefined;
+}
+
+interface Fixture extends Project {
+  args?: string[];
+  rules: Record<string, unknown>;
+}
+
+export function oxlint<Result>(
+  { args = [], files, folders = [], rules, settings }: Fixture,
+  read: (directory: string, diagnostics: Diagnostic[]) => Result,
 ) {
   const directory = mkdtempSync(join(tmpdir(), "outtrue-"));
 
@@ -62,16 +78,28 @@ export function lintBare(
       JSON.stringify({
         categories: { correctness: "off" },
         jsPlugins: [{ name: "design-system", specifier: plugin }],
-        rules: {
-          [`design-system/${rule}`]: options ? ["error", options] : "error",
-        },
+        rules: Object.fromEntries(
+          Object.entries(rules).map(([rule, options]) => [
+            `design-system/${rule}`,
+            options ? ["error", options] : "error",
+          ]),
+        ),
         settings: settings ? { "design-system": settings } : undefined,
       }),
     );
 
     const result = spawnSync(
       binary,
-      ["--config", "config.json", "--threads", "1", "--format", "json", "."],
+      [
+        "--config",
+        "config.json",
+        "--threads",
+        "1",
+        "--format",
+        "json",
+        ...args,
+        ".",
+      ],
       { cwd: directory, encoding: "utf8", timeout: 20_000 },
     );
 
@@ -87,18 +115,46 @@ export function lintBare(
 
     const report = JSON.parse(result.stdout) as { diagnostics: Diagnostic[] };
 
-    const messages: Record<string, string[]> = Object.fromEntries(
-      Object.keys(files).map((path) => [path, []]),
-    );
-
-    for (const { code, filename, message } of report.diagnostics) {
-      if (code === `design-system(${rule})`) {
-        (messages[filename] ??= []).push(message);
-      }
-    }
-
-    return messages;
+    return read(directory, report.diagnostics);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
+}
+
+export function lintBare(
+  rule: string,
+  {
+    options,
+    ...project
+  }: Project & { options?: Record<string, unknown> | undefined },
+) {
+  return oxlint(
+    { ...project, rules: { [rule]: options } },
+    (_directory, diagnostics) => {
+      const messages: Record<string, string[]> = Object.fromEntries(
+        Object.keys(project.files).map((path) => [path, []]),
+      );
+
+      for (const { code, filename, message } of diagnostics) {
+        if (code === `design-system(${rule})`) {
+          (messages[filename] ??= []).push(message);
+        }
+      }
+
+      return messages;
+    },
+  );
+}
+
+export function fixed(
+  rule: string,
+  code: string,
+  options?: Record<string, unknown>,
+) {
+  const path = "src/app/page.tsx";
+
+  return oxlint(
+    { args: ["--fix"], files: { [path]: code }, rules: { [rule]: options } },
+    (directory) => readFileSync(join(directory, path), "utf8"),
+  );
 }

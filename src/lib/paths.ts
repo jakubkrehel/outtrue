@@ -1,22 +1,123 @@
-import { existsSync, readdirSync } from "node:fs";
-import { join, posix, relative, sep } from "node:path";
+import { existsSync, readdirSync, statSync } from "node:fs";
+import {
+  dirname,
+  isAbsolute,
+  join,
+  posix,
+  relative,
+  resolve,
+  sep,
+} from "node:path";
 
-export function resolveImport(
-  file: string,
-  source: string,
-  alias: Record<string, string>,
-) {
-  if (source.startsWith(".")) {
-    return posix.join(posix.dirname(file), source);
-  }
-  const prefix = Object.keys(alias).find((key) => source.startsWith(key));
-  return prefix ? `${alias[prefix]}${source.slice(prefix.length)}` : null;
+import { nameOf, type Node } from "./ast.ts";
+import { type Visitor } from "./ratchet.ts";
+
+export type Alias = Record<string, string>;
+
+export const ALIAS: Alias = { "@/": "src/" };
+
+export const DESIGN_SYSTEM = "src/design-system";
+
+export const COMPONENTS = `${DESIGN_SYSTEM}/components`;
+
+function aliased(path: string, alias: Alias) {
+  const prefix = Object.keys(alias).find((key) => path.startsWith(key));
+  return prefix ? `${alias[prefix]}${path.slice(prefix.length)}` : null;
 }
 
-export function isUnder(file: string, folders: string[]) {
-  return folders.some((folder) =>
-    file.startsWith(folder.endsWith("/") ? folder : `${folder}/`),
+export function resolveImport(file: string, source: string, alias: Alias) {
+  return source.startsWith(".")
+    ? posix.join(posix.dirname(file), source)
+    : aliased(source, alias);
+}
+
+export function folderOf(entry: string, alias: Alias) {
+  return (aliased(entry, alias) ?? entry).replace(/\/$/, "");
+}
+
+export function isUnder(path: string, folders: string[]) {
+  return folders.some(
+    (folder) => path === folder || path.startsWith(`${folder}/`),
   );
+}
+
+export function importedFrom(folders: string[], file: string, alias: Alias) {
+  const sources = new Map<string, string>();
+  const matches = (source: string) => {
+    const target = resolveImport(file, source, alias);
+    return (
+      isUnder(source, folders) || (target !== null && isUnder(target, folders))
+    );
+  };
+  return {
+    collect(node: Node) {
+      const source = node.source?.value;
+      if (typeof source !== "string" || !matches(source)) {
+        return;
+      }
+      for (const specifier of node.specifiers ?? []) {
+        const local = nameOf(specifier.local);
+        if (local) {
+          sources.set(local, source);
+        }
+      }
+    },
+    sources,
+  };
+}
+
+export function importVisitor(
+  file: string,
+  alias: Alias,
+  check: (target: string, node: Node) => void,
+): Visitor {
+  const visit = (node: Node) => {
+    const source = node.source?.value;
+    const target =
+      typeof source === "string" ? resolveImport(file, source, alias) : null;
+    if (target) {
+      check(target, node.source ?? node);
+    }
+  };
+  return {
+    ExportAllDeclaration: visit,
+    ExportNamedDeclaration: visit,
+    ImportDeclaration: visit,
+    ImportExpression: visit,
+  };
+}
+
+export function pathFrom(folder: string, filename: string) {
+  return relative(folder, filename).split(sep).join("/");
+}
+
+// A package.json rarely appears mid-session, so unlike the primitives listing this is never re-read.
+const roots = new Map<string, string>();
+
+function nearestPackage(top: string, folder: string): string {
+  const parent = dirname(folder);
+  if (folder === top || parent === folder) {
+    return top;
+  }
+  const known = roots.get(folder);
+  if (known) {
+    return known;
+  }
+  const root = existsSync(join(folder, "package.json"))
+    ? folder
+    : nearestPackage(top, parent);
+  roots.set(folder, root);
+  return root;
+}
+
+export function packageRoot(cwd: string, filename: string) {
+  const top = resolve(cwd);
+  const folder = resolve(dirname(filename));
+  const inside = relative(top, folder);
+
+  return inside.startsWith("..") || isAbsolute(inside)
+    ? top
+    : nearestPackage(top, folder);
 }
 
 export const SOURCE_FILE = /\.(?:tsx?|jsx?)$/;
@@ -28,21 +129,11 @@ export function sourceFiles(cwd: string, folder: string): string[] {
   }
   return readdirSync(root, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile() && SOURCE_FILE.test(entry.name))
-    .map((entry) =>
-      relative(cwd, join(entry.parentPath, entry.name)).split(sep).join("/"),
-    )
+    .map((entry) => pathFrom(cwd, join(entry.parentPath, entry.name)))
     .toSorted();
 }
 
-export function missingFolder(
-  cwd: string,
-  entry: string,
-  alias: Record<string, string>,
-) {
-  const prefix = Object.keys(alias).find((key) => entry.startsWith(key));
-  const folder = (
-    prefix ? `${alias[prefix]}${entry.slice(prefix.length)}` : entry
-  ).replace(/\/$/, "");
+export function missingFolder(cwd: string, folder: string) {
   const [root = ""] = folder.split("/");
   return existsSync(join(cwd, root)) && !existsSync(join(cwd, folder))
     ? folder
@@ -62,12 +153,18 @@ export function componentKey(file: string) {
 const primitiveFiles = new Map<string, Map<string, string>>();
 
 export function primitivesByName(cwd: string, folders: string[]) {
-  const key = [cwd, ...folders].join("\n");
+  const key = [
+    cwd,
+    ...folders.map((folder) => {
+      const path = join(cwd, folder);
+      return `${folder}:${existsSync(path) ? statSync(path).mtimeMs : 0}`;
+    }),
+  ].join("\n");
   let names = primitiveFiles.get(key);
   if (!names) {
     names = new Map(
       folders
-        .flatMap((folder) => sourceFiles(cwd, folder.replace(/\/$/, "")))
+        .flatMap((folder) => sourceFiles(cwd, folder))
         .filter((file) => !TEST_FILE.test(file))
         .map((file) => [componentKey(file), file]),
     );

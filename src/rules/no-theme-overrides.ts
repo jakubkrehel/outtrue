@@ -6,7 +6,7 @@ import {
   utilityOf,
   variantOf,
 } from "../lib/classes.ts";
-import { isUnder } from "../lib/paths.ts";
+import { DESIGN_SYSTEM, isUnder } from "../lib/paths.ts";
 import { ratcheted, type Visitor } from "../lib/ratchet.ts";
 
 const ROOTS = COLOR_ROOTS.split("|")
@@ -29,7 +29,7 @@ const NOT_A_COLOR = new RegExp(
     "[xytrblse]",
     String.raw`[xy]-(?:\d.*|px|reverse)`,
     String.raw`offset-\d.*`,
-    "spacing-.+",
+    "(?:spacing|opacity)-.+",
     `${SIDE}|(?:${SIDE})-(?:${SIDE})`,
     "justify|start|end|wrap|nowrap|balance|pretty|ellipsis|clip",
     "solid|dashed|dotted|double|wavy|collapse|separate|from-font",
@@ -46,10 +46,11 @@ function isColor(value: string, sizes: string[]) {
   if (value.startsWith("[")) {
     return ARBITRARY_COLOR.test(value);
   }
-  const unsided = SIDED.exec(value)?.[1] ?? value;
+  const plain = value.replace(/\/[^/]+$/, "");
+  const unsided = SIDED.exec(plain)?.[1] ?? plain;
   return !(
-    NOT_A_COLOR.test(value) ||
-    sizes.includes(value) ||
+    NOT_A_COLOR.test(plain) ||
+    sizes.includes(plain) ||
     sizes.includes(unsided)
   );
 }
@@ -70,7 +71,7 @@ export const noThemeOverrides = ratcheted<{
     file,
     {
       functions = CLASS_FUNCTIONS,
-      primitives = ["src/design-system"],
+      primitives = [DESIGN_SYSTEM],
       sizes = ["hairline", "thin", "thick"],
       variants = ["dark"],
     },

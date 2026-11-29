@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { lint } from "./rule.test-utils.ts";
+import { fixed, lint } from "./rule.test-utils.ts";
 
 test("reports deprecated components, props and imports", () => {
   const result = lint(
@@ -35,4 +35,14 @@ test("reports deprecated components, props and imports", () => {
   expect(result["src/app/page.tsx"]?.join("\n")).toContain(
     "color on <Button> is deprecated. Use variant",
   );
+});
+
+test("fixes a deprecated import path", () => {
+  expect(
+    fixed(
+      "no-deprecated",
+      'import { Button } from "@/components/old-button";\n\nexport default Button;\n',
+      { imports: { "@/components/old-button": "@/components/ui/button" } },
+    ),
+  ).toContain('from "@/components/ui/button";');
 });

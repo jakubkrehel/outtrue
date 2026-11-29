@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, posix } from "node:path";
 import { type Node } from "../lib/ast.ts";
-import { isUnder, SOURCE_FILE, sourceFiles } from "../lib/paths.ts";
+import { COMPONENTS, isUnder, SOURCE_FILE, sourceFiles } from "../lib/paths.ts";
 import { ratcheted, type Visitor } from "../lib/ratchet.ts";
 
 function pascalCase(name: string) {
@@ -51,10 +51,10 @@ export const indexInSync = ratcheted<{
     {
       ignore = ["\\.(?:test|spec|stories)\\.", "(?:^|/)index\\.[jt]sx?$"],
       index = "src/design-system/INDEX.md",
-      primitives = ["src/design-system/components"],
+      primitives = [COMPONENTS],
     },
     report,
-    cwd,
+    { root: cwd },
   ): Visitor => {
     if (!isUnder(file, primitives)) {
       return {};

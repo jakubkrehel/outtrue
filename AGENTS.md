@@ -33,9 +33,10 @@ CI runs all five on every pull request and on `main`.
 
 - `src/plugin.ts` registers every rule under its file name. A test fails when a file in `src/rules/` is not registered.
 - `src/rules/<rule>.ts` holds one rule and `src/rules/<rule>.test.ts` its tests.
-- `src/lib/ratchet.ts` exports `ratcheted`, which every rule is built with. It adds the `baseline` option, fills `primitives` from `settings["design-system"]` and reports a primitives folder that does not exist.
+- `src/lib/ratchet.ts` exports `ratcheted`, which every rule is built with. It adds the `baseline` option, fills `primitives`, `alias` and `functions` from `settings["design-system"]`, resolves folders from the nearest `package.json` and reports a primitives folder that does not exist. `src/lib/directives.ts` tells it which reports an `oxlint-disable` comment silences.
 - `src/lib/classes.ts` finds class strings in `className`, in `cn`, `cva`, `clsx` and `twMerge` calls and in module constants, and splits a class into its variant and utility. `src/lib/ast.ts` has the node helpers and `src/lib/paths.ts` the import and folder ones.
 - `configs/` holds `base`, `recommended` and `all`. A test fails when `all.json` does not turn on every rule.
+- `src/lib/baseline.ts` exports `withBaseline`, the helper for `oxlint.config.ts` that `src/plugin.ts` re-exports.
 - `baseline.mjs` is the `outtrue-baseline` binary, which turns Oxlint's JSON output into the per-file counts the `baseline` option takes.
 - `OPTIONS.md` documents every option. `README.md` lists every rule in one line each.
 

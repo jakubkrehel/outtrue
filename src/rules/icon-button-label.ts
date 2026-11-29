@@ -3,9 +3,11 @@ import {
   elementName,
   elementOf,
   type Node,
+  rootOf,
   stringAttribute,
   valueNode,
 } from "../lib/ast.ts";
+import { importedFrom } from "../lib/paths.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 const INTERACTIVE = new Set(["a", "button", "summary"]);
@@ -33,23 +35,39 @@ export const iconButtonLabel = ratcheted<{
   components?: string[];
   icons?: string;
   labels?: string[];
+  libraries?: string[];
 }>(
   {
     components: { items: { type: "string" }, type: "array" },
     icons: { type: "string" },
     labels: { items: { type: "string" }, type: "array" },
+    libraries: { items: { type: "string" }, type: "array" },
   },
   (
-    _file,
+    file,
     {
       components = ["Button"],
       icons = "^Icon|Icon$|^svg$",
       labels = ["aria-label", "aria-labelledby"],
+      libraries = [
+        "lucide-react",
+        "@heroicons/react",
+        "@phosphor-icons/react",
+        "@radix-ui/react-icons",
+        "@tabler/icons-react",
+        "@remixicon/react",
+        "react-icons",
+      ],
     },
     report,
+    { alias },
   ) => {
     const icon = new RegExp(icons);
+    const { collect, sources } = importedFrom(libraries, file, alias);
+    const isIcon = (element: Node | undefined) =>
+      icon.test(elementName(element)) || sources.has(rootOf(element) ?? "");
     return {
+      ImportDeclaration: collect,
       JSXElement(node: Node) {
         const opening = node.openingElement;
         const name = opening ? elementName(elementOf(opening)) : "";
@@ -80,7 +98,7 @@ export const iconButtonLabel = ratcheted<{
             (child) =>
               child.type === "JSXElement" &&
               child.openingElement !== undefined &&
-              icon.test(elementName(elementOf(child.openingElement))),
+              isIcon(elementOf(child.openingElement)),
           );
         if (iconOnly) {
           report({

@@ -8,24 +8,23 @@ import {
 import {
   classAttribute,
   classStrings,
-  primitiveImports,
   tokensOf,
   variantOf,
 } from "../lib/classes.ts";
+import { COMPONENTS, importedFrom } from "../lib/paths.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 const REACH_IN = /(?:^|:)(?:\[[^\]]*&[^\]]*\]|\*{1,2}):/;
 
 export const noReachInSelectors = ratcheted<{
-  alias?: Record<string, string>;
   primitives?: string[];
 }>(
   {
     alias: { additionalProperties: { type: "string" }, type: "object" },
     primitives: { items: { type: "string" }, type: "array" },
   },
-  (file, { alias, primitives = ["@/design-system/components/"] }, report) => {
-    const { collect, sources } = primitiveImports(primitives, file, alias);
+  (file, { primitives = [COMPONENTS] }, report, { alias }) => {
+    const { collect, sources } = importedFrom(primitives, file, alias);
     return {
       ImportDeclaration: collect,
       JSXOpeningElement(node: Node) {

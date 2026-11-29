@@ -1,6 +1,6 @@
 import { posix } from "node:path";
 import { type Node } from "../lib/ast.ts";
-import { isUnder } from "../lib/paths.ts";
+import { COMPONENTS, isUnder } from "../lib/paths.ts";
 import { ratcheted, type Visitor } from "../lib/ratchet.ts";
 
 export const primitiveNaming = ratcheted<{
@@ -29,7 +29,7 @@ export const primitiveNaming = ratcheted<{
         "old",
         "v2",
       ],
-      primitives = ["src/design-system/components"],
+      primitives = [COMPONENTS],
     },
     report,
   ): Visitor => {

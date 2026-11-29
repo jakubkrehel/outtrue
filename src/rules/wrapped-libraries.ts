@@ -1,5 +1,5 @@
 import { type Node } from "../lib/ast.ts";
-import { isUnder } from "../lib/paths.ts";
+import { DESIGN_SYSTEM, isUnder } from "../lib/paths.ts";
 import { ratcheted, type Visitor } from "../lib/ratchet.ts";
 
 export const wrappedLibraries = ratcheted<{
@@ -22,7 +22,7 @@ export const wrappedLibraries = ratcheted<{
         "@ark-ui/react",
         "react-aria-components",
       ],
-      primitives = ["src/design-system"],
+      primitives = [DESIGN_SYSTEM],
     },
     report,
   ): Visitor => {

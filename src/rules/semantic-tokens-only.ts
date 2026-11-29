@@ -3,11 +3,12 @@ import {
   classSites,
   COLOR_ROOTS,
   PALETTE,
+  tokenFix,
   tokensOf,
   utilityOf,
   variantOf,
 } from "../lib/classes.ts";
-import { isUnder } from "../lib/paths.ts";
+import { DESIGN_SYSTEM, isUnder } from "../lib/paths.ts";
 import { ratcheted, type Visitor } from "../lib/ratchet.ts";
 
 export const semanticTokensOnly = ratcheted<{
@@ -26,7 +27,7 @@ export const semanticTokensOnly = ratcheted<{
     file,
     {
       functions = CLASS_FUNCTIONS,
-      primitives = ["src/design-system"],
+      primitives = [DESIGN_SYSTEM],
       scales = PALETTE,
       suggest = {},
     },
@@ -39,16 +40,25 @@ export const semanticTokensOnly = ratcheted<{
       `^(?:${COLOR_ROOTS})-(?:${scales.join("|")})-\\d{1,4}(?:/.+)?$`,
     );
     return classSites(functions, (strings) => {
-      for (const { node, text } of strings) {
-        for (const token of tokensOf(text)) {
+      for (const string of strings) {
+        const { node } = string;
+        for (const token of tokensOf(string.text)) {
           const utility = utilityOf(token);
           if (!raw.test(utility)) {
             continue;
           }
-          const replacement = suggest[utility.replace(/\/.+$/, "")];
+          const [name = "", modifier = ""] = utility.split(/(?=\/)/, 2);
+          const replacement = suggest[name];
+          const variant = variantOf(token);
           report({
+            fix:
+              replacement && token === `${variant}${utility}`
+                ? tokenFix(string, {
+                    [token]: `${variant}${replacement}${modifier}`,
+                  })
+                : undefined,
             message: replacement
-              ? `${token} uses a raw token. Use the variable, ${variantOf(token)}${replacement}.`
+              ? `${token} uses a raw token. Use the variable, ${variant}${replacement}.`
               : `${token} uses a raw token, which says nothing about when to use it. Use the semantic variable for this role, or add one.`,
             node,
           });
