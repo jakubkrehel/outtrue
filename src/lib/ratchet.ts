@@ -1,8 +1,13 @@
-import { existsSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { type Node } from "./ast.ts";
 import { type Directive, isDisabled } from "./directives.ts";
-import { ALIAS, missingFolder } from "./paths.ts";
+import {
+  ALIAS,
+  type Alias,
+  folderOf,
+  missingFolder,
+  packageRoot,
+  pathFrom,
+} from "./paths.ts";
 
 export interface Fixer {
   replaceTextRange: (range: [number, number], text: string) => unknown;
@@ -24,118 +29,51 @@ export interface Context {
   report: (descriptor: Report) => void;
 }
 
-type Alias = Record<string, string>;
-
 interface Shared {
   alias?: Alias;
   functions?: string[];
   primitives?: string | string[];
 }
 
-function pathFrom(folder: string, filename: string) {
-  return relative(folder, filename).split(sep).join("/");
-}
-
-const roots = new Map<string, string>();
-
-function packageRoot(cwd: string, filename: string) {
-  const start = dirname(filename);
-  const inside = relative(cwd, start);
-
-  if (inside.startsWith("..") || isAbsolute(inside)) {
-    return cwd;
-  }
-
-  const visited: string[] = [];
-  let found = cwd;
-
-  for (
-    let folder = start;
-    folder.length > cwd.length;
-    folder = dirname(folder)
-  ) {
-    const known = roots.get(folder);
-
-    if (known) {
-      found = known;
-      break;
-    }
-
-    visited.push(folder);
-
-    if (existsSync(join(folder, "package.json"))) {
-      found = folder;
-      break;
-    }
-  }
-
-  for (const folder of visited) {
-    roots.set(folder, found);
-  }
-
-  return found;
-}
-
-function folderOf(entry: string, alias: Alias) {
-  const prefix = Object.keys(alias).find((key) => entry.startsWith(key));
-
-  return prefix
-    ? `${alias[prefix]}${entry.slice(prefix.length)}`.replace(/\/$/, "")
-    : entry;
+export interface Project {
+  alias: Alias;
+  primitives: string[];
+  root: string;
 }
 
 export type Visitor = Record<string, (node: Node) => void>;
 
+const SHARED = ["alias", "functions", "primitives"] as const;
+
 function sharedOptions(shared: Shared, properties: Record<string, unknown>) {
-  const options: Shared = {};
-
-  if (shared.alias && "alias" in properties) {
-    options.alias = shared.alias;
-  }
-
-  if (shared.functions && "functions" in properties) {
-    options.functions = shared.functions;
-  }
-
-  if (shared.primitives && "primitives" in properties) {
-    options.primitives = shared.primitives;
-  }
-
-  return options;
-}
-
-function shaped(
-  folders: string[],
-  properties: Record<string, unknown>,
-): string | string[] | undefined {
-  const takesOne =
-    (properties["primitives"] as { type?: string } | undefined)?.type ===
-    "string";
-
-  return takesOne ? folders[0] : folders;
+  return Object.fromEntries(
+    SHARED.filter((key) => shared[key] && key in properties).map((key) => [
+      key,
+      shared[key],
+    ]),
+  ) as Shared;
 }
 
 const DEFAULT_ROOT = "src/design-system";
 
-const warned = new Map<string, string>();
+const warned = new Map<string, { file: string; rule: string }>();
 
 function primitivesWarning(
   cwd: string,
   properties: Record<string, unknown>,
   options: Shared,
-  alias: Alias,
 ) {
   if (!("primitives" in properties)) {
     return null;
   }
   if (!options.primitives) {
-    return missingFolder(cwd, DEFAULT_ROOT, alias)
+    return missingFolder(cwd, DEFAULT_ROOT)
       ? `No primitives folder is set and ${DEFAULT_ROOT} does not exist, so the rules that check primitives report nothing. Set settings["design-system"].primitives to the folder that holds yours.`
       : null;
   }
   const missing = [options.primitives]
     .flat()
-    .map((entry) => missingFolder(cwd, entry, alias))
+    .map((folder) => missingFolder(cwd, folder))
     .find(Boolean);
   return missing
     ? `primitives is set to ${missing}, which does not exist, so the rules that check primitives report nothing. Point it at the folder that holds yours.`
@@ -148,26 +86,28 @@ export function ratcheted<Options>(
     file: string,
     options: Options,
     report: (report: Report) => void,
-    root: string,
-    primitives: string[],
+    project: Project,
   ) => Visitor,
 ) {
   return {
     create(context: Context): Visitor {
       const shared = (context.settings?.["design-system"] ?? {}) as Shared;
-      const { baseline = {}, ...options } = {
+      const { baseline = {}, ...given } = {
         ...sharedOptions(shared, properties),
         ...(context.options[0] as object | undefined),
       } as { baseline?: Record<string, number> } & Shared;
-      const alias = options.alias ?? shared.alias ?? ALIAS;
+      const alias = given.alias ?? shared.alias ?? ALIAS;
       const foldersOf = (entries: string | string[] | undefined) =>
         [entries ?? []].flat().map((entry) => folderOf(entry, alias));
-
-      const folders = shaped(foldersOf(options.primitives), properties);
-
-      if (options.primitives && folders) {
-        options.primitives = folders;
-      }
+      const folders = foldersOf(given.primitives);
+      const [folder] = folders;
+      const takesOne =
+        (properties["primitives"] as { type?: string } | undefined)?.type ===
+        "string";
+      const options =
+        folder === undefined
+          ? given
+          : { ...given, primitives: takesOne ? folder : folders };
 
       const root = packageRoot(context.cwd, context.filename);
       const file = pathFrom(root, context.filename);
@@ -184,22 +124,29 @@ export function ratcheted<Options>(
         (report) => {
           reports.push(report);
         },
-        root,
-        foldersOf(shared.primitives),
+        { alias, primitives: foldersOf(shared.primitives), root },
       );
 
-      const warning = primitivesWarning(root, properties, options, alias);
+      const warning = primitivesWarning(root, properties, options);
 
       return {
         ...visitor,
         Program(program) {
           visitor["Program"]?.(program);
 
-          // An editor lints in one long process, so the warning stays on the file it first landed on.
-          const holder = warned.get(warning ?? "") ?? context.filename;
+          if (!warning) {
+            return;
+          }
 
-          if (warning && holder === context.filename) {
-            warned.set(warning, holder);
+          // An editor lints in one long process, so the warning stays on the file and rule it first landed on.
+          const holder = warned.get(warning) ?? {
+            file: context.filename,
+            rule: context.id,
+          };
+
+          warned.set(warning, holder);
+
+          if (holder.file === context.filename && holder.rule === context.id) {
             context.report({ message: warning, node: program });
           }
         },

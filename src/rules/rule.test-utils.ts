@@ -41,13 +41,17 @@ export function lint(
   ]);
 }
 
-export function lintBare(
-  rule: string,
-  files: Record<string, string>,
-  options?: Record<string, unknown>,
-  settings?: Record<string, unknown>,
-  folders: string[] = [],
-  fix = false,
+interface Fixture {
+  args?: string[];
+  files: Record<string, string>;
+  folders?: string[];
+  rules: Record<string, unknown>;
+  settings?: Record<string, unknown> | undefined;
+}
+
+export function oxlint<Result>(
+  { args = [], files, folders = [], rules, settings }: Fixture,
+  read: (directory: string, diagnostics: Diagnostic[]) => Result,
 ) {
   const directory = mkdtempSync(join(tmpdir(), "outtrue-"));
 
@@ -69,9 +73,12 @@ export function lintBare(
       JSON.stringify({
         categories: { correctness: "off" },
         jsPlugins: [{ name: "design-system", specifier: plugin }],
-        rules: {
-          [`design-system/${rule}`]: options ? ["error", options] : "error",
-        },
+        rules: Object.fromEntries(
+          Object.entries(rules).map(([rule, options]) => [
+            `design-system/${rule}`,
+            options ? ["error", options] : "error",
+          ]),
+        ),
         settings: settings ? { "design-system": settings } : undefined,
       }),
     );
@@ -85,7 +92,7 @@ export function lintBare(
         "1",
         "--format",
         "json",
-        ...(fix ? ["--fix"] : []),
+        ...args,
         ".",
       ],
       { cwd: directory, encoding: "utf8", timeout: 20_000 },
@@ -101,31 +108,37 @@ export function lintBare(
       );
     }
 
-    if (fix) {
-      return Object.fromEntries(
-        Object.keys(files).map((path) => [
-          path,
-          [readFileSync(join(directory, path), "utf8")],
-        ]),
-      );
-    }
-
     const report = JSON.parse(result.stdout) as { diagnostics: Diagnostic[] };
 
-    const messages: Record<string, string[]> = Object.fromEntries(
-      Object.keys(files).map((path) => [path, []]),
-    );
-
-    for (const { code, filename, message } of report.diagnostics) {
-      if (code === `design-system(${rule})`) {
-        (messages[filename] ??= []).push(message);
-      }
-    }
-
-    return messages;
+    return read(directory, report.diagnostics);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
+}
+
+export function lintBare(
+  rule: string,
+  files: Record<string, string>,
+  options?: Record<string, unknown>,
+  settings?: Record<string, unknown>,
+  folders: string[] = [],
+) {
+  return oxlint(
+    { files, folders, rules: { [rule]: options }, settings },
+    (_directory, diagnostics) => {
+      const messages: Record<string, string[]> = Object.fromEntries(
+        Object.keys(files).map((path) => [path, []]),
+      );
+
+      for (const { code, filename, message } of diagnostics) {
+        if (code === `design-system(${rule})`) {
+          (messages[filename] ??= []).push(message);
+        }
+      }
+
+      return messages;
+    },
+  );
 }
 
 export function fixed(
@@ -135,7 +148,8 @@ export function fixed(
 ) {
   const path = "src/app/page.tsx";
 
-  return lintBare(rule, { [path]: code }, options, undefined, [], true)[
-    path
-  ]?.[0];
+  return oxlint(
+    { args: ["--fix"], files: { [path]: code }, rules: { [rule]: options } },
+    (directory) => readFileSync(join(directory, path), "utf8"),
+  );
 }

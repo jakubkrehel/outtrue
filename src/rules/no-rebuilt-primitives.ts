@@ -42,7 +42,7 @@ export const noRebuiltPrimitives = ratcheted<{
     file,
     { elements, overlay, primitives = ["src/design-system"] },
     report,
-    cwd,
+    { root: cwd },
   ): Visitor => {
     if (isUnder(file, primitives)) {
       return {};

@@ -1,12 +1,6 @@
 interface Config {
-  extends?: unknown[];
+  extends?: Config[];
   rules?: Record<string, unknown>;
-}
-
-function rulesOf(config: unknown): Record<string, unknown> {
-  return typeof config === "object" && config !== null
-    ? ((config as Config).rules ?? {})
-    : {};
 }
 
 export function withBaseline<Given extends Config>(
@@ -15,7 +9,7 @@ export function withBaseline<Given extends Config>(
 ): Given {
   const configured: Record<string, unknown> = Object.assign(
     {},
-    ...(config.extends ?? []).map(rulesOf),
+    ...(config.extends ?? []).map(({ rules }) => rules),
     config.rules,
   );
   const rules = { ...config.rules };

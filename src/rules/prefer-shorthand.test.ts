@@ -49,3 +49,12 @@ test("fixes a square and leaves the classes around it", () => {
     ),
   ).toContain('cn("flex shrink-0 size-4 p-2", "md:size-6")');
 });
+
+test("keeps the line breaks between the classes it fixes", () => {
+  expect(
+    fixed(
+      "prefer-shorthand",
+      'export default function Fixture() {\n  return <div className="flex w-4\n    p-2\n    h-4" />;\n}\n',
+    ),
+  ).toContain('className="flex size-4\n    p-2"');
+});

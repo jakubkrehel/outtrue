@@ -90,7 +90,7 @@ export const knownTokens = ratcheted<{
       theme = ["src/app/globals.css"],
     },
     report,
-    cwd,
+    { root: cwd },
   ) => {
     const scales = themeScales(cwd, theme, defaults);
     if (scales.size === 0) {

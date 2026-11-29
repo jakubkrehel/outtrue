@@ -19,21 +19,20 @@ export const noDeprecated = ratcheted<{
   },
   (_file, { components = {}, imports = {}, props = {} }, report) => ({
     ImportDeclaration(node: Node) {
-      const source = node.source?.value;
-      const replacement = typeof source === "string" ? imports[source] : null;
-      const inner =
-        node.source && typeof source === "string"
-          ? innerRange(node.source, source)
-          : undefined;
-      if (replacement) {
-        report({
-          fix: inner
-            ? (fixer) => fixer.replaceTextRange([...inner], replacement)
-            : undefined,
-          message: `${String(source)} is deprecated. Import from ${replacement}.`,
-          node: node.source ?? node,
-        });
+      const { source } = node;
+      const from = source?.value;
+      const replacement = typeof from === "string" ? imports[from] : null;
+      if (!(source && typeof from === "string" && replacement)) {
+        return;
       }
+      const inner = innerRange(source, from);
+      report({
+        fix: inner
+          ? (fixer) => fixer.replaceTextRange([...inner], replacement)
+          : undefined,
+        message: `${from} is deprecated. Import from ${replacement}.`,
+        node: source,
+      });
     },
     JSXOpeningElement(node: Node) {
       const name = elementName(elementOf(node));

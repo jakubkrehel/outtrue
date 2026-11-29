@@ -8,6 +8,7 @@ import {
   stringAttribute,
   valueNode,
 } from "../lib/ast.ts";
+import { isAtOrUnder } from "../lib/paths.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 const INTERACTIVE = new Set(["a", "button", "summary"]);
@@ -68,11 +69,7 @@ export const iconButtonLabel = ratcheted<{
     return {
       ImportDeclaration(node: Node) {
         const source = String(node.source?.value);
-        if (
-          libraries.some(
-            (library) => source === library || source.startsWith(`${library}/`),
-          )
-        ) {
+        if (libraries.some((library) => isAtOrUnder(source, library))) {
           for (const specifier of node.specifiers ?? []) {
             imported.add(nameOf(specifier.local) ?? "");
           }

@@ -54,7 +54,7 @@ export const indexInSync = ratcheted<{
       primitives = ["src/design-system/components"],
     },
     report,
-    cwd,
+    { root: cwd },
   ): Visitor => {
     if (!isUnder(file, primitives)) {
       return {};

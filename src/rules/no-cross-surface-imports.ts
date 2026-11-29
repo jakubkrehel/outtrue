@@ -1,4 +1,5 @@
 import { importVisitor } from "../lib/classes.ts";
+import { isAtOrUnder } from "../lib/paths.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 export const noCrossSurfaceImports = ratcheted<{
@@ -18,18 +19,16 @@ export const noCrossSurfaceImports = ratcheted<{
   (
     file,
     {
-      alias = { "@/": "src/" },
       composers = [],
-      primitives: given = "src/design-system/components",
+      primitives = "src/design-system/components",
       shared = [],
       surfaces = ["src/components"],
     },
     report,
+    { alias },
   ) => {
-    const primitives = given.replace(/\/$/, "");
-
     const surfaceOf = (path: string) => {
-      if (path === primitives || path.startsWith(`${primitives}/`)) {
+      if (isAtOrUnder(path, primitives)) {
         return null;
       }
       for (const folder of surfaces) {

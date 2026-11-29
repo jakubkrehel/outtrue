@@ -58,7 +58,7 @@ export const semanticTokensOnly = ratcheted<{
                   })
                 : undefined,
             message: replacement
-              ? `${token} uses a raw token. Use the variable, ${variantOf(token)}${replacement}.`
+              ? `${token} uses a raw token. Use the variable, ${variant}${replacement}.`
               : `${token} uses a raw token, which says nothing about when to use it. Use the semantic variable for this role, or add one.`,
             node,
           });

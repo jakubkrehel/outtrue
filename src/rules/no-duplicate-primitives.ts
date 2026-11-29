@@ -19,7 +19,7 @@ export const noDuplicatePrimitives = ratcheted<{
     file,
     { allow = [], primitives = ["src/design-system"] },
     report,
-    cwd,
+    { root: cwd },
   ): Visitor => {
     if (
       !COMPONENT_FILE.test(file) ||

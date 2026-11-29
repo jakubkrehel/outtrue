@@ -5,7 +5,7 @@ import {
   type Node,
   valueNode,
 } from "./ast.ts";
-import { ALIAS, resolveImport } from "./paths.ts";
+import { ALIAS, isAtOrUnder, resolveImport } from "./paths.ts";
 import { type Fixer, type Visitor } from "./ratchet.ts";
 
 export interface ClassString {
@@ -196,9 +196,14 @@ export function tokenFix(
   const to = last.index + last[0].length;
   const replaced = text
     .slice(from, to)
-    .replaceAll(/\S+/g, (token) => edits[token] ?? token)
-    .replaceAll(/\s+/g, " ")
-    .trim();
+    .replaceAll(/(\s*)(\S+)/g, (kept: string, space: string, token: string) => {
+      const edit = edits[token];
+      if (edit === undefined) {
+        return kept;
+      }
+      return edit && `${space}${edit}`;
+    })
+    .trimStart();
 
   return (fixer: Fixer) =>
     fixer.replaceTextRange([inner[0] + from, inner[0] + to], replaced);
@@ -257,10 +262,7 @@ export function primitiveImports(
     }
     const target = resolveImport(file, source, alias);
     return (
-      target !== null &&
-      folders.some(
-        (folder) => target === folder || target.startsWith(`${folder}/`),
-      )
+      target !== null && folders.some((folder) => isAtOrUnder(target, folder))
     );
   };
   return {
