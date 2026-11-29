@@ -53,12 +53,12 @@ export const layoutOnlyClassName = ratcheted<{
   (
     file,
     {
-      alias,
       allow = [],
       allowFor = {},
-      primitives = ["@/design-system/components/"],
+      primitives = ["src/design-system/components"],
     },
     report,
+    { alias },
   ) => {
     const allowed = allow.map((pattern) => new RegExp(pattern));
     const allowedFor = new Map(

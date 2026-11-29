@@ -5,7 +5,7 @@ import {
   type Node,
   valueNode,
 } from "./ast.ts";
-import { ALIAS, isAtOrUnder, resolveImport } from "./paths.ts";
+import { type Alias, isAtOrUnder, resolveImport } from "./paths.ts";
 import { type Fixer, type Visitor } from "./ratchet.ts";
 
 export interface ClassString {
@@ -248,16 +248,13 @@ export function classSites(
 }
 
 export function primitiveImports(
-  prefixes: string[],
+  folders: string[],
   file: string,
-  alias: Record<string, string> = ALIAS,
+  alias: Alias,
 ) {
   const sources = new Map<string, string>();
-  const folders = prefixes.map((prefix) =>
-    (resolveImport(file, prefix, alias) ?? prefix).replace(/\/$/, ""),
-  );
   const isPrimitive = (source: string) => {
-    if (prefixes.some((prefix) => source.startsWith(prefix))) {
+    if (folders.some((folder) => source.startsWith(folder))) {
       return true;
     }
     const target = resolveImport(file, source, alias);

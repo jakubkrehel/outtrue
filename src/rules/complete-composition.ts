@@ -48,8 +48,9 @@ export const completeComposition = ratcheted<{
   },
   (
     file,
-    { alias, parts = {}, primitives = ["@/design-system/components/"] },
+    { parts = {}, primitives = ["src/design-system/components"] },
     report,
+    { alias },
   ) => {
     const open: Composition[] = [];
     const { collect, sources } = primitiveImports(primitives, file, alias);

@@ -24,7 +24,12 @@ export const noReachInSelectors = ratcheted<{
     alias: { additionalProperties: { type: "string" }, type: "object" },
     primitives: { items: { type: "string" }, type: "array" },
   },
-  (file, { alias, primitives = ["@/design-system/components/"] }, report) => {
+  (
+    file,
+    { primitives = ["src/design-system/components"] },
+    report,
+    { alias },
+  ) => {
     const { collect, sources } = primitiveImports(primitives, file, alias);
     return {
       ImportDeclaration: collect,
