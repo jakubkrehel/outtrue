@@ -10,6 +10,7 @@ import {
   packageRoot,
   pathFrom,
   sourceFolder,
+  unreadAlias,
 } from "./paths.ts";
 
 export interface Fixer {
@@ -113,7 +114,13 @@ function primitivesWarning(project: Project, configured?: string[]) {
     .map((folder) => missingFolder(project.root, folder, project.alias))
     .find(Boolean);
   if (!missing) {
-    return null;
+    const unread = unreadAlias(project.root, project.alias);
+    return unread
+      ? {
+          message: `${unread.prefix} is read as ${unread.target}, which does not exist, so an import through ${unread.prefix} is not followed to its file. When the code sits at the root, set settings["design-system"].alias to { "${unread.prefix}": "" }.`,
+          prefix: unread.prefix,
+        }
+      : null;
   }
   const { folder, through } = missing;
   const lead = configured

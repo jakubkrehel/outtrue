@@ -60,3 +60,12 @@ test("reports an icon button whose label is empty", () => {
     "its aria-labelledby is empty",
   );
 });
+
+test("accepts a title as the label", () => {
+  const result = lint("icon-button-label", {
+    "src/app/page.tsx":
+      'import { Button } from "@/design-system/components/button";\nimport { PlusIcon } from "@/icons";\n\nexport default function Fixture() {\n  return (\n    <Button title="Add item">\n      <PlusIcon />\n    </Button>\n  );\n}\n',
+  });
+
+  expect(result["src/app/page.tsx"]).toHaveLength(0);
+});
