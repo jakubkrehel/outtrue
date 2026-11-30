@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
+
+2026-11-30
 
 - An alias that points at a folder the project does not have is now reported when `primitives` itself exists, such as `components/ui` in a project with no `src` folder. It used to leave `layout-only-classname` and `no-reach-in-selectors` quiet. It is reported from a file that imports through the alias, and the message names the alias to set.
 - `icon-button-label` accepts a `title` as the label, since it gives the button a name a screen reader announces. Set `labels` to `["aria-label", "aria-labelledby"]` to keep reporting it.
