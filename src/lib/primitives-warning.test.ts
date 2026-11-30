@@ -190,3 +190,29 @@ test("stays quiet at a root that is not a workspace when the code sits in a fold
 
   expect(Object.values(result).flat()).toHaveLength(0);
 });
+
+test("says so when imports go through an alias into a src folder the project does not have", () => {
+  const result = lintBare("layout-only-classname", {
+    files: rootFiles,
+    settings: { primitives: "components/ui" },
+  });
+
+  expect(result["components/ui/button.tsx"]).toHaveLength(0);
+
+  expect(result["components/site-header.tsx"]).toStrictEqual([
+    '@/ is read as src/, which does not exist, so an import through @/ is not followed to its file. When the code sits at the root, set settings["design-system"].alias to { "@/": "" }.',
+  ]);
+});
+
+test("stays quiet about the alias when no file imports through it", () => {
+  const result = lintBare("layout-only-classname", {
+    files: {
+      ...rootFiles,
+      "components/site-header.tsx":
+        'import { Button } from "./ui/button";\n\nexport function SiteHeader() {\n  return <Button className="mt-4" />;\n}\n',
+    },
+    settings: { primitives: "components/ui" },
+  });
+
+  expect(Object.values(result).flat()).toHaveLength(0);
+});

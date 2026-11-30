@@ -4,7 +4,7 @@ import { writeFileSync } from "node:fs";
 const RULE = /design-system\((.+)\)$/;
 
 const NOTICE =
-  /does not exist, so the rules that check primitives report nothing\.|Lower the baseline to \d+ so it only shrinks\.$/;
+  /does not exist, so the rules that check primitives report nothing\.|is not followed to its file\.|Lower the baseline to \d+ so it only shrinks\.$/;
 
 let input = "";
 for await (const chunk of process.stdin) {

@@ -67,7 +67,7 @@ export const iconButtonLabel = ratcheted<{
     {
       components = ["Button"],
       icons = "^Icon|Icon$|^svg$",
-      labels = ["aria-label", "aria-labelledby"],
+      labels = ["aria-label", "aria-labelledby", "title"],
       libraries = [
         "lucide-react",
         "@heroicons/react",

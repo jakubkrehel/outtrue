@@ -170,6 +170,16 @@ export function missingFolder(
     : null;
 }
 
+export function unreadAlias(cwd: string, alias: Alias) {
+  const [prefix, target] =
+    Object.entries(alias).find(
+      ([, held]) => held !== "" && !existsSync(join(cwd, held)),
+    ) ?? [];
+  return prefix !== undefined && target !== undefined
+    ? { prefix, target }
+    : null;
+}
+
 export function importsThrough(program: Node, prefix: string) {
   return (program.body ?? []).some((statement) => {
     const source = statement.source?.value;
