@@ -54,7 +54,7 @@ That is `apps/web/src/components/ui` for `apps/web` and `apps/docs/src/component
 
 To adopt the rules in a codebase that already breaks them, `withBaseline` records the current violations so only new ones fail. It goes in `oxlint.config.ts`, which needs Node 22.18 or later. See [OPTIONS.md](OPTIONS.md#existing-codebases).
 
-There are three configs. `base` has the three rules to start with, `recommended` adds twelve more and `all` turns on all twenty-four.
+There are three configs. `base` has the three rules to start with, `recommended` adds twelve more and `all` turns on all twenty-three.
 
 Current list of rules:
 
@@ -81,7 +81,6 @@ Current list of rules:
 - `classname-passthrough`: a primitive that accepts `className` and never applies it.
 - `no-important`: the `!` modifier.
 - `no-inline-style`: a fixed value in a `style` object.
-- `single-export-default`: a lone function component not written as `export default function`, so each component file has one import shape. A convention rather than a rule of React, so it is only in `all`.
 
 Every rule has options for your folders, names and exceptions. They are in [OPTIONS.md](OPTIONS.md), along with how to adopt the rules in a codebase that already breaks them.
 

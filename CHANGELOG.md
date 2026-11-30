@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1
+
+2026-11-30
+
+- Removed `single-export-default`. Whether a component is a default or a named export is a module convention that the `import` plugin rules already cover in both directions, and the rule contradicted `import/no-default-export`. Delete `design-system/single-export-default` from a config that names it; `all` no longer turns it on.
+
 ## 0.3.0
 
 2026-11-28
