@@ -10,7 +10,7 @@ Set the primitives folder once for every rule that needs it. A rule's own `primi
 }
 ```
 
-The setting is a folder or an aliased import prefix such as `@/components/ui/`. Set `alias` beside it when the project's is not `@/` to `src/`, and `functions` when classes go through other calls than `cn`, `cva`, `clsx` and `twMerge`:
+The setting is a folder or an aliased import prefix such as `@/components/ui/`. Set `alias` beside it when the project's is not `@/` to `src/`, such as `{ "@/": "" }` in a project with no `src` folder, and `functions` when classes go through other calls than `cn`, `cva`, `clsx` and `twMerge`:
 
 ```json
 {
@@ -26,9 +26,9 @@ The setting is a folder or an aliased import prefix such as `@/components/ui/`. 
 
 Folders are read from the nearest `package.json` at or below the directory Oxlint runs in, so in a monorepo linted from its root `src/components/ui` means the one in each package. Baseline keys stay relative to where Oxlint runs. A folder counts as a package when it holds the first folder of `alias` or `primitives`, `src` by default, so a `package.json` inside `src` is skipped. A folder written from the repo root, such as `apps/web/src/components/ui`, still works, and a one-time deprecation notice with the value to write goes to stderr. It is not a lint error, so it never fails a run.
 
-A `primitives` folder that does not exist is reported once per run, in the package Oxlint runs in. So is a project with no folder set and no `src/design-system`. An import prefix that points at a package is not checked.
+A `primitives` folder that does not exist is reported once per run, in the package Oxlint runs in. So is a project with no folder set and no `src/design-system`. An import prefix that points at a package is not checked. When the `src` folder itself is missing, the folder is reported only where the `package.json` Oxlint runs beside is not a workspace root, and the message names the `alias` to set.
 
-`oxlint --fix` rewrites what has one exact replacement: a length that is a step on the spacing scale, `w-4 h-4`, a raw token listed in `suggest` and a deprecated import path. It writes Tailwind v4 names. A negative length, a square `size-` can't express or that another width or height would override, an object key and a class in a shared constant are reported without a fix.
+`oxlint --fix` rewrites what has one exact replacement: a length that is a step on the spacing scale, a whole-pixel width on a ring, border, outline, divider or underline such as `ring-[3px]`, `w-4 h-4`, a raw token listed in `suggest` and a deprecated import path. It writes Tailwind v4 names. A negative length, a square `size-` can't express or that another width or height would override, an object key and a class in a shared constant are reported without a fix.
 
 With no theme file found, `known-tokens` reports nothing.
 

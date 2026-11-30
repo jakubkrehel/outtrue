@@ -183,3 +183,22 @@ test("still reports a color beside other values", () => {
 
   expect(result["src/app/page.tsx"]).toHaveLength(2);
 });
+
+test("names the width step for a ring, border or outline", () => {
+  const code =
+    'export default function Fixture() {\n  return (\n    <div className="focus-visible:ring-[3px] border-b-[2px] -outline-offset-[2px] ring-[0.5px] border-[0.125rem]" />\n  );\n}\n';
+
+  expect(
+    lint("no-raw-values", { "src/app/page.tsx": code })["src/app/page.tsx"],
+  ).toStrictEqual([
+    "focus-visible:ring-[3px] hardcodes a length. 3px is focus-visible:ring-3.",
+    "border-b-[2px] hardcodes a length. 2px is border-b-2.",
+    "-outline-offset-[2px] hardcodes a length. 2px is -outline-offset-2.",
+    "ring-[0.5px] hardcodes a length. Use a step from the scale, or add a token to the theme.",
+    "border-[0.125rem] hardcodes a length. Use a step from the scale, or add a token to the theme.",
+  ]);
+
+  expect(fixed("no-raw-values", code)).toContain(
+    'className="focus-visible:ring-3 border-b-2 -outline-offset-2 ring-[0.5px] border-[0.125rem]"',
+  );
+});

@@ -1,14 +1,17 @@
-<a href="https://interfaces.dev/?utm_source=outtrue">
-  <img width="320" height="168" alt="interfaces.dev" src="https://ho1jr3x2dcwdu3t5.public.blob.vercel-storage.com/og-readme.png" />
-</a>
-
-Read more in [Interfaces](https://interfaces.dev/?utm_source=outtrue), the first design engineering magazine.
-
 # outtrue
 
 [![npm downloads](https://img.shields.io/npm/dt/outtrue)](https://www.npmjs.com/package/outtrue)
 
 Oxlint rules that keep your code on your design system. Every error names the fix, so agents and people correct it in the same run.
+
+```tsx
+<Button className="mt-[16px] rounded-full">Save</Button>
+```
+
+```
+error design-system(no-raw-values): mt-[16px] hardcodes a length. 16px is mt-4 on the spacing scale.
+error design-system(layout-only-classname): className on <Button> can only place it or arrange its children: margin, size, position and flex or grid layout. rounded-full restyles the component. Use a prop, or add a variant in @/components/ui/button.
+```
 
 The rules are written for React and Tailwind v4. The class rules read Tailwind class names and `oxlint --fix` writes v4 names. The import, component and attribute rules work with any styling. Oxlint `>=1.92.0 <2` is supported.
 
@@ -24,6 +27,16 @@ npm i -D oxlint outtrue
 ```
 
 Set `primitives` to the folder that holds yours. The default is `src/design-system`, or `@/design-system` through your `alias`. A folder that does not exist is reported as an error.
+
+## First run
+
+A codebase that has never seen the rules will break some of them. Let Oxlint rewrite what has one exact replacement, then read what is left:
+
+```sh
+npx oxlint --fix
+```
+
+To fix the rest over time, record it in a baseline so only new violations fail. See [OPTIONS.md](OPTIONS.md#existing-codebases).
 
 ## Configuration
 
@@ -41,6 +54,20 @@ Primitives are the components the design system owns, such as `Button` and `Dial
 }
 ```
 
+A project with no `src` folder, where `@/components/ui/button` is `components/ui/button`, points the alias at the root:
+
+```json
+{
+  "extends": ["./node_modules/outtrue/configs/recommended.json"],
+  "settings": {
+    "design-system": {
+      "alias": { "@/": "" },
+      "primitives": "@/components/ui"
+    }
+  }
+}
+```
+
 Folders are read from the nearest `package.json`, so in a monorepo linted from its root one setting covers every package:
 
 ```json
@@ -52,7 +79,7 @@ Folders are read from the nearest `package.json`, so in a monorepo linted from i
 
 That is `apps/web/src/components/ui` for `apps/web` and `apps/docs/src/components/ui` for `apps/docs`. A folder written from the repo root, such as `apps/web/src/components/ui`, still works and prints a deprecation notice once.
 
-To adopt the rules in a codebase that already breaks them, `withBaseline` records the current violations so only new ones fail. It goes in `oxlint.config.ts`, which needs Node 22.18 or later. See [OPTIONS.md](OPTIONS.md#existing-codebases).
+`withBaseline`, which applies the baseline, goes in `oxlint.config.ts`, which needs Node 22.18 or later. See [OPTIONS.md](OPTIONS.md#existing-codebases).
 
 There are three configs. `base` has the three rules to start with, `recommended` adds twelve more and `all` turns on all twenty-three.
 
@@ -85,6 +112,12 @@ Current list of rules:
 Every rule has options for your folders, names and exceptions. They are in [OPTIONS.md](OPTIONS.md), along with how to adopt the rules in a codebase that already breaks them.
 
 Releases are listed in [CHANGELOG.md](CHANGELOG.md).
+
+<a href="https://interfaces.dev/?utm_source=outtrue">
+  <img width="320" height="168" alt="interfaces.dev" src="https://ho1jr3x2dcwdu3t5.public.blob.vercel-storage.com/og-readme.png" />
+</a>
+
+Read more in [Interfaces](https://interfaces.dev/?utm_source=outtrue), the first design engineering magazine.
 
 ## License
 
