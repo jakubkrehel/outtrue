@@ -92,6 +92,11 @@ const SPACING_ROOTS = new Set([
   "indent",
 ]);
 
+const WIDTH_ROOT =
+  /^(?:(?:inset-)?ring|ring-offset|border(?:-[xytrblse])?|outline|outline-offset|divide-[xy]|decoration|underline-offset)$/;
+
+const WHOLE_PIXELS = /^\d+px$/;
+
 function rawValue(
   token: string,
   spacing: number,
@@ -119,10 +124,18 @@ function rawValue(
   const [, amount = "", unit] = length;
   const pixels = Number(amount) * (unit === "rem" ? 16 : 1);
   const step = pixels / spacing;
+  const variant = variantOf(token);
+  const named = (name: string) =>
+    `${variant}${token.slice(variant.length).replace(`[${value}]`, name)}`;
+  if (WIDTH_ROOT.test(root) && WHOLE_PIXELS.test(value)) {
+    const replacement = named(String(pixels));
+    return {
+      message: `${token} hardcodes a length. ${value} is ${replacement}.`,
+      replacement,
+    };
+  }
   if (SPACING_ROOTS.has(root) && step >= 0 && Number.isInteger(step * 4)) {
-    const name = pixels === 1 ? "px" : String(step);
-    const variant = variantOf(token);
-    const replacement = `${variant}${token.slice(variant.length).replace(`[${value}]`, name)}`;
+    const replacement = named(pixels === 1 ? "px" : String(step));
     return {
       message: `${token} hardcodes a length. ${value} is ${replacement} on the spacing scale.`,
       replacement,

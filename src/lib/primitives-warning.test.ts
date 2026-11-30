@@ -104,3 +104,74 @@ test("stays quiet in a package of a monorepo that has no primitives folder", () 
 
   expect(Object.values(result).flat()).toHaveLength(0);
 });
+
+const rootFiles = {
+  "components/site-header.tsx":
+    'import { Button } from "@/components/ui/button";\n\nexport function SiteHeader() {\n  return <Button className="mt-4" />;\n}\n',
+  "components/ui/button.tsx": "export function Button() {\n  return null;\n}\n",
+  "package.json": "{}",
+};
+
+test("says so when the alias points into a src folder the project does not have", () => {
+  const result = lintBare("layout-only-classname", {
+    files: rootFiles,
+    settings: { primitives: "@/components/ui" },
+  });
+
+  expect(Object.values(result).flat()).toStrictEqual([
+    'primitives is set to src/components/ui, which does not exist, so the rules that check primitives report nothing. Point it at the folder that holds yours. @/ is read as src/, which does not exist either. When the code sits at the root, set settings["design-system"].alias to { "@/": "" }.',
+  ]);
+});
+
+test("says so when nothing is set in a project with no src folder", () => {
+  const result = lintBare("layout-only-classname", { files: rootFiles });
+
+  expect(Object.values(result).flat().join("\n")).toContain(
+    'No primitives folder is set and src/design-system does not exist, so the rules that check primitives report nothing. Set settings["design-system"].primitives to the folder that holds yours. @/ is read as src/',
+  );
+});
+
+test("reads a project with no src folder once the alias points at the root", () => {
+  const result = lintBare("layout-only-classname", {
+    files: {
+      ...rootFiles,
+      "components/site-header.tsx":
+        'import { Button } from "@/components/ui/button";\n\nexport function SiteHeader() {\n  return <Button className="bg-red-500" />;\n}\n',
+    },
+    settings: { alias: { "@/": "" }, primitives: "@/components/ui" },
+  });
+
+  expect(result["components/site-header.tsx"]).toHaveLength(1);
+
+  expect(result["components/site-header.tsx"]?.join("\n")).toContain(
+    "bg-red-500 restyles the component",
+  );
+});
+
+test("stays quiet at a workspace root that has no src folder", () => {
+  const result = lintBare("layout-only-classname", {
+    files: {
+      "apps/web/package.json": "{}",
+      "apps/web/src/components/ui/button.tsx":
+        "export function Button() {\n  return null;\n}\n",
+      "package.json": '{ "workspaces": ["apps/*"] }',
+      "scripts/release.ts": "export const x = 1;\n",
+    },
+    settings: { primitives: "src/components/ui" },
+  });
+
+  expect(Object.values(result).flat()).toHaveLength(0);
+});
+
+test("leaves a package prefix alone in a project with a package.json", () => {
+  const result = lintBare("layout-only-classname", {
+    files: {
+      "package.json": "{}",
+      "src/app/page.tsx":
+        'import { Button } from "@acme/ui/button";\n\nexport default function Fixture() {\n  return <Button className="mt-4" />;\n}\n',
+    },
+    options: { primitives: ["@acme/ui/"] },
+  });
+
+  expect(result["src/app/page.tsx"]).toHaveLength(0);
+});

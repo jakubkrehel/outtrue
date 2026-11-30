@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import {
   dirname,
   isAbsolute,
@@ -144,9 +144,57 @@ export function sourceFiles(cwd: string, folder: string): string[] {
     .toSorted();
 }
 
-export function missingFolder(cwd: string, folder: string) {
+const WORKSPACE_FILES = [
+  "pnpm-workspace.yaml",
+  "lerna.json",
+  "nx.json",
+  "rush.json",
+];
+
+const standalone = new Map<string, boolean>();
+
+// A workspace root has no source folder of its own, so only a package that is known to stand alone is expected to hold one.
+function standsAlone(cwd: string) {
+  const known = standalone.get(cwd);
+  if (known !== undefined) {
+    return known;
+  }
+  let alone = false;
+  try {
+    const manifest: unknown = JSON.parse(
+      readFileSync(join(cwd, "package.json"), "utf8"),
+    );
+    alone =
+      typeof manifest === "object" &&
+      manifest !== null &&
+      !("workspaces" in manifest) &&
+      !WORKSPACE_FILES.some((name) => existsSync(join(cwd, name)));
+  } catch {
+    alone = false;
+  }
+  standalone.set(cwd, alone);
+  return alone;
+}
+
+function aliasTo(folder: string, alias: Alias) {
+  return Object.entries(alias).find(
+    ([, target]) => target !== "" && folder.startsWith(target),
+  );
+}
+
+export function missingAlias(cwd: string, folder: string, alias: Alias) {
+  const found = aliasTo(folder, alias);
+  return found && !existsSync(join(cwd, found[1])) ? found : undefined;
+}
+
+// A folder whose first part is missing may be a package name, so it is only reported when an alias put that part there.
+export function missingFolder(cwd: string, folder: string, alias: Alias) {
   const [root = ""] = folder.split("/");
-  return existsSync(join(cwd, root)) && !existsSync(join(cwd, folder))
+  if (existsSync(join(cwd, folder))) {
+    return null;
+  }
+  return existsSync(join(cwd, root)) ||
+    (standsAlone(cwd) && aliasTo(folder, alias))
     ? folder
     : null;
 }

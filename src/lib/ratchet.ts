@@ -5,6 +5,7 @@ import {
   type Alias,
   anchorsOf,
   folderOf,
+  missingAlias,
   missingFolder,
   packageRoot,
   pathFrom,
@@ -107,21 +108,29 @@ function resolve(context: Context, home: string | undefined) {
 
 const warned = new Map<string, { file: string; rule: string }>();
 
+function aliasHint(cwd: string, folder: string, alias: Alias) {
+  const [prefix, target] = missingAlias(cwd, folder, alias) ?? [];
+  return prefix
+    ? ` ${prefix} is read as ${target}, which does not exist either. When the code sits at the root, set settings["design-system"].alias to { "${prefix}": "" }.`
+    : "";
+}
+
 function primitivesWarning(
   cwd: string,
   folders: string[] | undefined,
   fallback: string,
+  alias: Alias,
 ) {
   if (!folders) {
-    return missingFolder(cwd, fallback)
-      ? `No primitives folder is set and ${fallback} does not exist, so the rules that check primitives report nothing. Set settings["design-system"].primitives to the folder that holds yours.`
+    return missingFolder(cwd, fallback, alias)
+      ? `No primitives folder is set and ${fallback} does not exist, so the rules that check primitives report nothing. Set settings["design-system"].primitives to the folder that holds yours.${aliasHint(cwd, fallback, alias)}`
       : null;
   }
   const missing = folders
-    .map((folder) => missingFolder(cwd, folder))
+    .map((folder) => missingFolder(cwd, folder, alias))
     .find(Boolean);
   return missing
-    ? `primitives is set to ${missing}, which does not exist, so the rules that check primitives report nothing. Point it at the folder that holds yours.`
+    ? `primitives is set to ${missing}, which does not exist, so the rules that check primitives report nothing. Point it at the folder that holds yours.${aliasHint(cwd, missing, alias)}`
     : null;
 }
 
@@ -165,6 +174,7 @@ export function ratcheted<Options>(
               project.root,
               configured,
               project.source(DESIGN_SYSTEM),
+              project.alias,
             )
           : null;
 
