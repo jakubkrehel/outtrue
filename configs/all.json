@@ -28,7 +28,6 @@
     "design-system/prefer-shorthand": "error",
     "design-system/primitive-naming": "error",
     "design-system/semantic-tokens-only": "error",
-    "design-system/single-export-default": "error",
     "design-system/wrapped-libraries": "error"
   }
 }
