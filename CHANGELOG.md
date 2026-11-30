@@ -5,7 +5,7 @@
 2026-11-30
 
 - `no-raw-values` names the step for a whole-pixel width on a ring, border, outline, divider or underline, so `focus-visible:ring-[3px]` is reported as `focus-visible:ring-3`, and `oxlint --fix` writes it.
-- A `primitives` folder that is missing because the project has no `src` folder is now reported, where it used to leave the primitive rules quiet. The message names the alias to set: `{ "@/": "" }`. A workspace root is still left alone.
+- A `primitives` folder that is missing because the project has no `src` folder is now reported, where it used to leave the primitive rules quiet. It is reported from a file that imports through the alias, and the message names the alias to set: `{ "@/": "" }`. A folder with no such file, such as a workspace root, is still left alone.
 
 ## 0.3.1
 

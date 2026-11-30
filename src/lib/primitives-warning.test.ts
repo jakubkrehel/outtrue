@@ -175,3 +175,18 @@ test("leaves a package prefix alone in a project with a package.json", () => {
 
   expect(result["src/app/page.tsx"]).toHaveLength(0);
 });
+
+test("stays quiet at a root that is not a workspace when the code sits in a folder below", () => {
+  const result = lintBare("layout-only-classname", {
+    files: {
+      "frontend/package.json": "{}",
+      "frontend/src/components/ui/button.tsx":
+        "export function Button() {\n  return null;\n}\n",
+      "package.json": '{ "devDependencies": { "husky": "9" } }',
+      "scripts/release.ts": "export const x = 1;\n",
+    },
+    settings: { primitives: "src/components/ui" },
+  });
+
+  expect(Object.values(result).flat()).toHaveLength(0);
+});

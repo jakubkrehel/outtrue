@@ -92,10 +92,41 @@ const SPACING_ROOTS = new Set([
   "indent",
 ]);
 
-const WIDTH_ROOT =
-  /^(?:(?:inset-)?ring|ring-offset|border(?:-[xytrblse])?|outline|outline-offset|divide-[xy]|decoration|underline-offset)$/;
+const WIDTH_ROOTS = new Set([
+  "ring",
+  "inset-ring",
+  "ring-offset",
+  "border",
+  "border-x",
+  "border-y",
+  "border-t",
+  "border-r",
+  "border-b",
+  "border-l",
+  "border-s",
+  "border-e",
+  "outline",
+  "outline-offset",
+  "divide-x",
+  "divide-y",
+  "decoration",
+  "underline-offset",
+]);
 
-const WHOLE_PIXELS = /^\d+px$/;
+function stepOf(root: string, pixels: number, unit: string, spacing: number) {
+  if (WIDTH_ROOTS.has(root)) {
+    return unit === "px" && Number.isInteger(pixels) && pixels >= 0
+      ? { name: String(pixels), scale: "" }
+      : null;
+  }
+  const step = pixels / spacing;
+  return SPACING_ROOTS.has(root) && step >= 0 && Number.isInteger(step * 4)
+    ? {
+        name: pixels === 1 ? "px" : String(step),
+        scale: " on the spacing scale",
+      }
+    : null;
+}
 
 function rawValue(
   token: string,
@@ -121,23 +152,18 @@ function rawValue(
   if (!length) {
     return null;
   }
-  const [, amount = "", unit] = length;
-  const pixels = Number(amount) * (unit === "rem" ? 16 : 1);
-  const step = pixels / spacing;
-  const variant = variantOf(token);
-  const named = (name: string) =>
-    `${variant}${token.slice(variant.length).replace(`[${value}]`, name)}`;
-  if (WIDTH_ROOT.test(root) && WHOLE_PIXELS.test(value)) {
-    const replacement = named(String(pixels));
+  const [, amount = "", unit = ""] = length;
+  const step = stepOf(
+    root,
+    Number(amount) * (unit === "rem" ? 16 : 1),
+    unit,
+    spacing,
+  );
+  if (step) {
+    const variant = variantOf(token);
+    const replacement = `${variant}${token.slice(variant.length).replace(`[${value}]`, step.name)}`;
     return {
-      message: `${token} hardcodes a length. ${value} is ${replacement}.`,
-      replacement,
-    };
-  }
-  if (SPACING_ROOTS.has(root) && step >= 0 && Number.isInteger(step * 4)) {
-    const replacement = named(pixels === 1 ? "px" : String(step));
-    return {
-      message: `${token} hardcodes a length. ${value} is ${replacement} on the spacing scale.`,
+      message: `${token} hardcodes a length. ${value} is ${replacement}${step.scale}.`,
       replacement,
     };
   }

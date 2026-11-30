@@ -5,7 +5,7 @@ import {
   type Alias,
   anchorsOf,
   folderOf,
-  missingAlias,
+  importsThrough,
   missingFolder,
   packageRoot,
   pathFrom,
@@ -108,30 +108,23 @@ function resolve(context: Context, home: string | undefined) {
 
 const warned = new Map<string, { file: string; rule: string }>();
 
-function aliasHint(cwd: string, folder: string, alias: Alias) {
-  const [prefix, target] = missingAlias(cwd, folder, alias) ?? [];
-  return prefix
-    ? ` ${prefix} is read as ${target}, which does not exist either. When the code sits at the root, set settings["design-system"].alias to { "${prefix}": "" }.`
-    : "";
-}
-
-function primitivesWarning(
-  cwd: string,
-  folders: string[] | undefined,
-  fallback: string,
-  alias: Alias,
-) {
-  if (!folders) {
-    return missingFolder(cwd, fallback, alias)
-      ? `No primitives folder is set and ${fallback} does not exist, so the rules that check primitives report nothing. Set settings["design-system"].primitives to the folder that holds yours.${aliasHint(cwd, fallback, alias)}`
-      : null;
-  }
-  const missing = folders
-    .map((folder) => missingFolder(cwd, folder, alias))
+function primitivesWarning(project: Project, configured?: string[]) {
+  const missing = (configured ?? [project.source(DESIGN_SYSTEM)])
+    .map((folder) => missingFolder(project.root, folder, project.alias))
     .find(Boolean);
-  return missing
-    ? `primitives is set to ${missing}, which does not exist, so the rules that check primitives report nothing. Point it at the folder that holds yours.${aliasHint(cwd, missing, alias)}`
-    : null;
+  if (!missing) {
+    return null;
+  }
+  const { folder, through } = missing;
+  const lead = configured
+    ? `primitives is set to ${folder}, which does not exist, so the rules that check primitives report nothing. Point it at the folder that holds yours.`
+    : `No primitives folder is set and ${folder} does not exist, so the rules that check primitives report nothing. Set settings["design-system"].primitives to the folder that holds yours.`;
+  return through
+    ? {
+        message: `${lead} ${through.prefix} is read as ${through.target}, which does not exist either. When the code sits at the root, set settings["design-system"].alias to { "${through.prefix}": "" }.`,
+        prefix: through.prefix,
+      }
+    : { message: lead, prefix: null };
 }
 
 export function ratcheted<Options>(
@@ -170,12 +163,7 @@ export function ratcheted<Options>(
 
       const warning =
         defaults && nested === ""
-          ? primitivesWarning(
-              project.root,
-              configured,
-              project.source(DESIGN_SYSTEM),
-              project.alias,
-            )
+          ? primitivesWarning(project, configured)
           : null;
 
       return {
@@ -183,20 +171,24 @@ export function ratcheted<Options>(
         Program(program) {
           visitor["Program"]?.(program);
 
-          if (!warning) {
+          if (
+            !warning ||
+            (warning.prefix !== null &&
+              !importsThrough(program, warning.prefix))
+          ) {
             return;
           }
 
           // An editor lints in one long process, so the warning stays on the file and rule it first landed on.
-          const holder = warned.get(warning) ?? {
+          const holder = warned.get(warning.message) ?? {
             file: context.filename,
             rule: context.id,
           };
 
-          warned.set(warning, holder);
+          warned.set(warning.message, holder);
 
           if (holder.file === context.filename && holder.rule === context.id) {
-            context.report({ message: warning, node: program });
+            context.report({ message: warning.message, node: program });
           }
         },
         "Program:exit"(program) {
