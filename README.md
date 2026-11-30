@@ -101,7 +101,7 @@ Current list of rules:
 - `no-theme-overrides`: a color set for one theme at the call site, such as `dark:bg-gray-900`.
 - `prefer-shorthand`: `w-4 h-4`, `h-screen` and an arbitrary `z-[n]`.
 - `no-template-classname`: a `className` built with a template literal.
-- `icon-button-label`: an icon-only button with no `aria-label`, or an empty one.
+- `icon-button-label`: an icon-only button with no `aria-label` or `title`, or an empty one.
 - `no-cross-surface-imports`: one part of the product importing a component from another.
 - `no-reach-in-selectors`: a class that styles the inside of a primitive, such as `[&_svg]:size-4`.
 - `known-tokens`: a color step the theme does not define, such as `bg-gray-150`.
