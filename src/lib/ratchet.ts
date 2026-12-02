@@ -222,7 +222,7 @@ export function ratcheted<Options>(
           const silenced = reports.filter(({ node }) => isSilenced(node));
           const open = reports.length - silenced.length;
 
-          // A silenced report still goes to the linter, or its comment reads as unused.
+          // A silenced report still goes to Oxlint, or its comment reads as unused.
           for (const report of open > allowance ? reports : silenced) {
             context.report(report);
           }

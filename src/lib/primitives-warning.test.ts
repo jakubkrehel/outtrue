@@ -61,7 +61,6 @@ test("stays quiet for a rule that does not read primitives", () => {
 });
 
 test("says it once when several rules read the same missing folder", () => {
-  // The linters walk the files in different orders, so the warning lands on a different file in each.
   for (const linter of [oxlint, eslint]) {
     const warnings = linter(
       {

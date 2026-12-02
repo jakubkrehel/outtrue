@@ -21,7 +21,6 @@ function names(directive: Directive) {
 
 export function silencer({ id, languageOptions, sourceCode }: Source) {
   const { directives } = sourceCode.getDisableDirectives();
-  // Only Oxlint names its parser this way. It reads a disable-line comment for the code before it, ESLint for the whole line.
   const wholeLine = languageOptions?.parser?.name !== "oxlint";
 
   return (node: Node) => {
