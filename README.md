@@ -111,6 +111,37 @@ Current list of rules:
 
 Every rule has options for your folders, names and exceptions. They are in [OPTIONS.md](OPTIONS.md), along with how to adopt the rules in a codebase that already breaks them.
 
+## ESLint
+
+Oxlint is the default, and the same rules run under ESLint 9.30 or later with a flat config and `@typescript-eslint/parser` 8.40 or later. They report the same messages in the same places.
+
+```sh
+npm i -D eslint @typescript-eslint/parser outtrue
+```
+
+```js
+import parser from "@typescript-eslint/parser";
+import outtrue from "outtrue";
+import recommended from "outtrue/configs/recommended.json" with { type: "json" };
+
+export default [
+  {
+    files: ["**/*.{js,jsx,ts,tsx}"],
+    languageOptions: {
+      parser,
+      parserOptions: { ecmaFeatures: { jsx: true } },
+    },
+    plugins: { "design-system": outtrue },
+    rules: recommended.rules,
+    settings: { "design-system": { primitives: "src/components/ui" } },
+  },
+];
+```
+
+Register the plugin as `design-system`. The rule ids in the shipped configs, the ids in disable comments and the `settings` key all use that name. Take `rules` from `base`, `recommended` or `all`. The options and `settings["design-system"]` are the ones in [OPTIONS.md](OPTIONS.md), and `eslint --fix` writes the same fixes.
+
+Disable comments are `eslint-disable`, since ESLint does not read `oxlint-disable`. `outtrue-baseline` reads Oxlint's JSON output, so write the baseline file with Oxlint.
+
 Releases are listed in [CHANGELOG.md](CHANGELOG.md).
 
 <a href="https://interfaces.dev/?utm_source=outtrue">

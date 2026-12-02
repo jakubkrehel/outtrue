@@ -44,6 +44,7 @@ jobs:
           node-version: 24
       - run: bun install --frozen-lockfile
       - run: bun add --dev --exact oxlint@1.92.0
+      - run: bun add --dev --exact eslint@9.30.0 @typescript-eslint/parser@8.40.0
       - run: bun run build
       # The build tools need a newer Node than the plugin does, so only the built file runs on the floor.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -59,3 +60,11 @@ jobs:
           ../node_modules/.bin/oxlint . > out.txt 2>&1 || true
           cat out.txt
           grep -q "16px is p-4 on the spacing scale" out.txt
+      - name: Lint the fixture with the built plugin under ESLint
+        run: |
+          printf 'import parser from "@typescript-eslint/parser";\nimport plugin from "../dist/plugin.mjs";\n\nexport default [\n  {\n    files: ["**/*.tsx"],\n    languageOptions: { parser, parserOptions: { ecmaFeatures: { jsx: true } } },\n    plugins: { "design-system": plugin },\n    rules: { "design-system/no-raw-values": "error" },\n  },\n];\n' > smoke/eslint.config.mjs
+          cd smoke
+          node --version
+          ../node_modules/.bin/eslint . > eslint.txt 2>&1 || true
+          cat eslint.txt
+          grep -q "16px is p-4 on the spacing scale" eslint.txt

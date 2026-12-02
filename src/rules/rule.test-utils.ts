@@ -3,22 +3,35 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { dirname, join, relative, sep } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+import { expect } from "vitest";
 
 const binary = fileURLToPath(
   new URL("../../node_modules/.bin/oxlint", import.meta.url),
 );
 
+const eslintBinary = fileURLToPath(
+  new URL("../../node_modules/.bin/eslint", import.meta.url),
+);
+
 const plugin = fileURLToPath(new URL("../plugin.ts", import.meta.url));
+
+const parser = pathToFileURL(
+  createRequire(import.meta.url).resolve("@typescript-eslint/parser"),
+).href;
 
 interface Diagnostic {
   code: string;
   filename: string;
+  labels: { span: { column: number; line: number } }[];
   message: string;
 }
 
@@ -54,22 +67,30 @@ interface Fixture extends Project {
   rules: Record<string, unknown>;
 }
 
-export function oxlint<Result>(
-  { args = [], files, folders = [], rules, settings }: Fixture,
+type Read<Result> = (
+  directory: string,
+  diagnostics: Diagnostic[],
+  output: { status: number | null; stderr: string },
+) => Result;
+
+function run<Result>(
+  linter: string,
+  { files, folders = [] }: Project,
+  config: Record<string, string>,
+  command: [string, string[]],
   read: (
     directory: string,
-    diagnostics: Diagnostic[],
-    output: { status: number | null; stderr: string },
+    output: { status: number | null; stderr: string; stdout: string },
   ) => Result,
 ) {
-  const directory = mkdtempSync(join(tmpdir(), "outtrue-"));
+  const directory = realpathSync(mkdtempSync(join(tmpdir(), "outtrue-")));
 
   try {
     for (const folder of folders) {
       mkdirSync(join(directory, folder), { recursive: true });
     }
 
-    for (const [path, code] of Object.entries(files)) {
+    for (const [path, code] of Object.entries({ ...files, ...config })) {
       const file = join(directory, path);
 
       mkdirSync(dirname(file), { recursive: true });
@@ -77,9 +98,37 @@ export function oxlint<Result>(
       writeFileSync(file, code);
     }
 
-    writeFileSync(
-      join(directory, "config.json"),
-      JSON.stringify({
+    const result = spawnSync(...command, {
+      cwd: directory,
+      encoding: "utf8",
+      timeout: 20_000,
+    });
+
+    if (result.error) {
+      throw result.error;
+    }
+
+    if (result.status !== 0 && result.status !== 1) {
+      throw new Error(
+        `${linter} exited with status ${result.status}: ${result.stdout}${result.stderr}`,
+      );
+    }
+
+    return read(directory, result);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+export function oxlint<Result>(
+  { args = [], rules, settings, ...project }: Fixture,
+  read: Read<Result>,
+) {
+  return run(
+    "Oxlint",
+    project,
+    {
+      "config.json": JSON.stringify({
         categories: { correctness: "off" },
         jsPlugins: [{ name: "design-system", specifier: plugin }],
         rules: Object.fromEntries(
@@ -90,9 +139,8 @@ export function oxlint<Result>(
         ),
         settings: settings ? { "design-system": settings } : undefined,
       }),
-    );
-
-    const result = spawnSync(
+    },
+    [
       binary,
       [
         "--config",
@@ -104,28 +152,92 @@ export function oxlint<Result>(
         ...args,
         ".",
       ],
-      { cwd: directory, encoding: "utf8", timeout: 20_000 },
-    );
+    ],
+    (directory, { status, stderr, stdout }) => {
+      const report = JSON.parse(stdout) as { diagnostics: Diagnostic[] };
 
-    if (result.error) {
-      throw result.error;
-    }
+      return read(directory, report.diagnostics, { status, stderr });
+    },
+  );
+}
 
-    if (result.status !== 0 && result.status !== 1) {
-      throw new Error(
-        `Oxlint exited with status ${result.status}: ${result.stdout}${result.stderr}`,
+interface Linted {
+  filePath: string;
+  messages: {
+    column: number;
+    line: number;
+    message: string;
+    ruleId: string | null;
+  }[];
+}
+
+export function eslint<Result>(
+  { args = [], rules, settings, ...project }: Fixture,
+  read: Read<Result>,
+) {
+  const config = {
+    rules: Object.fromEntries(
+      Object.entries(rules).map(([rule, options]) => [
+        `design-system/${rule}`,
+        options ? ["error", options] : "error",
+      ]),
+    ),
+    settings: settings ? { "design-system": settings } : {},
+  };
+
+  return run(
+    "ESLint",
+    project,
+    {
+      "eslint.config.mjs": `import parser from ${JSON.stringify(parser)};
+import plugin from ${JSON.stringify(pathToFileURL(plugin).href)};
+
+export default [
+  { ignores: ["eslint.config.mjs"] },
+  {
+    files: ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
+    languageOptions: {
+      parser,
+      parserOptions: { ecmaFeatures: { jsx: true } },
+    },
+    linterOptions: { reportUnusedDisableDirectives: "off" },
+    plugins: { "design-system": plugin },
+    ...${JSON.stringify(config)},
+  },
+];
+`,
+    },
+    [eslintBinary, ["--format", "json", ...args, "."]],
+    (directory, { status, stderr, stdout }) => {
+      const diagnostics = (JSON.parse(stdout) as Linted[]).flatMap(
+        ({ filePath, messages }) =>
+          messages.map(({ column, line, message, ruleId }) => {
+            if (ruleId === null) {
+              throw new Error(`ESLint could not lint ${filePath}: ${message}`);
+            }
+
+            return {
+              code: ruleId.replace(/^(.+)\/(.+)$/, "$1($2)"),
+              filename: relative(directory, filePath).split(sep).join("/"),
+              labels: [{ span: { column, line } }],
+              message,
+            };
+          }),
       );
-    }
 
-    const report = JSON.parse(result.stdout) as { diagnostics: Diagnostic[] };
+      return read(directory, diagnostics, { status, stderr });
+    },
+  );
+}
 
-    return read(directory, report.diagnostics, {
-      status: result.status,
-      stderr: result.stderr,
-    });
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+export function both<Result>(fixture: Fixture, read: Read<Result>) {
+  const result = oxlint(fixture, read);
+
+  expect(eslint(fixture, read), "ESLint and Oxlint disagree").toStrictEqual(
+    result,
+  );
+
+  return result;
 }
 
 export function lintBare(
@@ -135,22 +247,33 @@ export function lintBare(
     ...project
   }: Project & { options?: Record<string, unknown> | undefined },
 ) {
-  return oxlint(
-    { ...project, rules: { [rule]: options } },
-    (_directory, diagnostics) => {
-      const messages: Record<string, string[]> = Object.fromEntries(
-        Object.keys(project.files).map((path) => [path, []]),
-      );
+  const fixture = { ...project, rules: { [rule]: options } };
+  const read: Read<Diagnostic[]> = (_directory, diagnostics) =>
+    diagnostics.filter(({ code }) => code === `design-system(${rule})`);
+  const reports = oxlint(fixture, read);
+  const placed = (diagnostics: Diagnostic[]) =>
+    diagnostics
+      .map(({ filename, labels, message }) => {
+        const { column, line } = labels[0]?.span ?? {};
 
-      for (const { code, filename, message } of diagnostics) {
-        if (code === `design-system(${rule})`) {
-          (messages[filename] ??= []).push(message);
-        }
-      }
+        return `${filename}:${line}:${column} ${message}`;
+      })
+      .toSorted();
 
-      return messages;
-    },
+  expect(
+    placed(eslint(fixture, read)),
+    "ESLint and Oxlint disagree",
+  ).toStrictEqual(placed(reports));
+
+  const messages: Record<string, string[]> = Object.fromEntries(
+    Object.keys(project.files).map((path) => [path, []]),
   );
+
+  for (const { filename, message } of reports) {
+    (messages[filename] ??= []).push(message);
+  }
+
+  return messages;
 }
 
 export function fixed(
@@ -160,7 +283,7 @@ export function fixed(
 ) {
   const path = "src/app/page.tsx";
 
-  return oxlint(
+  return both(
     { args: ["--fix"], files: { [path]: code }, rules: { [rule]: options } },
     (directory) => readFileSync(join(directory, path), "utf8"),
   );

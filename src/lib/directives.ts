@@ -13,7 +13,12 @@ function names(directive: Directive) {
     .filter(Boolean);
 }
 
-export function isDisabled(directives: Directive[], rule: string, node: Node) {
+export function isDisabled(
+  directives: Directive[],
+  rule: string,
+  node: Node,
+  wholeLine: boolean,
+) {
   const line = node.loc?.start.line;
   const [offset = 0] = node.range ?? [];
   let off = false;
@@ -29,7 +34,7 @@ export function isDisabled(directives: Directive[], rule: string, node: Node) {
     if (directive.type === "disable-line") {
       if (
         comment.loc?.start.line === line &&
-        (comment.range?.[0] ?? 0) >= offset
+        (wholeLine || (comment.range?.[0] ?? 0) >= offset)
       ) {
         return true;
       }

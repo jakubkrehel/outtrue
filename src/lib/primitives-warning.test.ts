@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { lintBare, oxlint } from "../rules/rule.test-utils.ts";
+import { both, lintBare } from "../rules/rule.test-utils.ts";
 
 const files = {
   "src/app/page.tsx":
@@ -61,7 +61,7 @@ test("stays quiet for a rule that does not read primitives", () => {
 });
 
 test("says it once when several rules read the same missing folder", () => {
-  const warnings = oxlint(
+  const warnings = both(
     {
       files: { ...files, "src/app/other.tsx": files["src/app/page.tsx"] },
       rules: {
@@ -72,7 +72,9 @@ test("says it once when several rules read the same missing folder", () => {
       settings: { primitives: "src/componets/ui" },
     },
     (_directory, diagnostics) =>
-      diagnostics.filter(({ message }) => message.includes("does not exist")),
+      diagnostics
+        .filter(({ message }) => message.includes("does not exist"))
+        .map(({ message }) => message),
   );
 
   expect(warnings).toHaveLength(1);

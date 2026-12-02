@@ -19,7 +19,10 @@ export interface Node {
   init?: Node;
   key?: Node;
   left?: Node;
-  loc?: { end: { line: number }; start: { line: number } };
+  loc?: {
+    end: { column: number; line: number };
+    start: { column: number; line: number };
+  };
   local?: Node;
   name?: Node | string;
   object?: Node;

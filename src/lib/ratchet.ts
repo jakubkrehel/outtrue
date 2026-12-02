@@ -27,6 +27,7 @@ export interface Context {
   cwd: string;
   filename: string;
   id: string;
+  languageOptions?: { parser?: { name?: string } };
   options: unknown[];
   settings?: Record<string, unknown>;
   sourceCode: { getDisableDirectives: () => { directives: Directive[] } };
@@ -107,6 +108,18 @@ function resolve(context: Context, home: string | undefined) {
   };
 }
 
+function fromTop(node: Node): Node {
+  const [start, end] = node.range ?? [];
+
+  return node.type === "Program" && start && end !== undefined && node.loc
+    ? {
+        ...node,
+        loc: { end: node.loc.end, start: { column: 0, line: 1 } },
+        range: [0, end],
+      }
+    : node;
+}
+
 const warned = new Map<string, { file: string; rule: string }>();
 
 function primitivesWarning(project: Project, configured?: string[]) {
@@ -158,12 +171,13 @@ export function ratcheted<Options>(
           ? 0
           : (baseline[counted] ?? 0);
       const reports: Report[] = [];
+      const wholeLine = context.languageOptions?.parser?.name !== "oxlint";
 
       const visitor = create(
         file,
         options as Options,
         (report) => {
-          reports.push(report);
+          reports.push({ ...report, node: fromTop(report.node) });
         },
         project,
       );
@@ -195,7 +209,10 @@ export function ratcheted<Options>(
           warned.set(warning.message, holder);
 
           if (holder.file === context.filename && holder.rule === context.id) {
-            context.report({ message: warning.message, node: program });
+            context.report({
+              message: warning.message,
+              node: fromTop(program),
+            });
           }
         },
         "Program:exit"(program) {
@@ -203,7 +220,7 @@ export function ratcheted<Options>(
 
           const { directives } = context.sourceCode.getDisableDirectives();
           const silenced = reports.filter((report) =>
-            isDisabled(directives, context.id, report.node),
+            isDisabled(directives, context.id, report.node, wholeLine),
           );
           const open = reports.length - silenced.length;
 
@@ -215,7 +232,7 @@ export function ratcheted<Options>(
           if (open < allowance) {
             context.report({
               message: `${counted} has ${open} of the ${allowance} violations its baseline allows. Lower the baseline to ${open} so it only shrinks.`,
-              node: program,
+              node: fromTop(program),
             });
           }
         },
