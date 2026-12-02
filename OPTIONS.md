@@ -129,6 +129,6 @@ import baseline from "./lint/design-system-baseline.json" with { type: "json" };
 export default defineConfig(withBaseline({ extends: [recommended] }, baseline));
 ```
 
-A violation silenced with an `oxlint-disable` comment is not counted.
+A violation silenced with an `oxlint-disable` or `eslint-disable` comment is not counted.
 
 A file over its count fails and so does a file under it, so the baseline only shrinks.

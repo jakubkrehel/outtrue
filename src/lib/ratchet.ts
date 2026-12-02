@@ -1,5 +1,7 @@
+import type { Rule } from "eslint";
+
 import { type Node } from "./ast.ts";
-import { type Directive, isDisabled } from "./directives.ts";
+import { silencer, type Source } from "./directives.ts";
 import {
   ALIAS,
   type Alias,
@@ -13,25 +15,30 @@ import {
   unreadAlias,
 } from "./paths.ts";
 
+interface Edit {
+  range: [number, number];
+  text: string;
+}
+
 export interface Fixer {
-  replaceTextRange: (range: [number, number], text: string) => unknown;
+  replaceTextRange: (range: [number, number], text: string) => Edit;
 }
 
 export interface Report {
-  fix?: ((fixer: Fixer) => unknown) | undefined;
+  fix?: ((fixer: Fixer) => Edit) | undefined;
   message: string;
   node: Node;
 }
 
-export interface Context {
+export interface Context extends Source {
   cwd: string;
   filename: string;
-  id: string;
   options: unknown[];
   settings?: Record<string, unknown>;
-  sourceCode: { getDisableDirectives: () => { directives: Directive[] } };
   report: (descriptor: Report) => void;
 }
+
+type Host = Omit<Context, "sourceCode"> & { sourceCode: object };
 
 interface Shared {
   alias?: Alias;
@@ -107,6 +114,22 @@ function resolve(context: Context, home: string | undefined) {
   };
 }
 
+function fromTop(node: Node): Node {
+  if (node.type !== "Program" || !node.range || !node.loc) {
+    return node;
+  }
+
+  const [start, end] = node.range;
+
+  return start === 0
+    ? node
+    : {
+        ...node,
+        loc: { end: node.loc.end, start: { column: 0, line: 1 } },
+        range: [0, end],
+      };
+}
+
 const warned = new Map<string, { file: string; rule: string }>();
 
 function primitivesWarning(project: Project, configured?: string[]) {
@@ -145,7 +168,8 @@ export function ratcheted<Options>(
   defaults?: { primitives: string },
 ) {
   return {
-    create(context: Context): Visitor {
+    create(host: Host): Visitor {
+      const context = host as Context;
       const { baseline, configured, nested, options, project } = resolve(
         context,
         defaults?.primitives,
@@ -163,7 +187,7 @@ export function ratcheted<Options>(
         file,
         options as Options,
         (report) => {
-          reports.push(report);
+          reports.push({ ...report, node: fromTop(report.node) });
         },
         project,
       );
@@ -195,16 +219,17 @@ export function ratcheted<Options>(
           warned.set(warning.message, holder);
 
           if (holder.file === context.filename && holder.rule === context.id) {
-            context.report({ message: warning.message, node: program });
+            context.report({
+              message: warning.message,
+              node: fromTop(program),
+            });
           }
         },
         "Program:exit"(program) {
           visitor["Program:exit"]?.(program);
 
-          const { directives } = context.sourceCode.getDisableDirectives();
-          const silenced = reports.filter((report) =>
-            isDisabled(directives, context.id, report.node),
-          );
+          const isSilenced = silencer(context);
+          const silenced = reports.filter(({ node }) => isSilenced(node));
           const open = reports.length - silenced.length;
 
           // A silenced report still goes to Oxlint, or its comment reads as unused.
@@ -215,7 +240,7 @@ export function ratcheted<Options>(
           if (open < allowance) {
             context.report({
               message: `${counted} has ${open} of the ${allowance} violations its baseline allows. Lower the baseline to ${open} so it only shrinks.`,
-              node: program,
+              node: fromTop(program),
             });
           }
         },
@@ -240,6 +265,6 @@ export function ratcheted<Options>(
         },
       ],
       type: "problem",
-    },
+    } satisfies Rule.RuleMetaData,
   };
 }

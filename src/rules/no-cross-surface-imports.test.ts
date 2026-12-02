@@ -106,6 +106,7 @@ test("reads the default surfaces folder the alias gives", () => {
       "app/components/billing/checkout.tsx":
         'export const Checkout = "checkout";\n',
     },
+    folders: ["app/design-system"],
     settings: { alias: { "@/": "app/" } },
   });
 

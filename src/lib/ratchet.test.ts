@@ -1,6 +1,12 @@
 import { expect, test } from "vitest";
 
-import { lint, lintBare, oxlint } from "../rules/rule.test-utils.ts";
+import {
+  both,
+  eslint,
+  lint,
+  lintBare,
+  oxlint,
+} from "../rules/rule.test-utils.ts";
 
 const files = {
   "src/app/page.tsx":
@@ -33,10 +39,35 @@ test("a file under its baseline count asks for the count to be lowered", () => {
   );
 });
 
+function important(linter: typeof oxlint, code: string, allowed?: number) {
+  return linter(
+    {
+      files: { "src/app/page.tsx": code },
+      rules: {
+        "no-important":
+          allowed === undefined
+            ? undefined
+            : { baseline: { "src/app/page.tsx": allowed } },
+      },
+    },
+    (_directory, diagnostics) => diagnostics.map(({ message }) => message),
+  );
+}
+
+const silencedBy = (comment: string) =>
+  `export default function Fixture() {\n  return (\n    <div>\n      {/* ${comment} design-system/no-important */}\n      <p className="!mt-0" />\n      <p className="!mb-0" />\n    </div>\n  );\n}\n`;
+
 test("a violation silenced by a comment does not count against the baseline", () => {
+  const silenced = silencedBy("oxlint-disable-next-line");
+
+  expect(important(oxlint, silenced, 1)).toHaveLength(0);
+
+  expect(important(oxlint, silenced)).toHaveLength(1);
+});
+
+test("a violation silenced by an eslint-disable comment does not count in either linter", () => {
   const silenced = {
-    "src/app/page.tsx":
-      'export default function Fixture() {\n  return (\n    <div>\n      {/* oxlint-disable-next-line design-system/no-important */}\n      <p className="!mt-0" />\n      <p className="!mb-0" />\n    </div>\n  );\n}\n',
+    "src/app/page.tsx": silencedBy("eslint-disable-next-line"),
   };
 
   const atBaseline = lint("no-important", silenced, {
@@ -48,6 +79,20 @@ test("a violation silenced by a comment does not count against the baseline", ()
   const noBaseline = lint("no-important", silenced);
 
   expect(noBaseline["src/app/page.tsx"]).toHaveLength(1);
+
+  const lowered = lint("no-important", silenced, {
+    baseline: { "src/app/page.tsx": 2 },
+  });
+
+  expect(lowered["src/app/page.tsx"]?.join("\n")).toContain(
+    "Lower the baseline to 1",
+  );
+});
+
+test("ESLint leaves an oxlint-disable comment unread", () => {
+  expect(
+    important(eslint, silencedBy("oxlint-disable-next-line")),
+  ).toHaveLength(2);
 });
 
 test("reads folders from the nearest package.json when linting from above it", () => {
@@ -161,7 +206,7 @@ function withOutput(
     settings?: Record<string, unknown>;
   },
 ) {
-  return oxlint(
+  return both(
     {
       files: project.files,
       rules: { [rule]: project.options },
@@ -296,17 +341,27 @@ test("the default primitives folder follows the alias", () => {
   ).toHaveLength(0);
 });
 
-test("counts a block disable-line comment before the code as Oxlint does", () => {
-  const result = lint(
-    "no-important",
-    {
-      "src/app/page.tsx":
-        '/* oxlint-disable-line design-system/no-important */ const before = <div className="!p-4" />;\nconst after = <div className="!m-4" />; /* oxlint-disable-line design-system/no-important */\n\nexport default [before, after];\n',
-    },
-    { baseline: { "src/app/page.tsx": 1 } },
-  );
+const disabledLines = (comment: string) =>
+  `/* ${comment} design-system/no-important */ const before = <div className="!p-4" />;\nconst after = <div className="!m-4" />; /* ${comment} design-system/no-important */\n\nexport default [before, after];\n`;
 
-  expect(result["src/app/page.tsx"]).toHaveLength(0);
+test("counts a block disable-line comment before the code as Oxlint does", () => {
+  expect(
+    important(oxlint, disabledLines("oxlint-disable-line"), 1),
+  ).toHaveLength(0);
+
+  expect(
+    important(oxlint, disabledLines("eslint-disable-line"), 1),
+  ).toHaveLength(0);
+});
+
+test("counts a block disable-line comment before the code as ESLint does", () => {
+  const code = `export const first = 1;\n${disabledLines("eslint-disable-line")}`;
+
+  expect(important(eslint, code)).toHaveLength(0);
+
+  expect(important(eslint, code, 1)).toStrictEqual([
+    "src/app/page.tsx has 0 of the 1 violations its baseline allows. Lower the baseline to 0 so it only shrinks.",
+  ]);
 });
 
 test("finds the package by the default folder when the alias is empty", () => {
@@ -324,4 +379,20 @@ test("finds the package by the default folder when the alias is empty", () => {
   expect(result["apps/web/src/design-system/button.tsx"]).toHaveLength(0);
 
   expect(result["apps/web/src/app/page.tsx"]).toHaveLength(1);
+});
+
+test("a report on the whole file sits on its first line under a leading comment", () => {
+  const places = both(
+    {
+      files: {
+        "src/design-system/components/pricing-card.tsx":
+          "// The card on the pricing page.\n\nexport const PricingCard = null;\n",
+      },
+      rules: { "primitive-naming": undefined },
+    },
+    (_directory, diagnostics) =>
+      diagnostics.map(({ column, line }) => `${line}:${column}`),
+  );
+
+  expect(places).toStrictEqual(["1:1"]);
 });

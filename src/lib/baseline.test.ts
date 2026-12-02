@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test } from "vitest";
 
-import { oxlint } from "../rules/rule.test-utils.ts";
+import { both } from "../rules/rule.test-utils.ts";
 import { withBaseline } from "./baseline.ts";
 
 const recommended = {
@@ -51,8 +51,8 @@ const binary = fileURLToPath(new URL("../../baseline.mjs", import.meta.url));
 const page =
   'import { Button } from "@/components/ui/button";\n\nexport default function Fixture() {\n  return <Button className="!mt-0" />;\n}\n';
 
-function counted(fixture: Parameters<typeof oxlint>[0]) {
-  return oxlint(fixture, (_directory, diagnostics) => {
+function counted(fixture: Parameters<typeof both>[0]) {
+  return both(fixture, (_directory, diagnostics) => {
     const result = spawnSync("node", [binary], {
       encoding: "utf8",
       input: JSON.stringify({ diagnostics }),

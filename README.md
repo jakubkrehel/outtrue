@@ -111,6 +111,46 @@ Current list of rules:
 
 Every rule has options for your folders, names and exceptions. They are in [OPTIONS.md](OPTIONS.md), along with how to adopt the rules in a codebase that already breaks them.
 
+## ESLint
+
+Oxlint is the default, and the same rules run under ESLint 9.30 or later with a flat config and `@typescript-eslint/parser` 8.40 or later. They report the same messages in the same places.
+
+```sh
+npm i -D eslint @typescript-eslint/parser outtrue
+```
+
+```ts
+import parser from "@typescript-eslint/parser";
+import { defineConfig } from "eslint/config";
+import outtrue from "outtrue";
+
+export default defineConfig({
+  files: ["**/*.{js,jsx,ts,tsx}"],
+  languageOptions: {
+    parser,
+    parserOptions: { ecmaFeatures: { jsx: true } },
+  },
+  plugins: { "design-system": outtrue },
+  rules: outtrue.configs.recommended.rules,
+  settings: { "design-system": { primitives: "src/components/ui" } },
+});
+```
+
+Register the plugin as `design-system`. The rule ids in the shipped configs, the ids in disable comments and the `settings` key all use that name. Take `rules` from `outtrue.configs.base`, `outtrue.configs.recommended` or `outtrue.configs.all`. They are typed, so an `eslint.config.ts` needs no cast. The options and `settings["design-system"]` are the ones in [OPTIONS.md](OPTIONS.md), and `eslint --fix` writes the same fixes.
+
+Disable comments are `eslint-disable`, since ESLint does not read `oxlint-disable`. `outtrue-baseline` reads Oxlint's JSON output, so write the baseline file with Oxlint.
+
+`@typescript-eslint/parser` does not support TypeScript 7 yet. On a TypeScript 7 project, alias `typescript` to `@typescript/typescript6` and install TypeScript 7 as `@typescript/native`, so `tsc` stays on 7:
+
+```json
+{
+  "devDependencies": {
+    "@typescript/native": "npm:typescript@7",
+    "typescript": "npm:@typescript/typescript6"
+  }
+}
+```
+
 Releases are listed in [CHANGELOG.md](CHANGELOG.md).
 
 <a href="https://interfaces.dev/?utm_source=outtrue">
