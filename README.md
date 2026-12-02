@@ -116,8 +116,10 @@ Every rule has options for your folders, names and exceptions. They are in [OPTI
 Oxlint is the default, and the same rules run under ESLint 9.30 or later with a flat config and `@typescript-eslint/parser` 8.40 or later. They report the same messages in the same places.
 
 ```sh
-npm i -D eslint @typescript-eslint/parser outtrue
+npm i -D eslint @typescript-eslint/parser jiti outtrue
 ```
+
+ESLint needs `jiti` installed to load an `eslint.config.ts`.
 
 ```ts
 import parser from "@typescript-eslint/parser";

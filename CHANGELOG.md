@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
+
+2026-12-02
 
 - The rules now run under ESLint as well as Oxlint. Register the plugin as `design-system` in a flat config with `@typescript-eslint/parser`, on ESLint 9.30 or later, and take `rules` from a shipped config. Both linters report the same messages in the same places and `eslint --fix` writes the same fixes. The baseline counts what an `eslint-disable` comment silences the way ESLint reads it.
 - The plugin ships `configs.base`, `configs.recommended` and `configs.all` with the same rules as the JSON files, and its types now pass `defineConfig` in a typed `eslint.config.ts`. Write `rules: outtrue.configs.recommended.rules`.

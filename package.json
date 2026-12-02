@@ -1,6 +1,6 @@
 {
   "name": "outtrue",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Oxlint and ESLint rules that keep code on the design system: tokens, props, imports and composition.",
   "keywords": [
     "agents",
