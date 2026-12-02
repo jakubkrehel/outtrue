@@ -1,5 +1,5 @@
 import { type Node } from "./ast.ts";
-import { type Directive, isDisabled } from "./directives.ts";
+import { silencer, type Source } from "./directives.ts";
 import {
   ALIAS,
   type Alias,
@@ -23,14 +23,11 @@ export interface Report {
   node: Node;
 }
 
-export interface Context {
+export interface Context extends Source {
   cwd: string;
   filename: string;
-  id: string;
-  languageOptions?: { parser?: { name?: string } };
   options: unknown[];
   settings?: Record<string, unknown>;
-  sourceCode: { getDisableDirectives: () => { directives: Directive[] } };
   report: (descriptor: Report) => void;
 }
 
@@ -109,15 +106,19 @@ function resolve(context: Context, home: string | undefined) {
 }
 
 function fromTop(node: Node): Node {
-  const [start, end] = node.range ?? [];
+  if (node.type !== "Program" || !node.range || !node.loc) {
+    return node;
+  }
 
-  return node.type === "Program" && start && end !== undefined && node.loc
-    ? {
+  const [start, end] = node.range;
+
+  return start === 0
+    ? node
+    : {
         ...node,
         loc: { end: node.loc.end, start: { column: 0, line: 1 } },
         range: [0, end],
-      }
-    : node;
+      };
 }
 
 const warned = new Map<string, { file: string; rule: string }>();
@@ -171,7 +172,6 @@ export function ratcheted<Options>(
           ? 0
           : (baseline[counted] ?? 0);
       const reports: Report[] = [];
-      const wholeLine = context.languageOptions?.parser?.name !== "oxlint";
 
       const visitor = create(
         file,
@@ -218,13 +218,11 @@ export function ratcheted<Options>(
         "Program:exit"(program) {
           visitor["Program:exit"]?.(program);
 
-          const { directives } = context.sourceCode.getDisableDirectives();
-          const silenced = reports.filter((report) =>
-            isDisabled(directives, context.id, report.node, wholeLine),
-          );
+          const isSilenced = silencer(context);
+          const silenced = reports.filter(({ node }) => isSilenced(node));
           const open = reports.length - silenced.length;
 
-          // A silenced report still goes to Oxlint, or its comment reads as unused.
+          // A silenced report still goes to the linter, or its comment reads as unused.
           for (const report of open > allowance ? reports : silenced) {
             context.report(report);
           }

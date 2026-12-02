@@ -62,7 +62,19 @@ jobs:
           grep -q "16px is p-4 on the spacing scale" out.txt
       - name: Lint the fixture with the built plugin under ESLint
         run: |
-          printf 'import parser from "@typescript-eslint/parser";\nimport plugin from "../dist/plugin.mjs";\n\nexport default [\n  {\n    files: ["**/*.tsx"],\n    languageOptions: { parser, parserOptions: { ecmaFeatures: { jsx: true } } },\n    plugins: { "design-system": plugin },\n    rules: { "design-system/no-raw-values": "error" },\n  },\n];\n' > smoke/eslint.config.mjs
+          cat > smoke/eslint.config.mjs <<'EOF'
+          import parser from "@typescript-eslint/parser";
+          import plugin from "../dist/plugin.mjs";
+
+          export default [
+            {
+              files: ["**/*.tsx"],
+              languageOptions: { parser, parserOptions: { ecmaFeatures: { jsx: true } } },
+              plugins: { "design-system": plugin },
+              rules: { "design-system/no-raw-values": "error" },
+            },
+          ];
+          EOF
           cd smoke
           node --version
           ../node_modules/.bin/eslint . > eslint.txt 2>&1 || true

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { both, lintBare } from "../rules/rule.test-utils.ts";
+import { eslint, lintBare, oxlint } from "../rules/rule.test-utils.ts";
 
 const files = {
   "src/app/page.tsx":
@@ -61,23 +61,24 @@ test("stays quiet for a rule that does not read primitives", () => {
 });
 
 test("says it once when several rules read the same missing folder", () => {
-  const warnings = both(
-    {
-      files: { ...files, "src/app/other.tsx": files["src/app/page.tsx"] },
-      rules: {
-        "layout-only-classname": undefined,
-        "no-theme-overrides": undefined,
-        "wrapped-libraries": undefined,
+  // The linters walk the files in different orders, so the warning lands on a different file in each.
+  for (const linter of [oxlint, eslint]) {
+    const warnings = linter(
+      {
+        files: { ...files, "src/app/other.tsx": files["src/app/page.tsx"] },
+        rules: {
+          "layout-only-classname": undefined,
+          "no-theme-overrides": undefined,
+          "wrapped-libraries": undefined,
+        },
+        settings: { primitives: "src/componets/ui" },
       },
-      settings: { primitives: "src/componets/ui" },
-    },
-    (_directory, diagnostics) =>
-      diagnostics
-        .filter(({ message }) => message.includes("does not exist"))
-        .map(({ message }) => message),
-  );
+      (_directory, diagnostics) =>
+        diagnostics.filter(({ message }) => message.includes("does not exist")),
+    );
 
-  expect(warnings).toHaveLength(1);
+    expect(warnings).toHaveLength(1);
+  }
 });
 
 test("names the default folder the alias gives", () => {

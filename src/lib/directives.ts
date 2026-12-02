@@ -1,9 +1,15 @@
 import { type Node } from "./ast.ts";
 
-export interface Directive {
+interface Directive {
   node: Node;
   type: "disable" | "disable-line" | "disable-next-line" | "enable";
   value: string;
+}
+
+export interface Source {
+  id: string;
+  languageOptions?: { parser?: { name?: string } };
+  sourceCode: { getDisableDirectives: () => { directives: Directive[] } };
 }
 
 function names(directive: Directive) {
@@ -13,39 +19,40 @@ function names(directive: Directive) {
     .filter(Boolean);
 }
 
-export function isDisabled(
-  directives: Directive[],
-  rule: string,
-  node: Node,
-  wholeLine: boolean,
-) {
-  const line = node.loc?.start.line;
-  const [offset = 0] = node.range ?? [];
-  let off = false;
+export function silencer({ id, languageOptions, sourceCode }: Source) {
+  const { directives } = sourceCode.getDisableDirectives();
+  // Only Oxlint names its parser this way. It reads a disable-line comment for the code before it, ESLint for the whole line.
+  const wholeLine = languageOptions?.parser?.name !== "oxlint";
 
-  for (const directive of directives) {
-    const listed = names(directive);
-    const comment = directive.node;
+  return (node: Node) => {
+    const line = node.loc?.start.line;
+    const [offset = 0] = node.range ?? [];
+    let off = false;
 
-    if (!(listed.length === 0 || listed.includes(rule))) {
-      continue;
+    for (const directive of directives) {
+      const listed = names(directive);
+      const comment = directive.node;
+
+      if (!(listed.length === 0 || listed.includes(id))) {
+        continue;
+      }
+
+      if (directive.type === "disable-line") {
+        if (
+          comment.loc?.start.line === line &&
+          (wholeLine || (comment.range?.[0] ?? 0) >= offset)
+        ) {
+          return true;
+        }
+      } else if (directive.type === "disable-next-line") {
+        if ((comment.loc?.end.line ?? -1) + 1 === line) {
+          return true;
+        }
+      } else if ((comment.range?.[0] ?? 0) <= offset) {
+        off = directive.type === "disable";
+      }
     }
 
-    if (directive.type === "disable-line") {
-      if (
-        comment.loc?.start.line === line &&
-        (wholeLine || (comment.range?.[0] ?? 0) >= offset)
-      ) {
-        return true;
-      }
-    } else if (directive.type === "disable-next-line") {
-      if ((comment.loc?.end.line ?? -1) + 1 === line) {
-        return true;
-      }
-    } else if ((comment.range?.[0] ?? 0) <= offset) {
-      off = directive.type === "disable";
-    }
-  }
-
-  return off;
+    return off;
+  };
 }

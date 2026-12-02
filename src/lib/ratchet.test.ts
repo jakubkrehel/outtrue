@@ -391,9 +391,7 @@ test("a report on the whole file sits on its first line under a leading comment"
       rules: { "primitive-naming": undefined },
     },
     (_directory, diagnostics) =>
-      diagnostics.map(
-        ({ labels }) => `${labels[0]?.span.line}:${labels[0]?.span.column}`,
-      ),
+      diagnostics.map(({ column, line }) => `${line}:${column}`),
   );
 
   expect(places).toStrictEqual(["1:1"]);
