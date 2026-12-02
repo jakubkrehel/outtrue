@@ -75,6 +75,9 @@
     },
     "eslint": {
       "optional": true
+    },
+    "oxlint": {
+      "optional": true
     }
   },
   "engines": {

@@ -142,6 +142,17 @@ Register the plugin as `design-system`. The rule ids in the shipped configs, the
 
 Disable comments are `eslint-disable`, since ESLint does not read `oxlint-disable`. `outtrue-baseline` reads Oxlint's JSON output, so write the baseline file with Oxlint.
 
+`@typescript-eslint/parser` does not support TypeScript 7 yet. On a TypeScript 7 project, alias `typescript` to `@typescript/typescript6` and install TypeScript 7 as `@typescript/native`, so `tsc` stays on 7:
+
+```json
+{
+  "devDependencies": {
+    "@typescript/native": "npm:typescript@7",
+    "typescript": "npm:@typescript/typescript6"
+  }
+}
+```
+
 Releases are listed in [CHANGELOG.md](CHANGELOG.md).
 
 <a href="https://interfaces.dev/?utm_source=outtrue">
