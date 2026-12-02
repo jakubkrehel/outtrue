@@ -1,3 +1,5 @@
+import type { Rule } from "eslint";
+
 import { type Node } from "./ast.ts";
 import { silencer, type Source } from "./directives.ts";
 import {
@@ -13,12 +15,17 @@ import {
   unreadAlias,
 } from "./paths.ts";
 
+interface Edit {
+  range: [number, number];
+  text: string;
+}
+
 export interface Fixer {
-  replaceTextRange: (range: [number, number], text: string) => unknown;
+  replaceTextRange: (range: [number, number], text: string) => Edit;
 }
 
 export interface Report {
-  fix?: ((fixer: Fixer) => unknown) | undefined;
+  fix?: ((fixer: Fixer) => Edit) | undefined;
   message: string;
   node: Node;
 }
@@ -30,6 +37,8 @@ export interface Context extends Source {
   settings?: Record<string, unknown>;
   report: (descriptor: Report) => void;
 }
+
+type Host = Omit<Context, "sourceCode"> & { sourceCode: object };
 
 interface Shared {
   alias?: Alias;
@@ -159,7 +168,8 @@ export function ratcheted<Options>(
   defaults?: { primitives: string },
 ) {
   return {
-    create(context: Context): Visitor {
+    create(host: Host): Visitor {
+      const context = host as Context;
       const { baseline, configured, nested, options, project } = resolve(
         context,
         defaults?.primitives,
@@ -255,6 +265,6 @@ export function ratcheted<Options>(
         },
       ],
       type: "problem",
-    },
+    } satisfies Rule.RuleMetaData,
   };
 }
