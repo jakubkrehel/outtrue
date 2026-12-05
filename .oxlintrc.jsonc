@@ -1,5 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "extends": ["./node_modules/@interfere/landmines/configs/recommended.json"],
   "ignorePatterns": ["**/dist/**", "**/CHANGELOG.md"],
   "plugins": [
     "eslint",
@@ -18,5 +19,31 @@
     "correctness": "error",
     "suspicious": "error",
     "perf": "error",
+  },
+  "rules": {
+    "landmines/no-cold-start-in-test": [
+      "error",
+      {
+        "allow": {
+          "src/lib/baseline.test.ts": 4,
+        },
+      },
+    ],
+    "landmines/no-fixed-sleep": [
+      "error",
+      {
+        "allow": {
+          "src/lib/paths.test.ts": 1,
+        },
+      },
+    ],
+    "landmines/no-flake-masking": [
+      "error",
+      {
+        "allow": {
+          "vitest.config.ts": 1,
+        },
+      },
+    ],
   },
 }
