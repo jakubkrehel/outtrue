@@ -57,3 +57,12 @@ test("reports a class prop that never reaches an element", () => {
     ],
   });
 });
+
+test("accepts className read before it is destructured away", () => {
+  const result = lint("classname-passthrough", {
+    "src/design-system/components/button.tsx":
+      'export function Button(props: { className?: string }) {\n  const classes = cn("btn", props.className);\n  const { className: _omit, ...rest } = props;\n  return <button {...rest} className={classes} />;\n}\n',
+  });
+
+  expect(result["src/design-system/components/button.tsx"]).toStrictEqual([]);
+});

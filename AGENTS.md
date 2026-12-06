@@ -4,7 +4,7 @@ This file is the single source of guidance for coding agents working in this rep
 
 ## What this repository is
 
-`outtrue` is an npm package of lint rules that keep code on a design system. Oxlint is the default and loads it through `jsPlugins`, and an ESLint flat config with `@typescript-eslint/parser` registers the same plugin. Both use the plugin name `design-system`, so every rule is `design-system/<rule>`. The rules read Tailwind class names in React code and report the same thing under both linters.
+`outtrue` is an npm package of lint rules that keep code on a design system. Oxlint is the default and loads it through `jsPlugins`, and an ESLint flat config with `@typescript-eslint/parser` registers the same plugin. Both use the plugin name `design-system`, so every rule is `design-system/<rule>`. The rules read Tailwind class names in JSX, in React's `className` and in the `class` of Solid, Preact and Qwik. They report the same thing under both linters.
 
 ## Working agreement
 
@@ -34,7 +34,7 @@ CI runs all five on every pull request and on `main`.
 - `src/plugin.ts` registers every rule under its file name. A test fails when a file in `src/rules/` is not registered.
 - `src/rules/<rule>.ts` holds one rule and `src/rules/<rule>.test.ts` its tests.
 - `src/lib/ratchet.ts` exports `ratcheted`, which every rule is built with. It adds the `baseline` option, fills `primitives`, `alias` and `functions` from `settings["design-system"]`, resolves folders from the nearest `package.json` and reports a primitives folder that does not exist. `src/lib/directives.ts` tells it which reports a disable comment silences in the linter it runs in. Oxlint reads `oxlint-disable` and `eslint-disable`, ESLint only `eslint-disable`.
-- `src/lib/classes.ts` finds class strings in `className`, in `cn`, `cva`, `clsx` and `twMerge` calls and in module constants, and splits a class into its variant and utility. `src/lib/ast.ts` has the node helpers and `src/lib/paths.ts` the import and folder ones.
+- `src/lib/classes.ts` finds class strings in `className` and `class`, in `cn`, `cva`, `clsx` and `twMerge` calls and in module constants, and splits a class into its variant and utility. `src/lib/ast.ts` has the node helpers and `src/lib/paths.ts` the import and folder ones.
 - `configs/` holds `base`, `recommended` and `all`. A test fails when `all.json` does not turn on every rule.
 - `src/lib/baseline.ts` exports `withBaseline`, the helper for `oxlint.config.ts` that `src/plugin.ts` re-exports.
 - `baseline.mjs` is the `outtrue-baseline` binary, which turns Oxlint's JSON output into the per-file counts the `baseline` option takes.

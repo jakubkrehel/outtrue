@@ -1,4 +1,4 @@
-import { nameOf, type Node, valueNode } from "../lib/ast.ts";
+import { CLASS_ATTRIBUTES, nameOf, type Node, valueNode } from "../lib/ast.ts";
 import { isUnder } from "../lib/paths.ts";
 import { ratcheted, type Visitor } from "../lib/ratchet.ts";
 
@@ -7,14 +7,6 @@ const FUNCTIONS = [
   "FunctionDeclaration",
   "FunctionExpression",
 ];
-
-const CLASS_PROPS = new Set(["class", "className"]);
-
-interface Taken {
-  local: string;
-  prop: string;
-  used: boolean;
-}
 
 function isPatternProperty(node: Node | undefined) {
   return node?.type === "Property" && node.parent?.type === "ObjectPattern";
@@ -26,17 +18,21 @@ export const classNamePassthrough = ratcheted<{ primitives: string[] }>(
     if (!isUnder(file, primitives)) {
       return {};
     }
-    const open: { node: Node; taken: Taken[] }[] = [];
+    const open: {
+      node: Node;
+      seen: Set<string>;
+      taken: { local: string; prop: string }[];
+    }[] = [];
     const enter = (node: Node) => {
-      open.push({ node, taken: [] });
+      open.push({ node, seen: new Set(), taken: [] });
     };
     const exit = (node: Node) => {
       const frame = open.pop();
       if (frame?.node !== node) {
         return;
       }
-      for (const { prop, used } of frame.taken) {
-        if (!used) {
+      for (const { local, prop } of frame.taken) {
+        if (!(frame.seen.has(prop) || frame.seen.has(local))) {
           report({
             message: `${prop} is taken from the props and never reaches an element, so placing this component from outside does nothing. Merge it into the root element's classes.`,
             node,
@@ -62,24 +58,22 @@ export const classNamePassthrough = ratcheted<{ primitives: string[] }>(
           (parent?.type === "AssignmentPattern" &&
             parent.left === node &&
             isPatternProperty(parent.parent));
-        if (CLASS_PROPS.has(name) && isPatternProperty(parent)) {
+        if (CLASS_ATTRIBUTES.has(name) && isPatternProperty(parent)) {
           const frame = open.at(-1);
           const target = valueNode(parent);
           const local = nameOf(
             target?.type === "AssignmentPattern" ? target.left : target,
           );
           if (frame && parent?.key === node) {
-            frame.taken.push({ local: local ?? name, prop: name, used: false });
+            frame.taken.push({ local: local ?? name, prop: name });
           }
           return;
         }
         if (binds) {
           return;
         }
-        for (const taken of open.flatMap((frame) => frame.taken)) {
-          if (name === taken.prop || name === taken.local) {
-            taken.used = true;
-          }
+        for (const frame of open) {
+          frame.seen.add(name);
         }
       },
     };
