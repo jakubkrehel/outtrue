@@ -13,7 +13,7 @@ error design-system(no-raw-values): mt-[16px] hardcodes a length. 16px is mt-4 o
 error design-system(layout-only-classname): className on <Button> can only place it or arrange its children: margin, size, position and flex or grid layout. rounded-full restyles the component. Use a prop, or add a variant in @/components/ui/button.
 ```
 
-The rules are written for React and Tailwind v4. The class rules read Tailwind class names and `oxlint --fix` writes v4 names. The import, component and attribute rules work with any styling. Oxlint `>=1.92.0 <2` is supported.
+The rules are written for React and Tailwind v4. The class rules read Tailwind class names in `className`, and in `class` as Solid, Preact and Qwik write it. `oxlint --fix` writes v4 names. The import, component and attribute rules work with any styling. Oxlint `>=1.92.0 <2` is supported.
 
 ```sh
 npm i -D oxlint outtrue
@@ -86,7 +86,7 @@ There are three configs. `base` has the three rules to start with, `recommended`
 Current list of rules:
 
 - `no-raw-values`: hardcoded lengths and colors in classes, attributes and inline styles. A color in a `data-*` attribute counts too, since it skips the tokens the same way.
-- `layout-only-classname`: a `className` that restyles a primitive instead of placing it.
+- `layout-only-classname`: a `className` or `class` that restyles a primitive instead of placing it.
 - `one-way-imports`: an import from a level above.
 - `no-rebuilt-primitives`: a raw `<button>`, `<input>` or hand-built overlay where a primitive exists.
 - `no-duplicate-primitives`: a component file named like a primitive, such as `billing/button.tsx`.
@@ -100,12 +100,12 @@ Current list of rules:
 - `no-boolean-variants`: a primitive prop such as `isPrimary` or `large` where a `variant` or `size` value belongs.
 - `no-theme-overrides`: a color set for one theme at the call site, such as `dark:bg-gray-900`.
 - `prefer-shorthand`: `w-4 h-4`, `h-screen` and an arbitrary `z-[n]`.
-- `no-template-classname`: a `className` built with a template literal.
+- `no-template-classname`: a `className` or `class` built with a template literal.
 - `icon-button-label`: an icon-only button with no `aria-label` or `title`, or an empty one.
 - `no-cross-surface-imports`: one part of the product importing a component from another.
 - `no-reach-in-selectors`: a class that styles the inside of a primitive, such as `[&_svg]:size-4`.
 - `known-tokens`: a color step the theme does not define, such as `bg-gray-150`.
-- `classname-passthrough`: a primitive that accepts `className` and never applies it.
+- `classname-passthrough`: a primitive that accepts `className` or `class` and never applies it.
 - `no-important`: the `!` modifier.
 - `no-inline-style`: a fixed value in a `style` object.
 

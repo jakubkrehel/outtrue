@@ -1,4 +1,4 @@
-import { valueNode } from "../lib/ast.ts";
+import { attributeName, valueNode } from "../lib/ast.ts";
 import { CLASS_FUNCTIONS, classSites } from "../lib/classes.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
@@ -19,7 +19,7 @@ export const noTemplateClassname = ratcheted<{
         (expression.expressions ?? []).length > 0
       ) {
         report({
-          message: `className is built with a template literal. Compose classes with ${compose}().`,
+          message: `${attributeName(attribute)} is built with a template literal. Compose classes with ${compose}().`,
           node: attribute,
         });
       }
