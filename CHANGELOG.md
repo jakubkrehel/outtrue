@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
+
+2026-12-06
 
 - The class rules read a `class` attribute the same as `className`, so they cover the JSX of Solid, Preact and Qwik. `layout-only-classname` and `no-template-classname` name the attribute the file uses, and `classname-passthrough` reports a `class` prop that never reaches an element.
 
