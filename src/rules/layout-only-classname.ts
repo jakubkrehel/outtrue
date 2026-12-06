@@ -1,4 +1,5 @@
 import {
+  attributeName,
   elementName,
   elementOf,
   type Node,
@@ -89,7 +90,7 @@ export const layoutOnlyClassName = ratcheted<{
           restyles.length > 3 ? ` and ${restyles.length - 3} more` : "";
         const verb = restyles.length === 1 ? "restyles" : "restyle";
         report({
-          message: `className on <${elementName(element)}> can only place it or arrange its children: margin, size, position and flex or grid layout. ${listed}${rest} ${verb} the component. Use a prop, or add a variant in ${source}.`,
+          message: `${attributeName(attribute)} on <${elementName(element)}> can only place it or arrange its children: margin, size, position and flex or grid layout. ${listed}${rest} ${verb} the component. Use a prop, or add a variant in ${source}.`,
           node: attribute,
         });
       },

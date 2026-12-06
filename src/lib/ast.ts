@@ -72,8 +72,13 @@ export function attributeName(node: Node | undefined) {
   return typeof node?.name === "object" ? nameOf(node.name) : null;
 }
 
+export const CLASS_ATTRIBUTES = new Set(["class", "className"]);
+
 export function isClassAttribute(node: Node | undefined) {
-  return node?.type === "JSXAttribute" && attributeName(node) === "className";
+  return (
+    node?.type === "JSXAttribute" &&
+    CLASS_ATTRIBUTES.has(attributeName(node) ?? "")
+  );
 }
 
 export function elementOf(opening: Node) {

@@ -36,3 +36,33 @@ test("follows className forwarded through a destructuring default", () => {
 
   expect(result["src/design-system/components/frame.tsx"]).toHaveLength(0);
 });
+
+test("reports a class prop that never reaches an element", () => {
+  const result = lint("classname-passthrough", {
+    "src/design-system/components/badge.tsx":
+      'import { component$, Slot } from "@builder.io/qwik";\n\nexport const Badge = component$(({ class: classes }: { class?: string }) => (\n  <span class={classes}>\n    <Slot />\n  </span>\n));\n',
+    "src/design-system/components/card.tsx":
+      'import { component$, Slot } from "@builder.io/qwik";\n\nexport const Card = component$(({ class: classes }: { class?: string }) => (\n  <div>\n    <Slot />\n  </div>\n));\n',
+    "src/design-system/components/frame.tsx":
+      "export function Frame({\n  class: classes,\n  className,\n}: {\n  class?: string;\n  className?: string;\n}) {\n  return <div className={className} />;\n}\n",
+  });
+
+  expect(result).toStrictEqual({
+    "src/design-system/components/badge.tsx": [],
+    "src/design-system/components/card.tsx": [
+      "class is taken from the props and never reaches an element, so placing this component from outside does nothing. Merge it into the root element's classes.",
+    ],
+    "src/design-system/components/frame.tsx": [
+      "class is taken from the props and never reaches an element, so placing this component from outside does nothing. Merge it into the root element's classes.",
+    ],
+  });
+});
+
+test("accepts className read before it is destructured away", () => {
+  const result = lint("classname-passthrough", {
+    "src/design-system/components/button.tsx":
+      'export function Button(props: { className?: string }) {\n  const classes = cn("btn", props.className);\n  const { className: _omit, ...rest } = props;\n  return <button {...rest} className={classes} />;\n}\n',
+  });
+
+  expect(result["src/design-system/components/button.tsx"]).toStrictEqual([]);
+});
