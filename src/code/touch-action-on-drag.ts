@@ -39,6 +39,8 @@ export const touchActionOnDrag = ratcheted<{
           handler = "onTouchMove";
         } else if (has("onPointerDown") && has("onPointerMove")) {
           handler = "onPointerMove";
+        } else if (has("onPan") || has("onPanStart")) {
+          handler = has("onPan") ? "onPan" : "onPanStart";
         } else if (
           pressed &&
           utilities.some((utility) => DRAG_CURSOR.test(utility))

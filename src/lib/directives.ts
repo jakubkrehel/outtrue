@@ -11,6 +11,7 @@ export interface Source {
   languageOptions?: { parser?: { name?: string } };
   sourceCode: {
     getAllComments: () => Node[];
+    getText: (node?: Node) => string;
     getDisableDirectives: () => { directives: Directive[] };
   };
 }

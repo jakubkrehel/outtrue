@@ -113,7 +113,7 @@ Every rule has options for your folders, names and exceptions. They are in [OPTI
 
 ## Rules outside the design system
 
-A second plugin, `outtrue`, holds nineteen rules for comments, imports, motion, Next.js and copy. It is loaded from `outtrue/code` and its rules are `outtrue/<rule>`, so you turn it on separately from the design-system rules, or on its own:
+A second plugin, `outtrue`, holds forty-six rules for comments, imports, motion, accessibility, type, Next.js and copy. It is loaded from `outtrue/code` and its rules are `outtrue/<rule>`, so you turn it on separately from the design-system rules, or on its own:
 
 ```json
 {
@@ -124,7 +124,7 @@ A second plugin, `outtrue`, holds nineteen rules for comments, imports, motion, 
 }
 ```
 
-`code-recommended` has the five rules that are safe on a codebase that has never seen them: `valid-transition-list`, `no-transition-all`, `no-layout-animation`, `no-zoom-lock` and `no-link-in-button-part`. `code-all` turns on all nineteen. To pick single rules, register the plugin and name them:
+`code-recommended` has the twenty-one rules that are safe on a codebase that has never seen them. They report code that does nothing, is not announced or animates layout, such as `valid-transition-list`, `no-dead-variants` and `dialog-needs-name`. `code-all` turns on all forty-six. To pick single rules, register the plugin and name them:
 
 ```json
 {
@@ -154,6 +154,33 @@ Current list of rules:
 - `no-layout-id-enter-exit`: `initial` or `exit` on an element with `layoutId`.
 - `no-dynamic-layout`: `cookies()`, `headers()` or `draftMode()` called in a `layout` file.
 - `no-link-in-button-part`: a Base UI `Close` part rendered as a link.
+- `no-paste-block`: an `onPaste` handler that only calls `preventDefault()`.
+- `aria-label-needs-role`: `aria-label` or `aria-labelledby` on a `div` or `span` with no `role`.
+- `label-contains-text`: an `aria-label` on a button or link that leaves out its visible text.
+- `dialog-needs-name`: a `role="dialog"` element or `<dialog>` with no accessible name.
+- `no-hidden-live-region`: a live region hidden with `hidden` or `invisible`, where `sr-only` belongs.
+- `no-double-disabled`: `disabled` and `aria-disabled` with the same value on one control.
+- `no-disabled-submit`: a submit button disabled until the form is valid, such as `disabled={!isValid}`.
+- `no-number-input-for-codes`: `type="number"` on a one-time code, card number, postcode or phone field.
+- `muted-autoplay`: `<video autoPlay>` with no `muted`.
+- `no-dead-variants`: a variant the element can never match, such as `before:` on an `input` or `disabled:` on a link.
+- `complete-truncation`: `text-ellipsis` without `overflow-hidden` and `whitespace-nowrap`, or `WebkitLineClamp` without `display: -webkit-box`.
+- `transition-covers-change`: `transition-[transform]` beside `hover:scale-105`, which Tailwind 4 writes as its own property.
+- `no-w-screen`: `w-screen` on an element that is not fixed, capped or clipped.
+- `origin-from-trigger`: a Base UI or Radix popup that scales in with no `origin-*` class.
+- `tabular-numbers`: a number from `toFixed()`, `toLocaleString()` or `padStart()` shown without `tabular-nums`.
+- `text-wrap`: a heading without `text-balance` or a paragraph without `text-pretty`.
+- `no-low-level-font-settings`: `font-feature-settings` or `font-variation-settings` for a feature with its own property, such as `"tnum"` for `tabular-nums`.
+- `woff2-fonts`: a `.ttf` or `.otf` file loaded with `next/font/local`.
+- `font-preload-crossorigin`: a font preload `<link>` with no `crossOrigin`.
+- `smart-punctuation`: `...`, a straight apostrophe or straight quotes in copy. `oxlint --fix` writes `…`, `’` and `“ ”`.
+- `no-typed-uppercase`: copy typed in capitals, where the `uppercase` class belongs.
+- `no-theme-switch-transition`: a next-themes `ThemeProvider` without `disableTransitionOnChange`.
+- `unique-layout-id`: one literal `layoutId` on every item a `map` renders.
+- `keyed-presence-children`: a ternary directly inside `AnimatePresence` with a branch that has no `key`.
+- `while-drag-needs-drag`: `whileDrag` on an element with no `drag`.
+- `no-measure-on-animated`: a `useMeasure` ref on the element whose height or width is set from that measurement.
+- `lazy-motion-features`: `layout`, `layoutId` or `drag` on an `m` element where `LazyMotion` loads `domAnimation`.
 
 `scoped-imports`, `restricted-classes`, `spring-tokens`, `copy-terms` and `dev-only-imports` report nothing until they are given the project's names. Their options are in [OPTIONS.md](OPTIONS.md#the-outtrue-plugin).
 

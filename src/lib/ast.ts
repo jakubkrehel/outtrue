@@ -16,6 +16,7 @@ export interface Node {
   expression?: Node;
   expressions?: Node[];
   id?: Node;
+  imported?: Node;
   importKind?: string;
   init?: Node;
   key?: Node;
@@ -162,4 +163,44 @@ export function innerRange(node: Node, text: string) {
     end - start === text.length + 2
     ? ([start + 1, end - 1] as const)
     : undefined;
+}
+
+export function statementsOf(node: Node | undefined): Node[] {
+  const body: unknown = node?.body;
+  if (Array.isArray(body)) {
+    return body as Node[];
+  }
+  const held = body as Node | undefined;
+  if (held?.type === "BlockStatement") {
+    return statementsOf(held);
+  }
+  return held ? [held] : [];
+}
+
+export function mentions(node: Node | undefined, names: Set<string>): boolean {
+  if (!node) {
+    return false;
+  }
+  if (node.type === "Identifier" && names.has(nameOf(node) ?? "")) {
+    return true;
+  }
+  return Object.entries(node).some(([key, held]) => {
+    const children: unknown[] = Array.isArray(held) ? held : [held];
+    return (
+      key !== "parent" &&
+      children.some(
+        (child) =>
+          typeof child === "object" &&
+          child !== null &&
+          "type" in child &&
+          mentions(child as Node, names),
+      )
+    );
+  });
+}
+
+export function lastName(node: Node | undefined) {
+  return node?.type === "MemberExpression"
+    ? nameOf(node.property)
+    : nameOf(node);
 }

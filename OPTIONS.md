@@ -102,6 +102,9 @@ The rules loaded from `outtrue/code` take the same `baseline` option and read `a
 | `no-dynamic-layout`      | `functions`: your own functions that read the request, such as `getCurrentUser`                                                                                     | none                                                               |
 | `no-link-in-button-part` | `parts`: part names that render a button. `links`: elements that are links. `components`: your wrappers of those parts, such as `DialogClose`                       | `Close`, and `a` and `Link`, and none                              |
 | `no-link-in-button-part` | `libraries`: packages whose parts are checked                                                                                                                       | Base UI                                                            |
+| `lazy-motion-features`   | `features`: what the app's `LazyMotion` loads, for files that don't import it themselves. `elements`: element roots that are lazy                                   | read from the file's imports, and `m`                              |
+| `smart-punctuation`      | `attributes`: attributes that hold copy. `skip`: elements whose text is not copy                                                                                    | `alt`, `title`, `aria-label` and similar, and `code`, `pre`, `kbd` |
+| `no-typed-uppercase`     | `allow`: words written in capitals, such as a product name. `skip`: elements whose text is not copy                                                                 | common acronyms such as `API` and `URL`, and `code`, `pre`, `kbd`  |
 | rules that read classes  | `functions`: calls whose string arguments are classes                                                                                                               | `cn`, `cva`, `clsx`, `twMerge`                                     |
 
 What each rule leaves alone, so it stays quiet when it can't tell:
@@ -116,6 +119,23 @@ What each rule leaves alone, so it stays quiet when it can't tell:
 - `touch-action-on-drag` reads `onTouchMove`, `onPointerDown` with `onPointerMove`, or a press handler with a drag cursor. `onPointerMove` alone is left, since it is usually hover tracking. So is an element with Motion's `drag`.
 - `no-zoom-lock` reads the `viewport` export, `generateViewport` and a `<meta name="viewport">`, and accepts a `maximumScale` of 2 or more.
 - `no-dynamic-layout` only reads calls made in the layout file itself.
+- `touch-action-on-drag` also reads Motion's `onPan` and `onPanStart`.
+- `label-contains-text` reads a button or link whose children are all text with a word in it, so an icon or a symbol such as `×` is left.
+- `no-hidden-live-region` reports a class that is always applied, so `cn(done && "hidden")` is left.
+- `no-double-disabled` leaves the two attributes when their values differ, since one may be on while the other is off.
+- `no-disabled-submit` reads `type="submit"` with a `disabled` that negates a name such as `isValid` or `isDirty`. `disabled={isSubmitting}` is left.
+- `no-dead-variants` leaves `before:` and `after:` on a checkbox, radio or other input that is not a text field.
+- `complete-truncation` leaves `text-ellipsis` on an `input`, which clips its own text, and on a component.
+- `transition-covers-change` is for Tailwind 4. Tailwind 3 writes `scale-*`, `translate-*` and `rotate-*` as a transform, so leave the rule off there.
+- `no-w-screen` leaves an element with `fixed` or a `max-w-*`, one inside an element that clips or scrolls its overflow, and `w-screen` behind a variant.
+- `origin-from-trigger` reads the `Popup` or `Content` part of a popover, menu, select, tooltip, hover card or combobox, and leaves a dialog, which opens from the center.
+- `tabular-numbers` and `text-wrap` stay quiet when the element or one above it in the file already sets the style, or has classes they cannot read. They cannot see a global stylesheet, so leave them off when yours sets `text-wrap` or `font-variant-numeric`. `text-wrap` leaves text of three words or fewer.
+- `no-low-level-font-settings` leaves features with no property of their own, such as `"ss01"` and `"opsz"`.
+- `woff2-fonts` reads `next/font/local` only, since the fonts of an `ImageResponse` have to be `.ttf` or `.otf`.
+- `smart-punctuation` leaves a quote after a digit, such as `5"`, and text inside `code`.
+- `no-typed-uppercase` needs two words in capitals that are not acronyms, so `NEW` and `HTML CSS` are left.
+- `unique-layout-id` leaves an element rendered behind a condition, one with a computed `layoutId` and one inside a `LayoutGroup` with an `id`.
+- `keyed-presence-children` reads a ternary whose two branches are elements. A single child behind `&&` needs no key.
 
 ## Required and optional parts
 

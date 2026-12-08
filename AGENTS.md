@@ -6,7 +6,7 @@ This file is the single source of guidance for coding agents working in this rep
 
 `outtrue` is an npm package of lint rules that keep code on a design system. Oxlint is the default and loads it through `jsPlugins`, and an ESLint flat config with `@typescript-eslint/parser` registers the same plugin. Both use the plugin name `design-system`, so every rule is `design-system/<rule>`. The rules read Tailwind class names in JSX, in React's `className` and in the `class` of Solid, Preact and Qwik. They report the same thing under both linters.
 
-A second plugin, `outtrue`, holds the rules that are not about a design system: comments, imports, motion, Next.js and copy. It is the default export of `outtrue/code` and its rules are `outtrue/<rule>`, so a project turns each plugin on separately.
+A second plugin, `outtrue`, holds the rules that are not about a design system: comments, imports, motion, accessibility, type, Next.js and copy. It is the default export of `outtrue/code` and its rules are `outtrue/<rule>`, so a project turns each plugin on separately.
 
 ## Working agreement
 

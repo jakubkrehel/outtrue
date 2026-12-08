@@ -1,6 +1,7 @@
 import {
   attributeName,
   cookedOf,
+  elementName,
   elementOf,
   nameOf,
   type Node,
@@ -161,4 +162,40 @@ export function childElements(element: Node) {
   return children.every((child) => child.type === "JSXElement")
     ? children
     : null;
+}
+
+export function tagOf(opening: Node) {
+  const name = nameOf(elementOf(opening));
+  return name && name === name.toLowerCase() ? name : null;
+}
+
+export function textOf(attribute: Node | undefined) {
+  const held = expressionOf(attribute);
+  return held?.type === "Literal" && typeof held.value === "string"
+    ? held.value
+    : null;
+}
+
+export function isOn(attribute: Node | undefined) {
+  const held = expressionOf(attribute);
+  return (
+    attribute !== undefined &&
+    !(held?.type === "Literal" && held.value === false)
+  );
+}
+
+export function holders(opening: Node) {
+  const found: Node[] = [];
+  let holder = opening.parent?.parent;
+  while (holder) {
+    if (holder.type === "JSXElement" && holder.openingElement) {
+      found.push(holder.openingElement);
+    }
+    holder = holder.parent;
+  }
+  return found;
+}
+
+export function describe(opening: Node) {
+  return `<${elementName(elementOf(opening))}>`;
 }

@@ -14,6 +14,7 @@ test("reports an element that follows a drag with no touch-action", () => {
         '<div className="grid gap-5" onMouseMove={on} onTouchMove={on} />',
         "<m.div onPointerDown={on} onPointerMove={on} />",
         '<div className="cursor-ns-resize" onPointerDown={on} />',
+        "<m.div onPan={on} />",
       ].join("\n      "),
     ),
   });
@@ -22,6 +23,7 @@ test("reports an element that follows a drag with no touch-action", () => {
     "<div> follows a drag with onTouchMove and sets no touch-action, so a touch scrolls the page instead. Add touch-none, or touch-pan-y to keep vertical scrolling.",
     "<m.div> follows a drag with onPointerMove and sets no touch-action, so a touch scrolls the page instead. Add touch-none, or touch-pan-y to keep vertical scrolling.",
     "<div> follows a drag with onPointerDown and sets no touch-action, so a touch scrolls the page instead. Add touch-none, or touch-pan-y to keep vertical scrolling.",
+    "<m.div> follows a drag with onPan and sets no touch-action, so a touch scrolls the page instead. Add touch-none, or touch-pan-y to keep vertical scrolling.",
   ]);
 });
 
