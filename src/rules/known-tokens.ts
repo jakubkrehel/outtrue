@@ -30,7 +30,7 @@ const RELATIVE_IMPORT = /@import\s+(?:url\()?["'](\.[^"']+\.css)["']/g;
 
 const themes = new Map<string, Map<string, Set<string>>>();
 
-function stylesheets(paths: string[], seen = new Map<string, string>()) {
+export function stylesheets(paths: string[], seen = new Map<string, string>()) {
   for (const path of paths) {
     if (seen.has(path) || !existsSync(path)) {
       continue;

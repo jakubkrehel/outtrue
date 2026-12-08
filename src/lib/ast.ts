@@ -1,5 +1,6 @@
 export interface Node {
   alternate?: Node;
+  argument?: Node;
   arguments?: Node[];
   attributes?: Node[];
   body?: Node[];
@@ -27,6 +28,7 @@ export interface Node {
   name?: Node | string;
   object?: Node;
   openingElement?: Node;
+  operator?: string;
   params?: Node[];
   parent?: Node;
   properties?: Node[];

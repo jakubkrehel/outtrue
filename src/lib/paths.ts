@@ -220,3 +220,64 @@ export function primitivesByName(cwd: string, folders: string[]) {
   primitiveFiles.set(key, { names, read: performance.now() });
   return names;
 }
+
+function globPattern(glob: string) {
+  let pattern = "";
+  let depth = 0;
+  for (let index = 0; index < glob.length; index++) {
+    const character = glob[index] ?? "";
+    if (character === "*" && glob[index + 1] === "*") {
+      index++;
+      if (glob[index + 1] === "/") {
+        index++;
+        pattern += "(?:.*/)?";
+      } else {
+        pattern += ".*";
+      }
+    } else if (character === "*") {
+      pattern += "[^/]*";
+    } else if (character === "?") {
+      pattern += "[^/]";
+    } else if (character === "{") {
+      depth++;
+      pattern += "(?:";
+    } else if (character === "}" && depth > 0) {
+      depth--;
+      pattern += ")";
+    } else if (character === "," && depth > 0) {
+      pattern += "|";
+    } else {
+      pattern += character.replace(/[$()+.[\\\]^|]/, "\\$&");
+    }
+  }
+  return new RegExp(`^${pattern}$`);
+}
+
+export function matchesAny(path: string, globs: string[]) {
+  return globs.some((glob) =>
+    /[*?{]/.test(glob)
+      ? globPattern(glob).test(path)
+      : isUnder(path, [glob.replace(/\/$/, "")]),
+  );
+}
+
+export function isTypeOnly(node: Node) {
+  const specifiers = node.specifiers ?? [];
+  return (
+    node.importKind === "type" ||
+    node.exportKind === "type" ||
+    (specifiers.length > 0 &&
+      specifiers.every(
+        (specifier) =>
+          specifier.importKind === "type" || specifier.exportKind === "type",
+      ))
+  );
+}
+
+export function isFrom(source: string, packages: string[]) {
+  return packages.some(
+    (name) =>
+      source === name ||
+      source.startsWith(name.endsWith("/") ? name : `${name}/`),
+  );
+}

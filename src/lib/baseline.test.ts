@@ -110,3 +110,39 @@ test("the binary counts violations and not what the plugin says about the config
 
   expect(lowered.baseline).toStrictEqual({});
 });
+
+test("a rule of the outtrue plugin is keyed with its plugin name", () => {
+  const config = withBaseline(
+    {
+      rules: {
+        "design-system/no-important": "error",
+        "outtrue/no-comments": ["error", { jsdoc: true }],
+      },
+    },
+    {
+      "no-important": { "src/a.tsx": 1 },
+      "outtrue/no-comments": { "src/a.tsx": 2 },
+    },
+  );
+
+  expect(config.rules).toStrictEqual({
+    "design-system/no-important": ["error", { baseline: { "src/a.tsx": 1 } }],
+    "outtrue/no-comments": [
+      "error",
+      { baseline: { "src/a.tsx": 2 }, jsdoc: true },
+    ],
+  });
+
+  const written = counted({
+    files: {
+      "src/app/page.tsx":
+        '// the page\nexport default function Fixture() {\n  return <div className="!mt-0" />;\n}\n',
+    },
+    rules: { "no-important": undefined, "outtrue/no-comments": undefined },
+  });
+
+  expect(written.baseline).toStrictEqual({
+    "no-important": { "src/app/page.tsx": 1 },
+    "outtrue/no-comments": { "src/app/page.tsx": 1 },
+  });
+});

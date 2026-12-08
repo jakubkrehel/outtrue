@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { writeFileSync } from "node:fs";
 
-const RULE = /design-system\((.+)\)$/;
+const RULE = /(design-system|outtrue)\((.+)\)$/;
 
 const NOTICE =
   /does not exist, so the rules that check primitives report nothing\.|is not followed to its file\.|Lower the baseline to \d+ so it only shrinks\.$/;
@@ -14,7 +14,8 @@ for await (const chunk of process.stdin) {
 const baseline = {};
 
 for (const { code, filename, message } of JSON.parse(input).diagnostics) {
-  const rule = RULE.exec(code ?? "")?.[1];
+  const [, plugin, name] = RULE.exec(code ?? "") ?? [];
+  const rule = plugin === "outtrue" ? `outtrue/${name}` : name;
   if (rule && !NOTICE.test(message)) {
     baseline[rule] ??= {};
     baseline[rule][filename] = (baseline[rule][filename] ?? 0) + 1;

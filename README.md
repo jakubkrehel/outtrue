@@ -111,6 +111,52 @@ Current list of rules:
 
 Every rule has options for your folders, names and exceptions. They are in [OPTIONS.md](OPTIONS.md), along with how to adopt the rules in a codebase that already breaks them.
 
+## Rules outside the design system
+
+A second plugin, `outtrue`, holds nineteen rules for comments, imports, motion, Next.js and copy. It is loaded from `outtrue/code` and its rules are `outtrue/<rule>`, so you turn it on separately from the design-system rules, or on its own:
+
+```json
+{
+  "extends": [
+    "./node_modules/outtrue/configs/recommended.json",
+    "./node_modules/outtrue/configs/code-recommended.json"
+  ]
+}
+```
+
+`code-recommended` has the five rules that are safe on a codebase that has never seen them: `valid-transition-list`, `no-transition-all`, `no-layout-animation`, `no-zoom-lock` and `no-link-in-button-part`. `code-all` turns on all nineteen. To pick single rules, register the plugin and name them:
+
+```json
+{
+  "jsPlugins": [{ "name": "outtrue", "specifier": "outtrue/code" }],
+  "rules": { "outtrue/no-comments": "error" }
+}
+```
+
+Current list of rules:
+
+- `no-comments`: a comment that is not a lint, type or bundler directive. A run of `//` lines counts once.
+- `disable-needs-reason`: an `oxlint-disable` or `eslint-disable` comment with no `-- reason`.
+- `valid-transition-list`: a `transition-[...]` or `will-change-[...]` list that writes no CSS, such as `transition-[transform, colors]`.
+- `no-transition-all`: `transition-all`, with the class that covers what changes.
+- `no-layout-animation`: a layout property in a transition or `will-change` list, such as `transition-[height]`. With `motion` on, in Motion props too.
+- `scoped-imports`: a module imported outside the files it is allowed in, such as a service-role database client.
+- `restricted-classes`: a class or variant the project does not write, with its replacement, such as `hover:` for `hover-hover:hover:`.
+- `spring-tokens`: `type: "spring"` written inline instead of imported from the motion tokens.
+- `concentric-radius`: a rounded element inside a padded, rounded one whose radius is not the outer radius less the padding.
+- `cross-fade-will-change`: an icon swapped inside `AnimatePresence` without `will-change-transform`.
+- `dev-only-imports`: a dev tool imported statically, or a dev-only route with no production guard.
+- `sized-next-image`: a `next/image` with `fill` and no `sizes`, or a `width` far above the size it renders at.
+- `touch-action-on-drag`: an element that follows a drag and sets no `touch-action`.
+- `copy-terms`: a word or character the project's copy does not use, such as an em dash or a misspelt product name.
+- `no-zoom-lock`: `maximumScale: 1` or `userScalable: false` in a viewport.
+- `explicit-date-locale`: `toLocaleDateString()` or `toLocaleTimeString()` with no arguments.
+- `no-layout-id-enter-exit`: `initial` or `exit` on an element with `layoutId`.
+- `no-dynamic-layout`: `cookies()`, `headers()` or `draftMode()` called in a `layout` file.
+- `no-link-in-button-part`: a Base UI `Close` part rendered as a link.
+
+`scoped-imports`, `restricted-classes`, `spring-tokens`, `copy-terms` and `dev-only-imports` report nothing until they are given the project's names. Their options are in [OPTIONS.md](OPTIONS.md#the-outtrue-plugin).
+
 ## ESLint
 
 Oxlint is the default, and the same rules run under ESLint 9.30 or later with a flat config and `@typescript-eslint/parser` 8.40 or later. They report the same messages in the same places.
@@ -139,6 +185,20 @@ export default defineConfig({
 ```
 
 Register the plugin as `design-system`. The rule ids in the shipped configs, the ids in disable comments and the `settings` key all use that name. Take `rules` from `outtrue.configs.base`, `outtrue.configs.recommended` or `outtrue.configs.all`. They are typed, so the config needs no cast. The options and `settings["design-system"]` are the ones in [OPTIONS.md](OPTIONS.md), and `eslint --fix` writes the same fixes.
+
+The second plugin is the default export of `outtrue/code`. Register it as `outtrue` and take `rules` from its `configs.recommended` or `configs.all`:
+
+```js
+import code from "outtrue/code";
+
+export default defineConfig({
+  plugins: { "design-system": outtrue, outtrue: code },
+  rules: {
+    ...outtrue.configs.recommended.rules,
+    ...code.configs.recommended.rules,
+  },
+});
+```
 
 Disable comments are `eslint-disable`, since ESLint does not read `oxlint-disable`. `outtrue-baseline` reads Oxlint's JSON output, so write the baseline file with Oxlint.
 

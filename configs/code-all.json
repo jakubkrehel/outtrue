@@ -1,0 +1,29 @@
+{
+  "jsPlugins": [
+    {
+      "name": "outtrue",
+      "specifier": "outtrue/code"
+    }
+  ],
+  "rules": {
+    "outtrue/concentric-radius": "error",
+    "outtrue/copy-terms": "error",
+    "outtrue/cross-fade-will-change": "error",
+    "outtrue/dev-only-imports": "error",
+    "outtrue/disable-needs-reason": "error",
+    "outtrue/explicit-date-locale": "error",
+    "outtrue/no-comments": "error",
+    "outtrue/no-dynamic-layout": "error",
+    "outtrue/no-layout-animation": "error",
+    "outtrue/no-layout-id-enter-exit": "error",
+    "outtrue/no-link-in-button-part": "error",
+    "outtrue/no-transition-all": "error",
+    "outtrue/no-zoom-lock": "error",
+    "outtrue/restricted-classes": "error",
+    "outtrue/scoped-imports": "error",
+    "outtrue/sized-next-image": "error",
+    "outtrue/spring-tokens": "error",
+    "outtrue/touch-action-on-drag": "error",
+    "outtrue/valid-transition-list": "error"
+  }
+}

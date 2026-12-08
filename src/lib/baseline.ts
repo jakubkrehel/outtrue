@@ -15,7 +15,7 @@ export function withBaseline<Given extends Config>(
   const rules = { ...config.rules };
 
   for (const [rule, counts] of Object.entries(baseline)) {
-    const name = `design-system/${rule}`;
+    const name = rule.includes("/") ? rule : `design-system/${rule}`;
     const entry = configured[name];
     const [severity, options] = (Array.isArray(entry) ? entry : [entry]) as [
       unknown,

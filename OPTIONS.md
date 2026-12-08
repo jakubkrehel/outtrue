@@ -78,6 +78,45 @@ A color in a `style` object is reported by `no-raw-values` alone. `no-inline-sty
 | rules that read imports          | `alias`: import prefixes mapped to folders                                                                                                                                          | `@/` to `src/`                                                                                          |
 | every rule                       | `baseline`: violations allowed per file                                                                                                                                             | none                                                                                                    |
 
+## The outtrue plugin
+
+The rules loaded from `outtrue/code` take the same `baseline` option and read `alias` and `functions` from `settings["design-system"]`.
+
+| Rule                     | Option                                                                                                                                                              | Default                                                            |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `no-comments`            | `jsdoc`: leave every JSDoc block, for a library that documents its API                                                                                              | `false`                                                            |
+| `no-comments`            | `allow`: regular expressions for comments to leave, tested against the text inside the comment                                                                      | none                                                               |
+| `no-layout-animation`    | `motion`: also read `animate`, `initial`, `exit` and the `while*` props. `elements`: element roots that take them                                                   | `false`, and `motion` and `m`                                      |
+| `scoped-imports`         | `imports`: module mapped to `{ "allowIn": [...], "message": "..." }`. `allowIn` lists folders, files or globs. `message` says what to use instead                   | none                                                               |
+| `restricted-classes`     | `classes`: class or variant mapped to what to write. A variant ends in `:`, and `tracking-*` matches by prefix. A value with a space is read as advice, not a class | none                                                               |
+| `spring-tokens`          | `tokens`: the module that holds the springs, such as `@/lib/motion`                                                                                                 | none                                                               |
+| `concentric-radius`      | `theme`: CSS files that define `--radius-*` and `--spacing`. `spacing`: pixels per step of the spacing scale                                                        | `src/app/globals.css` and `4`                                      |
+| `cross-fade-will-change` | `props`: props that take a swapped icon, such as `activeIcon`. `icons`: regular expression for icon element names                                                   | none, and names starting or ending in `Icon`                       |
+| `cross-fade-will-change` | `elements`: element roots that animate                                                                                                                              | `motion`, `m`                                                      |
+| `dev-only-imports`       | `packages`: dev tools that must not be imported statically. `routes`: folders whose pages and route handlers are dev-only                                           | none                                                               |
+| `dev-only-imports`       | `allowIn`: files that may import a dev tool statically, such as one that is itself loaded behind the check                                                          | none                                                               |
+| `sized-next-image`       | `spacing`: pixels per step of the spacing scale                                                                                                                     | `4`                                                                |
+| `touch-action-on-drag`   | `elements`: element roots checked besides HTML tags                                                                                                                 | `motion`, `m`                                                      |
+| `copy-terms`             | `terms`: text mapped to how the project writes it. An empty string means the text is not used at all. Matching ignores case and stops at word edges                 | none                                                               |
+| `copy-terms`             | `attributes`: attributes that hold copy. `skip`: elements whose text is not copy                                                                                    | `alt`, `title`, `aria-label` and similar, and `code`, `pre`, `kbd` |
+| `no-dynamic-layout`      | `functions`: your own functions that read the request, such as `getCurrentUser`                                                                                     | none                                                               |
+| `no-link-in-button-part` | `parts`: part names that render a button. `links`: elements that are links. `components`: your wrappers of those parts, such as `DialogClose`                       | `Close`, and `a` and `Link`, and none                              |
+| `no-link-in-button-part` | `libraries`: packages whose parts are checked                                                                                                                       | Base UI                                                            |
+| rules that read classes  | `functions`: calls whose string arguments are classes                                                                                                               | `cn`, `cva`, `clsx`, `twMerge`                                     |
+
+What each rule leaves alone, so it stays quiet when it can't tell:
+
+- `no-comments` leaves `eslint-`, `oxlint-`, `biome-ignore` and `@ts-` directives, bundler and coverage pragmas, license headers that start with `!`, and JSDoc types in `.js`, `.mjs`, `.cjs` and `.jsx` files. A comment the code needs is one for the baseline or the `allow` option.
+- `valid-transition-list` reports a name that is not a CSS property only when it is a Tailwind name such as `colors` or within two letters of a common property. `oxlint --fix` removes a space in the list.
+- `no-layout-animation` leaves a height or width bound to a measured CSS variable, such as `h-(--collapsible-panel-height) transition-[height]`.
+- `concentric-radius` only reports a direct, only child when both radii and a uniform `p-*` are written as literal classes with no variant. It leaves a child with a margin, a fixed size or its own alignment, a parent that centers its content, `rounded-full` and a theme radius it cannot resolve to pixels.
+- `cross-fade-will-change` reports a keyed `m.*` element directly inside `AnimatePresence` that animates `scale` and holds one icon. The icon itself is reported only when it has a `className` to add to.
+- `dev-only-imports` accepts a dynamic `import()` in a file that reads `process.env.NODE_ENV` or `import.meta.env`, and a route with that check in itself or a `layout` above it.
+- `sized-next-image` leaves an image with `sizes`, `unoptimized`, a `loader`, spread props or an `.svg` source. The width check needs one fixed `w-*` or `size-*` class with no variant.
+- `touch-action-on-drag` reads `onTouchMove`, `onPointerDown` with `onPointerMove`, or a press handler with a drag cursor. `onPointerMove` alone is left, since it is usually hover tracking. So is an element with Motion's `drag`.
+- `no-zoom-lock` reads the `viewport` export, `generateViewport` and a `<meta name="viewport">`, and accepts a `maximumScale` of 2 or more.
+- `no-dynamic-layout` only reads calls made in the layout file itself.
+
 ## Required and optional parts
 
 `complete-composition` reads required parts from `parts`. A part that is not
@@ -128,6 +167,8 @@ import baseline from "./lint/design-system-baseline.json" with { type: "json" };
 
 export default defineConfig(withBaseline({ extends: [recommended] }, baseline));
 ```
+
+A rule of the `outtrue` plugin is keyed with its plugin name in the baseline file, such as `"outtrue/no-comments"`. `outtrue-baseline` writes it that way and `withBaseline` reads it.
 
 A violation silenced with an `oxlint-disable` or `eslint-disable` comment is not counted.
 

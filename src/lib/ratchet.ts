@@ -164,6 +164,7 @@ export function ratcheted<Options>(
     options: Options,
     report: (report: Report) => void,
     project: Project,
+    source: Context["sourceCode"],
   ) => Visitor,
   defaults?: { primitives: string },
 ) {
@@ -190,6 +191,7 @@ export function ratcheted<Options>(
           reports.push({ ...report, node: fromTop(report.node) });
         },
         project,
+        context.sourceCode,
       );
 
       const warning =

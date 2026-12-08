@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Added a second plugin, `outtrue`, for rules outside the design system. Load it from `outtrue/code` and name its rules `outtrue/<rule>`, or extend `configs/code-recommended.json` or `configs/code-all.json`. The design-system rules and configs are unchanged.
+- Added `outtrue/no-comments`, `outtrue/disable-needs-reason`, `outtrue/valid-transition-list`, `outtrue/no-transition-all`, `outtrue/no-layout-animation`, `outtrue/scoped-imports`, `outtrue/restricted-classes`, `outtrue/spring-tokens`, `outtrue/concentric-radius`, `outtrue/cross-fade-will-change`, `outtrue/dev-only-imports`, `outtrue/sized-next-image`, `outtrue/touch-action-on-drag`, `outtrue/copy-terms`, `outtrue/no-zoom-lock`, `outtrue/explicit-date-locale`, `outtrue/no-layout-id-enter-exit`, `outtrue/no-dynamic-layout` and `outtrue/no-link-in-button-part`.
+- `outtrue-baseline` and `withBaseline` key a rule of the second plugin with its plugin name, such as `"outtrue/no-comments"`. Existing baseline files read the same as before.
+
 ## 0.7.0
 
 2026-12-06

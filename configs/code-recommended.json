@@ -1,0 +1,15 @@
+{
+  "jsPlugins": [
+    {
+      "name": "outtrue",
+      "specifier": "outtrue/code"
+    }
+  ],
+  "rules": {
+    "outtrue/no-layout-animation": "error",
+    "outtrue/no-link-in-button-part": "error",
+    "outtrue/no-transition-all": "error",
+    "outtrue/no-zoom-lock": "error",
+    "outtrue/valid-transition-list": "error"
+  }
+}

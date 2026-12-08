@@ -1,0 +1,150 @@
+import {
+  attributeName,
+  cookedOf,
+  elementOf,
+  nameOf,
+  type Node,
+  rootOf,
+  valueNode,
+} from "./ast.ts";
+import { classAttribute, tokensOf } from "./classes.ts";
+
+export function attributeOf(opening: Node, name: string) {
+  return (opening.attributes ?? []).find(
+    (candidate) =>
+      candidate.type === "JSXAttribute" && attributeName(candidate) === name,
+  );
+}
+
+export function hasSpread(opening: Node) {
+  return (opening.attributes ?? []).some(
+    (candidate) => candidate.type === "JSXSpreadAttribute",
+  );
+}
+
+export function expressionOf(attribute: Node | undefined) {
+  const held = valueNode(attribute);
+  return held?.type === "JSXExpressionContainer" ? held.expression : held;
+}
+
+export function keyOf(property: Node) {
+  if (property.type !== "Property") {
+    return null;
+  }
+  const { key } = property;
+  return (
+    nameOf(key) ?? (typeof key?.value === "string" ? String(key.value) : null)
+  );
+}
+
+export function isHost(opening: Node, roots: string[]) {
+  const element = elementOf(opening);
+  const name = nameOf(element);
+  return name
+    ? name === name.toLowerCase()
+    : roots.includes(rootOf(element) ?? "");
+}
+
+function collect(
+  node: Node | null | undefined,
+  constants: Map<string, Node>,
+  functions: Set<string>,
+  tokens: string[],
+): boolean {
+  const each = (child: Node | null | undefined) =>
+    collect(child, constants, functions, tokens);
+  if (!node) {
+    return true;
+  }
+  switch (node.type) {
+    case "Literal": {
+      if (typeof node.value === "string") {
+        tokens.push(...tokensOf(node.value));
+      }
+      return true;
+    }
+    case "TemplateLiteral": {
+      for (const quasi of node.quasis ?? []) {
+        tokens.push(...tokensOf(cookedOf(quasi) ?? ""));
+      }
+      return (node.expressions ?? []).every(each);
+    }
+    case "JSXExpressionContainer":
+    case "TSAsExpression":
+    case "TSSatisfiesExpression": {
+      return each(node.expression);
+    }
+    case "CallExpression": {
+      return (
+        functions.has(nameOf(node.callee) ?? "") &&
+        (node.arguments ?? []).every(each)
+      );
+    }
+    case "ConditionalExpression": {
+      return each(node.consequent) && each(node.alternate);
+    }
+    case "LogicalExpression": {
+      return node.operator === "&&"
+        ? each(node.right)
+        : each(node.left) && each(node.right);
+    }
+    case "ArrayExpression": {
+      return (node.elements ?? []).every(each);
+    }
+    case "ObjectExpression": {
+      return (node.properties ?? []).every((property) => {
+        const key = keyOf(property);
+        if (key === null) {
+          return false;
+        }
+        tokens.push(...tokensOf(key));
+        return true;
+      });
+    }
+    case "Identifier": {
+      const name = nameOf(node) ?? "";
+      const constant = constants.get(name);
+      return name === "undefined" || (constant !== undefined && each(constant));
+    }
+    default: {
+      return false;
+    }
+  }
+}
+
+export function writtenClasses(
+  opening: Node,
+  constants: Map<string, Node>,
+  functions: string[],
+) {
+  const attribute = classAttribute(opening);
+  const tokens: string[] = [];
+  if (hasSpread(opening)) {
+    return null;
+  }
+  if (!attribute) {
+    return tokens;
+  }
+  const known = new Map(constants);
+  return collect(valueNode(attribute), known, new Set(functions), tokens)
+    ? tokens
+    : null;
+}
+
+export function childElements(element: Node) {
+  const children = (element.children ?? []).filter(
+    (child) =>
+      !(
+        child.type === "JSXText" &&
+        typeof child.value === "string" &&
+        child.value.trim() === ""
+      ) &&
+      !(
+        child.type === "JSXExpressionContainer" &&
+        child.expression?.type === "JSXEmptyExpression"
+      ),
+  );
+  return children.every((child) => child.type === "JSXElement")
+    ? children
+    : null;
+}
