@@ -1,12 +1,6 @@
-import {
-  attributeName,
-  elementOf,
-  nameOf,
-  type Node,
-  rootOf,
-  valueNode,
-} from "../lib/ast.ts";
+import { nameOf, type Node, valueNode } from "../lib/ast.ts";
 import { ratcheted } from "../lib/ratchet.ts";
+import { wholeValue } from "../lib/template.ts";
 
 const COLOR =
   /^(?:#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})|(?:rgba?|hsla?|oklch|oklab|lab|lch|color)\(.+\))$/i;
@@ -37,35 +31,43 @@ export const noInlineStyle = ratcheted<{
     _file,
     { allow = [], exempt = ["next/og"], motion = ["motion", "m"] },
     report,
+    { template },
   ) => {
     let exempted = false;
-    return {
-      ImportDeclaration(node: Node) {
-        if (exempt.includes(String(node.source?.value))) {
-          exempted = true;
-        }
-      },
-      JSXAttribute(node: Node) {
-        const owner = node.parent ? rootOf(elementOf(node.parent)) : null;
-        const style = valueNode(node)?.expression;
-        if (
-          exempted ||
-          motion.includes(owner ?? "") ||
-          attributeName(node) !== "style" ||
-          style?.type !== "ObjectExpression"
-        ) {
-          return;
-        }
-        for (const property of style.properties ?? []) {
-          const key = fixedStyleKey(property);
-          if (key && !allow.includes(key)) {
-            report({
-              message: `style sets ${key} to a fixed value. Use a class or a token, and keep style for values computed at runtime.`,
-              node: property,
-            });
+    return template.visitor(
+      {
+        element({ props, root }) {
+          if (exempted || motion.includes(root ?? "")) {
+            return;
           }
-        }
+          for (const prop of props) {
+            const value = wholeValue(prop);
+            if (
+              prop.name !== "style" ||
+              value?.kind !== "expression" ||
+              value.node.type !== "ObjectExpression"
+            ) {
+              continue;
+            }
+            for (const property of value.node.properties ?? []) {
+              const key = fixedStyleKey(property);
+              if (key && !allow.includes(key)) {
+                report({
+                  message: `style sets ${key} to a fixed value. Use a class or a token, and keep style for values computed at runtime.`,
+                  node: property,
+                });
+              }
+            }
+          }
+        },
       },
-    };
+      {
+        ImportDeclaration(node: Node) {
+          if (exempt.includes(String(node.source?.value))) {
+            exempted = true;
+          }
+        },
+      },
+    );
   },
 );

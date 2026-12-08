@@ -2,21 +2,22 @@ import {
   cookedOf,
   declarationsOf,
   innerRange,
-  isClassAttribute,
   nameOf,
   type Node,
   valueNode,
 } from "./ast.ts";
 import { type Fixer, type Visitor } from "./ratchet.ts";
+import { type Prop, type Template } from "./template.ts";
 
 export interface ClassString {
-  locked?: boolean;
   node: Node;
+  /** Where the text sits in the file, when a fix can write there. */
+  range: readonly [number, number] | undefined;
   text: string;
 }
 
 function lock(strings: ClassString[]): ClassString[] {
-  return strings.map((string) => ({ ...string, locked: true }));
+  return strings.map((string) => ({ ...string, range: undefined }));
 }
 
 export const CLASS_FUNCTIONS = ["cn", "cva", "clsx", "twMerge"];
@@ -84,18 +85,21 @@ export function classStrings(
   }
   switch (node.type) {
     case "Literal": {
-      return typeof node.value === "string" ? [{ node, text: node.value }] : [];
+      return typeof node.value === "string"
+        ? [{ node, range: innerRange(node, node.value), text: node.value }]
+        : [];
     }
     case "TemplateLiteral": {
       return [
         ...(node.quasis ?? []).flatMap((quasi) => {
           const cooked = cookedOf(quasi);
-          return cooked ? [{ node: quasi, text: cooked }] : [];
+          return cooked
+            ? [{ node: quasi, range: undefined, text: cooked }]
+            : [];
         }),
         ...(node.expressions ?? []).flatMap(each),
       ];
     }
-    case "JSXExpressionContainer":
     case "TSAsExpression":
     case "TSSatisfiesExpression": {
       return each(node.expression);
@@ -130,6 +134,18 @@ export function classStrings(
       return [];
     }
   }
+}
+
+export function propClassStrings(
+  { value }: Prop,
+  constants?: Map<string, Node>,
+): ClassString[] {
+  const strings = value.flatMap((part) =>
+    part.kind === "text"
+      ? [{ node: part.node, range: part.range, text: part.text }]
+      : classStrings(part.node, constants),
+  );
+  return value.length > 1 ? lock(strings) : strings;
 }
 
 export function variantsOf(token: string) {
@@ -174,10 +190,9 @@ export function tokensOf(text: string) {
 }
 
 export function tokenFix(
-  { locked, node, text }: ClassString,
+  { range: inner, text }: ClassString,
   edits: Record<string, string>,
 ) {
-  const inner = locked ? undefined : innerRange(node, text);
   const found = [...text.matchAll(/\S+/g)].filter(([token]) =>
     Object.hasOwn(edits, token),
   );
@@ -209,42 +224,43 @@ export function tokenFix(
     fixer.replaceTextRange([inner[0] + from, inner[0] + to], replaced);
 }
 
-export function classAttribute(opening: Node) {
-  return (opening.attributes ?? []).find(isClassAttribute);
-}
-
 export function classSites(
+  template: Template,
   functions: string[],
-  inspect: (strings: ClassString[], attribute: Node | undefined) => void,
+  inspect: (strings: ClassString[], prop: Prop | undefined) => void,
 ): Visitor {
   const classFunctions = new Set(functions);
   let constants = new Map<string, Node>();
   const isClassCall = (node: Node | undefined) =>
     node?.type === "CallExpression" &&
     classFunctions.has(nameOf(node.callee) ?? "");
-  return {
-    CallExpression(node: Node) {
-      if (!isClassCall(node)) {
-        return;
-      }
-      let current = node.parent;
-      while (current) {
-        if (isClassAttribute(current) || isClassCall(current)) {
+  return template.visitor(
+    {
+      prop(prop) {
+        if (prop.isClass) {
+          inspect(propClassStrings(prop, constants), prop);
+        }
+      },
+    },
+    {
+      CallExpression(node: Node) {
+        if (!isClassCall(node)) {
           return;
         }
-        current = current.parent;
-      }
-      inspect(classStrings(node, constants), undefined);
+        let current = node.parent;
+        while (current) {
+          if (template.isClassProp(current) || isClassCall(current)) {
+            return;
+          }
+          current = current.parent;
+        }
+        inspect(classStrings(node, constants), undefined);
+      },
+      Program(program: Node) {
+        constants = moduleConstants(program);
+      },
     },
-    JSXAttribute(node: Node) {
-      if (isClassAttribute(node)) {
-        inspect(classStrings(valueNode(node), constants), node);
-      }
-    },
-    Program(program: Node) {
-      constants = moduleConstants(program);
-    },
-  };
+  );
 }
 
 export const COLOR_ROOTS = [
