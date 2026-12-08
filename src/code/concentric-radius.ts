@@ -141,8 +141,8 @@ export const concentricRadius = ratcheted<{
         if (!opening || !inner || children?.length !== 1) {
           return;
         }
-        const outside = writtenClasses(opening, constants, functions);
-        const inside = writtenClasses(inner, constants, functions);
+        const outside = writtenClasses(opening, constants, functions, true);
+        const inside = writtenClasses(inner, constants, functions, true);
         if (!outside || !inside) {
           return;
         }

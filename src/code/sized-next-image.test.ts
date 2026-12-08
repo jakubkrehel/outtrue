@@ -9,10 +9,14 @@ const page = (body: string, source = "next/image") =>
 
 test("reports fill with no sizes", () => {
   const result = lint(rule, {
-    "src/app/page.tsx": page('<Image fill alt="" src="/cover.png" />'),
+    "src/app/page.tsx": page(
+      '<Image fill alt="" src="/cover.png" />\n      <Image fill={true} alt="" src="/cover.png" />',
+    ),
   });
 
-  expect(result["src/app/page.tsx"]).toStrictEqual([
+  expect(result["src/app/page.tsx"]).toHaveLength(2);
+
+  expect(result["src/app/page.tsx"]?.slice(0, 1)).toStrictEqual([
     '<Image fill> has no sizes, so the browser assumes the image is as wide as the viewport and downloads the largest file. Add sizes with the width it renders at, such as sizes="(min-width: 768px) 50vw, 100vw".',
   ]);
 });
@@ -43,6 +47,11 @@ test("leaves images it cannot size or that are already sized", () => {
         '<Image alt="" className="w-full" height={1000} src="/a.png" width={1000} />',
         '<Image alt="" className="w-24 md:w-48" height={1000} src="/a.png" width={1000} />',
         '<Image alt="" className="size-48" height={1000} sizes="192px" src="/a.png" width={1000} />',
+        '<Image alt="" fill={false} height={192} src="/a.png" width={192} />',
+        '<Image alt="" fill={props.alt === ""} src="/a.png" />',
+        '<Image alt="" className={cn({ "w-24": false })} height={1000} src="/a.png" width={1000} />',
+        '<Image alt="" className={cn({ "w-24": props.alt === "" })} height={1000} src="/a.png" width={1000} />',
+        '<Image alt="" className={cn("rounded", props.alt ? "w-24" : "w-full")} height={1000} src="/a.png" width={1000} />',
       ].join("\n      "),
     ),
     "src/app/other.tsx": page(

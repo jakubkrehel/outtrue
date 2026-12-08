@@ -36,7 +36,7 @@ test("reports a Tailwind name and a misspelt property", () => {
 test("leaves valid lists, variables and typed values", () => {
   const result = lint(rule, {
     "src/app/page.tsx": page(
-      "transition-[transform,opacity,grid-template-rows] transition-[var(--list)] transition-[--list] will-change-[transform,filter] transition-[color,scale,translate] transition-[stroke-dashoffset,mask-position]",
+      "transition-[transform,opacity,grid-template-rows] transition-[var(--list)] transition-[--list] will-change-[transform,filter] transition-[color,scale,translate] transition-[stroke-dashoffset,mask-position] transition-[--opacity] will-change-[-webkit-transform]",
     ),
   });
 

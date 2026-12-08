@@ -55,7 +55,12 @@ export const sizedNextImage = ratcheted<{
         ) {
           return;
         }
-        if (attributeOf(node, "fill")) {
+        const fill = attributeOf(node, "fill");
+        const filled = expressionOf(fill);
+        if (fill && filled && filled.value !== true) {
+          return;
+        }
+        if (fill) {
           report({
             message: `<${name} fill> has no sizes, so the browser assumes the image is as wide as the viewport and downloads the largest file. Add sizes with the width it renders at, such as sizes="(min-width: 768px) 50vw, 100vw".`,
             node,
@@ -66,7 +71,7 @@ export const sizedNextImage = ratcheted<{
         const width =
           held?.type === "Literal" ? Number(held.value) : Number.NaN;
         const widths = (
-          writtenClasses(node, constants, functions) ?? []
+          writtenClasses(node, constants, functions, true) ?? []
         ).filter((token) => ANY_WIDTH.test(utilityOf(token)));
         const [token, ...others] = widths;
         const [, steps, exact] = WIDTH.exec(utilityOf(token ?? "")) ?? [];

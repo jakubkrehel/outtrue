@@ -46,6 +46,8 @@ test("stays quiet when it cannot tell the child sits in the corner", () => {
         '<div className="rounded-2xl p-1"><div className={children} /></div>',
         '<div className="rounded-2xl p-1">{children}<div className="rounded-lg" /></div>',
         '<div className="rounded-card p-1"><div className="rounded-lg" /></div>',
+        '<div className={cn("rounded-2xl", { "p-1": false })}><div className="rounded-lg" /></div>',
+        '<div className="rounded-2xl p-1"><div className={cn(children && "rounded-lg")} /></div>',
       ].join("\n      "),
     ),
   });

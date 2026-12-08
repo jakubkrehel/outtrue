@@ -50,9 +50,10 @@ function collect(
   constants: Map<string, Node>,
   functions: Set<string>,
   tokens: string[],
+  certain: boolean,
 ): boolean {
   const each = (child: Node | null | undefined) =>
-    collect(child, constants, functions, tokens);
+    collect(child, constants, functions, tokens, certain);
   if (!node) {
     return true;
   }
@@ -81,9 +82,12 @@ function collect(
       );
     }
     case "ConditionalExpression": {
-      return each(node.consequent) && each(node.alternate);
+      return !certain && each(node.consequent) && each(node.alternate);
     }
     case "LogicalExpression": {
+      if (certain) {
+        return false;
+      }
       return node.operator === "&&"
         ? each(node.right)
         : each(node.left) && each(node.right);
@@ -94,10 +98,13 @@ function collect(
     case "ObjectExpression": {
       return (node.properties ?? []).every((property) => {
         const key = keyOf(property);
-        if (key === null) {
+        const applied = valueNode(property)?.value;
+        if (key === null || (certain && typeof applied !== "boolean")) {
           return false;
         }
-        tokens.push(...tokensOf(key));
+        if (applied !== false) {
+          tokens.push(...tokensOf(key));
+        }
         return true;
       });
     }
@@ -116,6 +123,7 @@ export function writtenClasses(
   opening: Node,
   constants: Map<string, Node>,
   functions: string[],
+  certain = false,
 ) {
   const attribute = classAttribute(opening);
   const tokens: string[] = [];
@@ -126,7 +134,13 @@ export function writtenClasses(
     return tokens;
   }
   const known = new Map(constants);
-  return collect(valueNode(attribute), known, new Set(functions), tokens)
+  return collect(
+    valueNode(attribute),
+    known,
+    new Set(functions),
+    tokens,
+    certain,
+  )
     ? tokens
     : null;
 }

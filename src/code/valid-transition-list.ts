@@ -127,7 +127,7 @@ function distance(a: string, b: string) {
 }
 
 function nearest(entry: string) {
-  return entry.length < 5 || PROPERTIES.has(entry)
+  return entry.length < 5 || entry.startsWith("-") || PROPERTIES.has(entry)
     ? undefined
     : COMMON.find((property) => distance(entry, property) <= 2);
 }
