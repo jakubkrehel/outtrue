@@ -1,31 +1,32 @@
-import { importVisitor, isUnder } from "../lib/paths.ts";
+import { importVisitor } from "../lib/imports.ts";
+import { folders, list } from "../lib/options.ts";
+import { isUnder } from "../lib/paths.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
-export const noCrossSurfaceImports = ratcheted<{
-  composers?: string[];
-  primitives: string[];
-  shared?: string[];
-  surfaces?: string[];
-}>(
+export const noCrossSurfaceImports = ratcheted(
   {
-    alias: { additionalProperties: { type: "string" }, type: "object" },
-    composers: { items: { type: "string" }, type: "array" },
-    primitives: { type: "string" },
-    shared: { items: { type: "string" }, type: "array" },
-    surfaces: { items: { type: "string" }, type: "array" },
+    composers: list([]),
+    primitives: folders("design-system/components"),
+    shared: list([]),
+    surfaces: list(),
   },
-  (
+  ({
     file,
-    { composers = [], primitives: [home = ""], shared = [], surfaces },
+    options: {
+      composers,
+      primitives: [home = ""],
+      shared,
+      surfaces,
+    },
+    project: { alias, localFolder, source },
     report,
-    { alias, localFolder, source },
-  ) => {
-    const folders = surfaces?.map(localFolder) ?? [source("components")];
+  }) => {
+    const surfaceFolders = surfaces?.map(localFolder) ?? [source("components")];
     const surfaceOf = (path: string) => {
       if (isUnder(path, [home])) {
         return null;
       }
-      for (const folder of folders) {
+      for (const folder of surfaceFolders) {
         if (path.startsWith(`${folder}/`)) {
           const [surface = "", ...rest] = path
             .slice(folder.length + 1)
@@ -52,5 +53,4 @@ export const noCrossSurfaceImports = ratcheted<{
       }
     });
   },
-  { primitives: "design-system/components" },
 );

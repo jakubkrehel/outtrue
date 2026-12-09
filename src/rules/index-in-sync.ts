@@ -1,8 +1,16 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { statSync } from "node:fs";
 import { join, posix } from "node:path";
-import { type Node } from "../lib/ast.ts";
-import { folderOf, isUnder, SOURCE_FILE, sourceFiles } from "../lib/paths.ts";
-import { ratcheted, type Visitor } from "../lib/ratchet.ts";
+import { type Node, type Visitor } from "../lib/ast.ts";
+import { readFresh } from "../lib/files.ts";
+import { folders, list, string } from "../lib/options.ts";
+import {
+  folderOf,
+  isUnder,
+  primitiveFiles,
+  SOURCE_FILE,
+} from "../lib/paths.ts";
+import { ratcheted } from "../lib/ratchet.ts";
+import { escaped } from "../lib/text.ts";
 
 function pascalCase(name: string) {
   return name
@@ -12,10 +20,10 @@ function pascalCase(name: string) {
     .join("");
 }
 
-function mentions(text: string, name: string) {
-  const escaped = name.replaceAll(/[$()*+.?[\\\]^{|}]/g, "\\$&");
+function lists(text: string, name: string) {
+  const written = escaped(name);
   return new RegExp(
-    `^\\s*[-*]\\s+(?:\\*\\*|__)?${escaped}[^\\w-]|\`(?:[\\w@.-]+/)*${escaped}(?:\\.[jt]sx?)?\``,
+    `^\\s*[-*]\\s+(?:\\*\\*|__)?${written}[^\\w-]|\`(?:[\\w@.-]+/)*${written}(?:\\.[jt]sx?)?\``,
     "im",
   ).test(text);
 }
@@ -24,39 +32,18 @@ const INDEX_ENTRY = /^\s*[-*]\s+[\w<*][^:`]*:\s.*`([\w@./-]+)`\s*$/;
 
 const FILE_ENTRY = /\/|\.[jt]sx?$/;
 
-const indexes = new Map<string, string>();
-
-function readIndex(cwd: string, index: string, primitives: string[]) {
-  const path = join(cwd, index);
-  const files = primitives.flatMap((folder) => sourceFiles(cwd, folder));
-  if (!existsSync(path)) {
-    return { files, text: null };
-  }
-  const key = `${path}:${statSync(path).mtimeMs}`;
-  const text = indexes.get(key) ?? readFileSync(path, "utf8");
-  indexes.set(key, text);
-  return { files, text };
-}
-
-export const indexInSync = ratcheted<{
-  ignore?: string[];
-  index?: string;
-  primitives: string[];
-}>(
+export const indexInSync = ratcheted(
   {
-    ignore: { items: { type: "string" }, type: "array" },
-    index: { type: "string" },
+    ignore: list(["\\.(?:test|spec|stories)\\.", "(?:^|/)index\\.[jt]sx?$"]),
+    index: string(),
+    primitives: folders("design-system/components"),
   },
-  (
+  ({
     file,
-    {
-      ignore = ["\\.(?:test|spec|stories)\\.", "(?:^|/)index\\.[jt]sx?$"],
-      index: given,
-      primitives,
-    },
+    options: { ignore, index: given, primitives },
+    project: { alias, root: cwd, source },
     report,
-    { alias, root: cwd, source },
-  ): Visitor => {
+  }): Visitor => {
     const index = given ?? source("design-system/INDEX.md");
     if (!isUnder(file, primitives)) {
       return {};
@@ -69,10 +56,9 @@ export const indexInSync = ratcheted<{
         if (!isListed(file)) {
           return;
         }
-        const read = readIndex(cwd, index, primitives);
-        const files = read.files.filter(isListed);
+        const files = primitiveFiles(cwd, primitives).filter(isListed);
         const isFirst = files[0] === file;
-        const { text } = read;
+        const text = readFresh(join(cwd, index));
         if (text === null) {
           if (isFirst) {
             report({
@@ -84,7 +70,7 @@ export const indexInSync = ratcheted<{
         }
         const stem = file.replace(SOURCE_FILE, "");
         const base = posix.basename(stem);
-        if (!(mentions(text, base) || mentions(text, pascalCase(base)))) {
+        if (!(lists(text, base) || lists(text, pascalCase(base)))) {
           report({
             message: `${base} has no line in ${index}. Add a line that names it and says what it is for.`,
             node: program,
@@ -119,5 +105,4 @@ export const indexInSync = ratcheted<{
       },
     };
   },
-  { primitives: "design-system/components" },
 );

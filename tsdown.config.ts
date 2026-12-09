@@ -3,7 +3,7 @@ import type { UserConfig } from "tsdown";
 export default {
   clean: true,
   dts: { sourcemap: false },
-  entry: ["src/plugin.ts"],
+  entry: ["src/plugin.ts", "src/code.ts"],
   failOnWarn: "ci-only",
   format: ["esm"],
   logLevel: "warn",

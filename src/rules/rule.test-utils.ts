@@ -24,6 +24,12 @@ const eslintBinary = fileURLToPath(
 
 const plugin = fileURLToPath(new URL("../plugin.ts", import.meta.url));
 
+const codePlugin = fileURLToPath(new URL("../code.ts", import.meta.url));
+
+function idOf(rule: string) {
+  return rule.includes("/") ? rule : `design-system/${rule}`;
+}
+
 const parser = pathToFileURL(
   createRequire(import.meta.url).resolve("@typescript-eslint/parser"),
 ).href;
@@ -78,7 +84,7 @@ function enabled({ rules, settings }: Fixture) {
   return {
     rules: Object.fromEntries(
       Object.entries(rules).map(([rule, options]) => [
-        `design-system/${rule}`,
+        idOf(rule),
         options ? ["error", options] : "error",
       ]),
     ),
@@ -165,7 +171,10 @@ export function oxlint<Result>(fixture: Fixture, read: Read<Result>) {
       config: {
         "config.json": JSON.stringify({
           categories: { correctness: "off" },
-          jsPlugins: [{ name: "design-system", specifier: plugin }],
+          jsPlugins: [
+            { name: "design-system", specifier: plugin },
+            { name: "outtrue", specifier: codePlugin },
+          ],
           ...enabled(fixture),
         }),
       },
@@ -210,6 +219,7 @@ export function eslint<Result>(fixture: Fixture, read: Read<Result>) {
       config: {
         "eslint.config.mjs": `import parser from ${JSON.stringify(parser)};
 import plugin from ${JSON.stringify(pathToFileURL(plugin).href)};
+import code from ${JSON.stringify(pathToFileURL(codePlugin).href)};
 
 export default [
   { ignores: ["eslint.config.mjs"] },
@@ -219,7 +229,7 @@ export default [
       parser,
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
-    plugins: { "design-system": plugin },
+    plugins: { "design-system": plugin, outtrue: code },
     ...${JSON.stringify(enabled(fixture))},
   },
 ];
@@ -293,7 +303,7 @@ export function lintBare(
       );
 
       for (const { code, filename, message } of diagnostics) {
-        if (code === `design-system(${rule})`) {
+        if (code === idOf(rule).replace(/^(.+)\/(.+)$/, "$1($2)")) {
           (messages[filename] ??= []).push(message);
         }
       }

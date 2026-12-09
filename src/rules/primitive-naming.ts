@@ -1,37 +1,29 @@
 import { posix } from "node:path";
-import { type Node } from "../lib/ast.ts";
+import { type Node, type Visitor } from "../lib/ast.ts";
+import { folders, list } from "../lib/options.ts";
 import { isUnder } from "../lib/paths.ts";
-import { ratcheted, type Visitor } from "../lib/ratchet.ts";
+import { ratcheted } from "../lib/ratchet.ts";
 
-export const primitiveNaming = ratcheted<{
-  banned?: string[];
-  primitives: string[];
-}>(
+export const primitiveNaming = ratcheted(
   {
-    banned: { items: { type: "string" }, type: "array" },
+    banned: list([
+      "home",
+      "landing",
+      "pricing",
+      "checkout",
+      "dashboard",
+      "pro",
+      "premium",
+      "primary",
+      "secondary",
+      "large",
+      "small",
+      "old",
+      "v2",
+    ]),
+    primitives: folders("design-system/components"),
   },
-  (
-    file,
-    {
-      banned = [
-        "home",
-        "landing",
-        "pricing",
-        "checkout",
-        "dashboard",
-        "pro",
-        "premium",
-        "primary",
-        "secondary",
-        "large",
-        "small",
-        "old",
-        "v2",
-      ],
-      primitives,
-    },
-    report,
-  ): Visitor => {
+  ({ file, options: { banned, primitives }, report }): Visitor => {
     if (!isUnder(file, primitives)) {
       return {};
     }
@@ -54,5 +46,4 @@ export const primitiveNaming = ratcheted<{
       },
     };
   },
-  { primitives: "design-system/components" },
 );

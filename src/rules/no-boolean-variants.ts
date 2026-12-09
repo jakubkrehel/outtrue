@@ -1,39 +1,31 @@
-import { isPropsMember, nameOf, type Node } from "../lib/ast.ts";
+import { isPropsMember, nameOf, type Node, type Visitor } from "../lib/ast.ts";
+import { folders, list } from "../lib/options.ts";
 import { isUnder } from "../lib/paths.ts";
-import { ratcheted, type Visitor } from "../lib/ratchet.ts";
+import { ratcheted } from "../lib/ratchet.ts";
 
-export const noBooleanVariants = ratcheted<{
-  names?: string[];
-  primitives: string[];
-}>(
+export const noBooleanVariants = ratcheted(
   {
-    names: { items: { type: "string" }, type: "array" },
+    names: list([
+      "primary",
+      "secondary",
+      "tertiary",
+      "ghost",
+      "outline",
+      "outlined",
+      "destructive",
+      "danger",
+      "small",
+      "medium",
+      "large",
+      "compact",
+      "sm",
+      "md",
+      "lg",
+      "xl",
+    ]),
+    primitives: folders("design-system"),
   },
-  (
-    file,
-    {
-      names = [
-        "primary",
-        "secondary",
-        "tertiary",
-        "ghost",
-        "outline",
-        "outlined",
-        "destructive",
-        "danger",
-        "small",
-        "medium",
-        "large",
-        "compact",
-        "sm",
-        "md",
-        "lg",
-        "xl",
-      ],
-      primitives,
-    },
-    report,
-  ): Visitor => {
+  ({ file, options: { names, primitives }, report }): Visitor => {
     if (!isUnder(file, primitives)) {
       return {};
     }
@@ -54,5 +46,4 @@ export const noBooleanVariants = ratcheted<{
       },
     };
   },
-  { primitives: "design-system" },
 );

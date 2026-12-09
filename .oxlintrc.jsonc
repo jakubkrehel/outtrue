@@ -25,7 +25,7 @@
       "error",
       {
         "allow": {
-          "src/lib/baseline.test.ts": 4,
+          "src/lib/baseline.test.ts": 5,
         },
       },
     ],

@@ -46,3 +46,20 @@ test("reports nothing when no theme file is found", () => {
 
   expect(result["src/app/page.tsx"]).toHaveLength(0);
 });
+
+test("finds the theme through the alias when the code sits at the root", () => {
+  const result = lint(
+    "known-tokens",
+    {
+      "app/globals.css": "@theme {\n  --color-gray-100: #fff;\n}\n",
+      "app/page.tsx":
+        'export default function Fixture() {\n  return <div className="bg-gray-150" />;\n}\n',
+    },
+    undefined,
+    { alias: { "@/": "" } },
+  );
+
+  expect(result["app/page.tsx"]).toStrictEqual([
+    "bg-gray-150 names a step the theme does not define, so it renders nothing. gray has 50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950.",
+  ]);
+});

@@ -1,5 +1,8 @@
 import type { Linter } from "eslint";
 
+import all from "../configs/all.json" with { type: "json" };
+import base from "../configs/base.json" with { type: "json" };
+import recommended from "../configs/recommended.json" with { type: "json" };
 import { classNamePassthrough } from "./rules/classname-passthrough.ts";
 import { closedVariants } from "./rules/closed-variants.ts";
 import { completeComposition } from "./rules/complete-composition.ts";
@@ -7,79 +10,33 @@ import { iconButtonLabel } from "./rules/icon-button-label.ts";
 import { indexInSync } from "./rules/index-in-sync.ts";
 import { knownTokens } from "./rules/known-tokens.ts";
 import { layoutOnlyClassName } from "./rules/layout-only-classname.ts";
+import { noBooleanVariants } from "./rules/no-boolean-variants.ts";
 import { noCrossSurfaceImports } from "./rules/no-cross-surface-imports.ts";
 import { noDeprecated } from "./rules/no-deprecated.ts";
+import { noDuplicatePrimitives } from "./rules/no-duplicate-primitives.ts";
 import { noImportant } from "./rules/no-important.ts";
 import { noInlineStyle } from "./rules/no-inline-style.ts";
 import { noRawValues } from "./rules/no-raw-values.ts";
-import { noTemplateClassname } from "./rules/no-template-classname.ts";
 import { noReachInSelectors } from "./rules/no-reach-in-selectors.ts";
 import { noRebuiltPrimitives } from "./rules/no-rebuilt-primitives.ts";
+import { noTemplateClassname } from "./rules/no-template-classname.ts";
+import { noThemeOverrides } from "./rules/no-theme-overrides.ts";
 import { oneWayImports } from "./rules/one-way-imports.ts";
 import { preferShorthand } from "./rules/prefer-shorthand.ts";
 import { primitiveNaming } from "./rules/primitive-naming.ts";
 import { semanticTokensOnly } from "./rules/semantic-tokens-only.ts";
-import { noBooleanVariants } from "./rules/no-boolean-variants.ts";
-import { noDuplicatePrimitives } from "./rules/no-duplicate-primitives.ts";
-import { noThemeOverrides } from "./rules/no-theme-overrides.ts";
 import { wrappedLibraries } from "./rules/wrapped-libraries.ts";
+
+function rulesOf(config: { rules: Record<string, string> }) {
+  return { rules: config.rules as Linter.RulesRecord };
+}
 
 const plugin = {
   configs: {
-    all: {
-      rules: {
-        "design-system/classname-passthrough": "error",
-        "design-system/closed-variants": "error",
-        "design-system/complete-composition": "error",
-        "design-system/icon-button-label": "error",
-        "design-system/index-in-sync": "error",
-        "design-system/known-tokens": "error",
-        "design-system/layout-only-classname": "error",
-        "design-system/no-boolean-variants": "error",
-        "design-system/no-cross-surface-imports": "error",
-        "design-system/no-deprecated": "error",
-        "design-system/no-duplicate-primitives": "error",
-        "design-system/no-important": "error",
-        "design-system/no-inline-style": "error",
-        "design-system/no-raw-values": "error",
-        "design-system/no-reach-in-selectors": "error",
-        "design-system/no-rebuilt-primitives": "error",
-        "design-system/no-template-classname": "error",
-        "design-system/no-theme-overrides": "error",
-        "design-system/one-way-imports": "error",
-        "design-system/prefer-shorthand": "error",
-        "design-system/primitive-naming": "error",
-        "design-system/semantic-tokens-only": "error",
-        "design-system/wrapped-libraries": "error",
-      },
-    },
-    base: {
-      rules: {
-        "design-system/layout-only-classname": "error",
-        "design-system/no-raw-values": "error",
-        "design-system/one-way-imports": "error",
-      },
-    },
-    recommended: {
-      rules: {
-        "design-system/classname-passthrough": "error",
-        "design-system/closed-variants": "error",
-        "design-system/icon-button-label": "error",
-        "design-system/known-tokens": "error",
-        "design-system/layout-only-classname": "error",
-        "design-system/no-duplicate-primitives": "error",
-        "design-system/no-important": "error",
-        "design-system/no-raw-values": "error",
-        "design-system/no-reach-in-selectors": "error",
-        "design-system/no-rebuilt-primitives": "error",
-        "design-system/no-template-classname": "error",
-        "design-system/one-way-imports": "error",
-        "design-system/prefer-shorthand": "error",
-        "design-system/primitive-naming": "error",
-        "design-system/wrapped-libraries": "error",
-      },
-    },
-  } satisfies Record<string, { rules: Linter.RulesRecord }>,
+    all: rulesOf(all),
+    base: rulesOf(base),
+    recommended: rulesOf(recommended),
+  },
   meta: { name: "design-system" },
   rules: {
     "classname-passthrough": classNamePassthrough,
@@ -89,21 +46,21 @@ const plugin = {
     "index-in-sync": indexInSync,
     "known-tokens": knownTokens,
     "layout-only-classname": layoutOnlyClassName,
+    "no-boolean-variants": noBooleanVariants,
     "no-cross-surface-imports": noCrossSurfaceImports,
     "no-deprecated": noDeprecated,
+    "no-duplicate-primitives": noDuplicatePrimitives,
     "no-important": noImportant,
     "no-inline-style": noInlineStyle,
     "no-raw-values": noRawValues,
     "no-reach-in-selectors": noReachInSelectors,
     "no-rebuilt-primitives": noRebuiltPrimitives,
     "no-template-classname": noTemplateClassname,
+    "no-theme-overrides": noThemeOverrides,
     "one-way-imports": oneWayImports,
     "prefer-shorthand": preferShorthand,
     "primitive-naming": primitiveNaming,
     "semantic-tokens-only": semanticTokensOnly,
-    "no-boolean-variants": noBooleanVariants,
-    "no-duplicate-primitives": noDuplicatePrimitives,
-    "no-theme-overrides": noThemeOverrides,
     "wrapped-libraries": wrappedLibraries,
   },
 };

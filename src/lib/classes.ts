@@ -1,13 +1,15 @@
 import {
   cookedOf,
   declarationsOf,
+  type Fixer,
   innerRange,
   isClassAttribute,
   nameOf,
   type Node,
+  programOf,
   valueNode,
+  type Visitor,
 } from "./ast.ts";
-import { type Fixer, type Visitor } from "./ratchet.ts";
 
 export interface ClassString {
   locked?: boolean;
@@ -50,7 +52,7 @@ export const PLACEMENT_ROOTS = [
   "end",
 ];
 
-export const CONSTANT_TYPES = new Set([
+const CONSTANT_TYPES = new Set([
   "ArrayExpression",
   "Literal",
   "ObjectExpression",
@@ -59,7 +61,7 @@ export const CONSTANT_TYPES = new Set([
   "TSSatisfiesExpression",
 ]);
 
-export function moduleConstants(program: Node) {
+function moduleConstants(program: Node) {
   const constants = new Map<string, Node>();
   for (const declaration of declarationsOf(program)) {
     for (const { id, init } of declaration?.declarations ?? []) {
@@ -72,64 +74,84 @@ export function moduleConstants(program: Node) {
   return constants;
 }
 
+const programs = new WeakMap<Node, Map<string, Node>>();
+
+export function constantsOf(node: Node) {
+  const program = programOf(node);
+  const constants = programs.get(program) ?? moduleConstants(program);
+  programs.set(program, constants);
+  return constants;
+}
+
 export function classStrings(
-  node: Node | null | undefined,
-  constants?: Map<string, Node>,
-  calls = true,
+  root: Node | null | undefined,
+  constants = new Map<string, Node>(),
 ): ClassString[] {
-  const each = (child: Node | null | undefined) =>
-    classStrings(child, constants, calls);
-  if (!node) {
-    return [];
-  }
-  switch (node.type) {
-    case "Literal": {
-      return typeof node.value === "string" ? [{ node, text: node.value }] : [];
-    }
-    case "TemplateLiteral": {
-      return [
-        ...(node.quasis ?? []).flatMap((quasi) => {
-          const cooked = cookedOf(quasi);
-          return cooked ? [{ node: quasi, text: cooked }] : [];
-        }),
-        ...(node.expressions ?? []).flatMap(each),
-      ];
-    }
-    case "JSXExpressionContainer":
-    case "TSAsExpression":
-    case "TSSatisfiesExpression": {
-      return each(node.expression);
-    }
-    case "CallExpression": {
-      return calls ? (node.arguments ?? []).flatMap(each) : [];
-    }
-    case "ConditionalExpression": {
-      return [...each(node.consequent), ...each(node.alternate)];
-    }
-    case "LogicalExpression": {
-      return [...each(node.left), ...each(node.right)];
-    }
-    case "ArrayExpression": {
-      return (node.elements ?? []).flatMap(each);
-    }
-    case "ObjectExpression": {
-      return (node.properties ?? []).flatMap((property) =>
-        lock(each(property.key)).concat(each(valueNode(property))),
-      );
-    }
-    case "MemberExpression": {
-      return each(node.object);
-    }
-    case "Identifier": {
-      const name = nameOf(node) ?? "";
-      const constant = constants?.get(name);
-      constants?.delete(name);
-      return lock(classStrings(constant, constants, false));
-    }
-    default: {
+  const open = new Set<Node>();
+  const read = (
+    node: Node | null | undefined,
+    calls: boolean,
+  ): ClassString[] => {
+    const each = (child: Node | null | undefined) => read(child, calls);
+    if (!node) {
       return [];
     }
-  }
+    switch (node.type) {
+      case "Literal": {
+        return typeof node.value === "string"
+          ? [{ node, text: node.value }]
+          : [];
+      }
+      case "TemplateLiteral": {
+        return [
+          ...(node.quasis ?? []).flatMap((quasi) => {
+            const cooked = cookedOf(quasi);
+            return cooked ? [{ node: quasi, text: cooked }] : [];
+          }),
+          ...(node.expressions ?? []).flatMap(each),
+        ];
+      }
+      case "JSXExpressionContainer":
+      case "TSAsExpression":
+      case "TSSatisfiesExpression": {
+        return each(node.expression);
+      }
+      case "CallExpression": {
+        return calls ? (node.arguments ?? []).flatMap(each) : [];
+      }
+      case "ConditionalExpression": {
+        return [...each(node.consequent), ...each(node.alternate)];
+      }
+      case "LogicalExpression": {
+        return [...each(node.left), ...each(node.right)];
+      }
+      case "ArrayExpression": {
+        return (node.elements ?? []).flatMap(each);
+      }
+      case "ObjectExpression": {
+        return (node.properties ?? []).flatMap((property) =>
+          lock(each(property.key)).concat(each(valueNode(property))),
+        );
+      }
+      case "MemberExpression": {
+        return each(node.object);
+      }
+      case "Identifier": {
+        const constant = constants.get(nameOf(node) ?? "");
+        if (!constant || open.has(constant)) {
+          return [];
+        }
+        open.add(constant);
+        const strings = lock(read(constant, false));
+        open.delete(constant);
+        return strings;
+      }
+      default: {
+        return [];
+      }
+    }
+  };
+  return read(root, true);
 }
 
 export function variantsOf(token: string) {
@@ -213,15 +235,35 @@ export function classAttribute(opening: Node) {
   return (opening.attributes ?? []).find(isClassAttribute);
 }
 
+export interface Site {
+  attribute: Node | undefined;
+  tokens: string[];
+}
+
 export function classSites(
   functions: string[],
-  inspect: (strings: ClassString[], attribute: Node | undefined) => void,
+  inspect: (strings: ClassString[], site: Site) => void,
 ): Visitor {
   const classFunctions = new Set(functions);
-  let constants = new Map<string, Node>();
+  const inspected = new Set<Node>();
   const isClassCall = (node: Node | undefined) =>
     node?.type === "CallExpression" &&
     classFunctions.has(nameOf(node.callee) ?? "");
+  const visit = (root: Node, attribute?: Node) => {
+    const strings = classStrings(root, constantsOf(root));
+    const fresh: ClassString[] = [];
+    // A constant is written once, so it is reported at the first site that uses it and only read at the rest.
+    for (const string of strings) {
+      if (!inspected.has(string.node)) {
+        inspected.add(string.node);
+        fresh.push(string);
+      }
+    }
+    inspect(fresh, {
+      attribute,
+      tokens: strings.flatMap(({ text }) => tokensOf(text)),
+    });
+  };
   return {
     CallExpression(node: Node) {
       if (!isClassCall(node)) {
@@ -234,15 +276,13 @@ export function classSites(
         }
         current = current.parent;
       }
-      inspect(classStrings(node, constants), undefined);
+      visit(node);
     },
     JSXAttribute(node: Node) {
-      if (isClassAttribute(node)) {
-        inspect(classStrings(valueNode(node), constants), node);
+      const value = valueNode(node);
+      if (isClassAttribute(node) && value) {
+        visit(value, node);
       }
-    },
-    Program(program: Node) {
-      constants = moduleConstants(program);
     },
   };
 }

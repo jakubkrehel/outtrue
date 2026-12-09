@@ -1,5 +1,3 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
 import {
   CLASS_FUNCTIONS,
   classSites,
@@ -8,7 +6,9 @@ import {
   tokensOf,
   utilityOf,
 } from "../lib/classes.ts";
+import { boolean, list } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
+import { themed } from "../lib/theme.ts";
 
 const DEFAULT_STEPS = [
   "50",
@@ -26,73 +26,25 @@ const DEFAULT_STEPS = [
 
 const THEME_COLOR = /--color-([a-z][a-z-]*?)-(\d{1,4})\s*:/g;
 
-const RELATIVE_IMPORT = /@import\s+(?:url\()?["'](\.[^"']+\.css)["']/g;
-
-const themes = new Map<string, Map<string, Set<string>>>();
-
-function stylesheets(paths: string[], seen = new Map<string, string>()) {
-  for (const path of paths) {
-    if (seen.has(path) || !existsSync(path)) {
-      continue;
-    }
-    const css = readFileSync(path, "utf8");
-    seen.set(path, css);
-    stylesheets(
-      [...css.matchAll(RELATIVE_IMPORT)].map(([, source = ""]) =>
-        join(dirname(path), source),
-      ),
-      seen,
-    );
-  }
-  return seen;
-}
-
-function themeScales(cwd: string, files: string[], defaults: boolean) {
-  const sheets = stylesheets(files.map((file) => join(cwd, file)));
-  const key = [
-    defaults,
-    ...[...sheets.keys()].map((path) => `${path}:${statSync(path).mtimeMs}`),
-  ].join("\n");
-  const cached = themes.get(key);
-  if (cached) {
-    return cached;
-  }
+const scalesOf = themed((sheets, defaults: boolean) => {
   const scales = new Map<string, Set<string>>();
-  if (defaults && sheets.size > 0) {
+  if (defaults && sheets.length > 0) {
     for (const scale of PALETTE) {
       scales.set(scale, new Set(DEFAULT_STEPS));
     }
   }
-  for (const css of sheets.values()) {
+  for (const css of sheets) {
     for (const [, scale = "", step = ""] of css.matchAll(THEME_COLOR)) {
       scales.set(scale, (scales.get(scale) ?? new Set()).add(step));
     }
   }
-  themes.set(key, scales);
   return scales;
-}
+});
 
-export const knownTokens = ratcheted<{
-  defaults?: boolean;
-  functions?: string[];
-  theme?: string[];
-}>(
-  {
-    defaults: { type: "boolean" },
-    functions: { items: { type: "string" }, type: "array" },
-    theme: { items: { type: "string" }, type: "array" },
-  },
-  (
-    _file,
-    {
-      defaults = true,
-      functions = CLASS_FUNCTIONS,
-      theme = ["src/app/globals.css"],
-    },
-    report,
-    { root: cwd },
-  ) => {
-    const scales = themeScales(cwd, theme, defaults);
+export const knownTokens = ratcheted(
+  { defaults: boolean(true), functions: list(CLASS_FUNCTIONS), theme: list() },
+  ({ options: { defaults, functions, theme }, project, report }) => {
+    const scales = scalesOf(project, theme, defaults);
     if (scales.size === 0) {
       return {};
     }

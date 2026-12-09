@@ -13,10 +13,9 @@ import {
   utilityOf,
   variantOf,
 } from "../lib/classes.ts";
+import { list, number } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
-
-const COLOR =
-  /^(?:#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})|(?:rgba?|hsla?|oklch|oklab|lab|lch|color)\(.+\))$/i;
+import { COLOR, COLOR_FUNCTIONS, pixels } from "../lib/values.ts";
 
 const NUMBER_SIGN = /^#\d+$/;
 
@@ -60,10 +59,10 @@ const REFERENCE_ATTRIBUTES = new Set([
   "xlinkHref",
 ]);
 
-const LENGTH = /^(-?\d*\.?\d+)(px|rem)$/;
-
-const COLOR_INSIDE =
-  /#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{3,4})(?![\w-])|(?:rgba?|hsla?|oklch|oklab|lab|lch)\(/i;
+const COLOR_INSIDE = new RegExp(
+  String.raw`#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{3,4})(?![\w-])|(?:${COLOR_FUNCTIONS})\(`,
+  "i",
+);
 
 const NOT_CSS = /url\([^)]*\)|'[^']*'|"[^"]*"/g;
 
@@ -113,16 +112,17 @@ const WIDTH_ROOTS = new Set([
   "underline-offset",
 ]);
 
-function stepOf(root: string, pixels: number, unit: string, spacing: number) {
+function stepOf(root: string, length: string, spacing: number) {
+  const size = pixels(length);
   if (WIDTH_ROOTS.has(root)) {
-    return unit === "px" && Number.isInteger(pixels) && pixels >= 0
-      ? { name: String(pixels), scale: "" }
+    return length.endsWith("px") && Number.isInteger(size) && size >= 0
+      ? { name: String(size), scale: "" }
       : null;
   }
-  const step = pixels / spacing;
+  const step = size / spacing;
   return SPACING_ROOTS.has(root) && step >= 0 && Number.isInteger(step * 4)
     ? {
-        name: pixels === 1 ? "px" : String(step),
+        name: size === 1 ? "px" : String(step),
         scale: " on the spacing scale",
       }
     : null;
@@ -148,17 +148,10 @@ function rawValue(
       message: `${token} hardcodes a color. Use a color token, or add one to the theme.`,
     };
   }
-  const length = property ? null : LENGTH.exec(value);
-  if (!length) {
+  if (property || Number.isNaN(pixels(value))) {
     return null;
   }
-  const [, amount = "", unit = ""] = length;
-  const step = stepOf(
-    root,
-    Number(amount) * (unit === "rem" ? 16 : 1),
-    unit,
-    spacing,
-  );
+  const step = stepOf(root, value, spacing);
   if (step) {
     const variant = variantOf(token);
     const replacement = `${variant}${token.slice(variant.length).replace(`[${value}]`, step.name)}`;
@@ -183,25 +176,13 @@ const TEXT_ATTRIBUTES = [
   "value",
 ];
 
-export const noRawValues = ratcheted<{
-  functions?: string[];
-  spacing?: number;
-  text?: string[];
-}>(
+export const noRawValues = ratcheted(
   {
-    functions: { items: { type: "string" }, type: "array" },
-    spacing: { type: "number" },
-    text: { items: { type: "string" }, type: "array" },
+    functions: list(CLASS_FUNCTIONS),
+    spacing: number(4),
+    text: list(TEXT_ATTRIBUTES),
   },
-  (
-    _file,
-    {
-      functions = CLASS_FUNCTIONS,
-      spacing = 4,
-      text: textAttributes = TEXT_ATTRIBUTES,
-    },
-    report,
-  ) => {
+  ({ options: { functions, spacing, text: textAttributes }, report }) => {
     const sites = classSites(functions, (strings) => {
       for (const string of strings) {
         for (const token of tokensOf(string.text)) {

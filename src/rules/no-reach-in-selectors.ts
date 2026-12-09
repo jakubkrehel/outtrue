@@ -11,7 +11,8 @@ import {
   tokensOf,
   variantsOf,
 } from "../lib/classes.ts";
-import { importedFrom } from "../lib/paths.ts";
+import { importedFrom } from "../lib/imports.ts";
+import { folders } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 const NESTED = /\[[^[\]]*\]|\([^()]*\)/g;
@@ -37,13 +38,9 @@ function reachesIn(variant: string) {
   );
 }
 
-export const noReachInSelectors = ratcheted<{
-  primitives: string[];
-}>(
-  {
-    alias: { additionalProperties: { type: "string" }, type: "object" },
-  },
-  (file, { primitives }, report, { alias }) => {
+export const noReachInSelectors = ratcheted(
+  { primitives: folders("design-system/components") },
+  ({ file, options: { primitives }, project: { alias }, report }) => {
     const { collect, sources } = importedFrom(primitives, file, alias);
     return {
       ImportDeclaration: collect,
@@ -69,5 +66,4 @@ export const noReachInSelectors = ratcheted<{
       },
     };
   },
-  { primitives: "design-system/components" },
 );

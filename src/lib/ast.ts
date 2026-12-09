@@ -1,5 +1,6 @@
 export interface Node {
   alternate?: Node;
+  argument?: Node;
   arguments?: Node[];
   attributes?: Node[];
   body?: Node[];
@@ -15,6 +16,7 @@ export interface Node {
   expression?: Node;
   expressions?: Node[];
   id?: Node;
+  imported?: Node;
   importKind?: string;
   init?: Node;
   key?: Node;
@@ -27,6 +29,7 @@ export interface Node {
   name?: Node | string;
   object?: Node;
   openingElement?: Node;
+  operator?: string;
   params?: Node[];
   parent?: Node;
   properties?: Node[];
@@ -40,6 +43,23 @@ export interface Node {
   typeAnnotation?: Node;
   types?: Node[];
   value?: Node | { cooked?: string | null } | string | number | boolean | null;
+}
+
+export type Visitor = Record<string, (node: Node) => void>;
+
+interface Edit {
+  range: [number, number];
+  text: string;
+}
+
+export interface Fixer {
+  replaceTextRange: (range: [number, number], text: string) => Edit;
+}
+
+export interface Report {
+  fix?: ((fixer: Fixer) => Edit) | undefined;
+  message: string;
+  node: Node;
 }
 
 export function valueNode(node: Node | undefined) {
@@ -85,6 +105,14 @@ export function elementOf(opening: Node) {
   return typeof opening.name === "object" ? opening.name : undefined;
 }
 
+export function programOf(node: Node) {
+  let top = node;
+  while (top.parent) {
+    top = top.parent;
+  }
+  return top;
+}
+
 export function rootOf(node: Node | undefined): string | null {
   if (node?.type === "JSXMemberExpression") {
     return rootOf(node.object);
@@ -106,7 +134,7 @@ const TYPE_WRAPPERS = new Set([
   "TSUnionType",
 ]);
 
-const FUNCTIONS = new Set([
+export const FUNCTIONS = new Set([
   "ArrowFunctionExpression",
   "FunctionDeclaration",
   "FunctionExpression",
@@ -140,17 +168,6 @@ export function isPropsMember(member: Node) {
   );
 }
 
-export function stringAttribute(opening: Node, name: string) {
-  const attribute = (opening.attributes ?? []).find(
-    (candidate) =>
-      candidate.type === "JSXAttribute" && attributeName(candidate) === name,
-  );
-  const value = valueNode(attribute);
-  return value?.type === "Literal" && typeof value.value === "string"
-    ? value.value
-    : null;
-}
-
 export function innerRange(node: Node, text: string) {
   const [start, end] = node.range ?? [];
 
@@ -160,4 +177,44 @@ export function innerRange(node: Node, text: string) {
     end - start === text.length + 2
     ? ([start + 1, end - 1] as const)
     : undefined;
+}
+
+export function statementsOf(node: Node | undefined): Node[] {
+  const body: unknown = node?.body;
+  if (Array.isArray(body)) {
+    return body as Node[];
+  }
+  const held = body as Node | undefined;
+  if (held?.type === "BlockStatement") {
+    return statementsOf(held);
+  }
+  return held ? [held] : [];
+}
+
+export function mentions(node: Node | undefined, names: Set<string>): boolean {
+  if (!node) {
+    return false;
+  }
+  if (node.type === "Identifier" && names.has(nameOf(node) ?? "")) {
+    return true;
+  }
+  return Object.entries(node).some(([key, held]) => {
+    const children: unknown[] = Array.isArray(held) ? held : [held];
+    return (
+      key !== "parent" &&
+      children.some(
+        (child) =>
+          typeof child === "object" &&
+          child !== null &&
+          "type" in child &&
+          mentions(child as Node, names),
+      )
+    );
+  });
+}
+
+export function lastName(node: Node | undefined) {
+  return node?.type === "MemberExpression"
+    ? nameOf(node.property)
+    : nameOf(node);
 }

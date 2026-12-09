@@ -1,20 +1,16 @@
-import { importVisitor, isUnder } from "../lib/paths.ts";
+import { importVisitor } from "../lib/imports.ts";
+import { list } from "../lib/options.ts";
+import { isUnder } from "../lib/paths.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
-export const oneWayImports = ratcheted<{
-  layers?: string[];
-  primitives?: string[];
-}>(
-  {
-    alias: { additionalProperties: { type: "string" }, type: "object" },
-    layers: { items: { type: "string" }, type: "array" },
-  },
-  (
+export const oneWayImports = ratcheted(
+  { layers: list() },
+  ({
     file,
-    { layers: given, primitives },
+    options: { layers: given },
+    project: { alias, localFolder, primitives, source },
     report,
-    { alias, localFolder, source },
-  ) => {
+  }) => {
     const layers = given?.map((layer) => [localFolder(layer)]) ?? [
       primitives ?? [source("design-system")],
       [source("components")],

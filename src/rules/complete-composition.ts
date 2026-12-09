@@ -5,7 +5,8 @@ import {
   type Node,
   rootOf,
 } from "../lib/ast.ts";
-import { importedFrom } from "../lib/paths.ts";
+import { importedFrom } from "../lib/imports.ts";
+import { folders, option } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 type Part = string | string[];
@@ -25,13 +26,9 @@ function isChildrenExpression(node: Node | undefined) {
   );
 }
 
-export const completeComposition = ratcheted<{
-  parts?: Record<string, Part[]>;
-  primitives: string[];
-}>(
+export const completeComposition = ratcheted(
   {
-    alias: { additionalProperties: { type: "string" }, type: "object" },
-    parts: {
+    parts: option<Record<string, Part[]>>({
       additionalProperties: {
         items: {
           anyOf: [
@@ -42,9 +39,10 @@ export const completeComposition = ratcheted<{
         type: "array",
       },
       type: "object",
-    },
+    })({}),
+    primitives: folders("design-system/components"),
   },
-  (file, { parts = {}, primitives }, report, { alias }) => {
+  ({ file, options: { parts, primitives }, project: { alias }, report }) => {
     const open: Composition[] = [];
     const { collect, sources } = importedFrom(primitives, file, alias);
     return {
@@ -120,5 +118,4 @@ export const completeComposition = ratcheted<{
       },
     };
   },
-  { primitives: "design-system/components" },
 );

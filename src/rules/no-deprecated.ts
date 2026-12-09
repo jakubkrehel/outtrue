@@ -5,24 +5,18 @@ import {
   innerRange,
   type Node,
 } from "../lib/ast.ts";
+import { sourceOf } from "../lib/imports.ts";
+import { map } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
-export const noDeprecated = ratcheted<{
-  components?: Record<string, string>;
-  imports?: Record<string, string>;
-  props?: Record<string, string>;
-}>(
-  {
-    components: { additionalProperties: { type: "string" }, type: "object" },
-    imports: { additionalProperties: { type: "string" }, type: "object" },
-    props: { additionalProperties: { type: "string" }, type: "object" },
-  },
-  (_file, { components = {}, imports = {}, props = {} }, report) => ({
+export const noDeprecated = ratcheted(
+  { components: map({}), imports: map({}), props: map({}) },
+  ({ options: { components, imports, props }, report }) => ({
     ImportDeclaration(node: Node) {
       const { source } = node;
-      const from = source?.value;
-      const replacement = typeof from === "string" ? imports[from] : null;
-      if (!(source && typeof from === "string" && replacement)) {
+      const from = sourceOf(node);
+      const replacement = from === null ? null : imports[from];
+      if (!(source && from !== null && replacement)) {
         return;
       }
       const inner = innerRange(source, from);

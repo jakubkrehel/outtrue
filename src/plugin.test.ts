@@ -2,50 +2,57 @@ import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 
+import code from "./code.ts";
 import plugin from "./plugin.ts";
 
-const ruleFiles = readdirSync(fileURLToPath(new URL("rules", import.meta.url)))
-  .filter((name) => name.endsWith(".ts") && !name.includes(".test"))
-  .map((name) => name.replace(/\.ts$/, ""))
-  .toSorted();
+function ruleFiles(folder: string) {
+  return readdirSync(fileURLToPath(new URL(folder, import.meta.url)))
+    .filter((name) => name.endsWith(".ts") && !name.includes(".test"))
+    .map((name) => name.replace(/\.ts$/, ""))
+    .toSorted();
+}
 
-test("every rule file is registered under its file name", () => {
-  expect(Object.keys(plugin.rules).toSorted()).toStrictEqual(ruleFiles);
-});
-
-test("the all config turns on every rule", () => {
-  const config = JSON.parse(
+function jsonConfig(name: string) {
+  return JSON.parse(
     readFileSync(
-      fileURLToPath(new URL("../configs/all.json", import.meta.url)),
+      fileURLToPath(new URL(`../configs/${name}.json`, import.meta.url)),
       "utf8",
     ),
   ) as { rules: Record<string, string> };
+}
 
-  expect(Object.keys(config.rules).toSorted()).toStrictEqual(
-    ruleFiles.map((rule) => `design-system/${rule}`),
-  );
-});
+const plugins = [
+  { all: "all", folder: "rules", name: "design-system", rules: plugin.rules },
+  { all: "code-all", folder: "code", name: "outtrue", rules: code.rules },
+];
 
-test.each(["all", "base", "recommended"] as const)(
-  "the plugin's %s config has the rules of its JSON file",
-  (name) => {
-    const config = JSON.parse(
-      readFileSync(
-        fileURLToPath(new URL(`../configs/${name}.json`, import.meta.url)),
-        "utf8",
-      ),
-    ) as { rules: Record<string, string> };
-
-    expect(plugin.configs[name].rules).toStrictEqual(config.rules);
+test.each(plugins)(
+  "every $name rule file is registered under its file name",
+  ({ folder, rules }) => {
+    expect(Object.keys(rules).toSorted()).toStrictEqual(ruleFiles(folder));
   },
 );
 
-test("every JSON config has a plugin config", () => {
+test.each(plugins)(
+  "the $all config turns on every $name rule",
+  ({ all, folder, name }) => {
+    expect(Object.keys(jsonConfig(all).rules).toSorted()).toStrictEqual(
+      ruleFiles(folder).map((rule) => `${name}/${rule}`),
+    );
+  },
+);
+
+test("every JSON config is one of a plugin's configs", () => {
   const files = readdirSync(
     fileURLToPath(new URL("../configs", import.meta.url)),
   )
     .map((name) => name.replace(/\.json$/, ""))
     .toSorted();
 
-  expect(Object.keys(plugin.configs).toSorted()).toStrictEqual(files);
+  expect(
+    [
+      ...Object.keys(plugin.configs),
+      ...Object.keys(code.configs).map((name) => `code-${name}`),
+    ].toSorted(),
+  ).toStrictEqual(files);
 });

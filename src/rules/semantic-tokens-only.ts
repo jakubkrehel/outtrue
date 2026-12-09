@@ -1,3 +1,4 @@
+import { type Visitor } from "../lib/ast.ts";
 import {
   CLASS_FUNCTIONS,
   classSites,
@@ -8,27 +9,24 @@ import {
   utilityOf,
   variantOf,
 } from "../lib/classes.ts";
+import { folders, list, map } from "../lib/options.ts";
 import { isUnder } from "../lib/paths.ts";
-import { ratcheted, type Visitor } from "../lib/ratchet.ts";
+import { ratcheted } from "../lib/ratchet.ts";
 
 const MODIFIED = /^([^/]*)(.*)$/;
 
-export const semanticTokensOnly = ratcheted<{
-  functions?: string[];
-  primitives: string[];
-  scales?: string[];
-  suggest?: Record<string, string>;
-}>(
+export const semanticTokensOnly = ratcheted(
   {
-    functions: { items: { type: "string" }, type: "array" },
-    scales: { items: { type: "string" }, type: "array" },
-    suggest: { additionalProperties: { type: "string" }, type: "object" },
+    functions: list(CLASS_FUNCTIONS),
+    primitives: folders("design-system"),
+    scales: list(PALETTE),
+    suggest: map({}),
   },
-  (
+  ({
     file,
-    { functions = CLASS_FUNCTIONS, primitives, scales = PALETTE, suggest = {} },
+    options: { functions, primitives, scales, suggest },
     report,
-  ): Visitor => {
+  }): Visitor => {
     if (isUnder(file, primitives)) {
       return {};
     }
@@ -62,5 +60,4 @@ export const semanticTokensOnly = ratcheted<{
       }
     });
   },
-  { primitives: "design-system" },
 );
