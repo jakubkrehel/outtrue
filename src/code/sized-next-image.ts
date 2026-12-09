@@ -1,49 +1,35 @@
-import { nameOf, type Node, stringAttribute } from "../lib/ast.ts";
-import {
-  CLASS_FUNCTIONS,
-  moduleConstants,
-  utilityOf,
-  variantsOf,
-} from "../lib/classes.ts";
+import { elementOf, nameOf, type Node, type Visitor } from "../lib/ast.ts";
+import { CLASS_FUNCTIONS, utilityOf, variantsOf } from "../lib/classes.ts";
 import {
   attributeOf,
+  certainClasses,
   expressionOf,
   hasSpread,
-  writtenClasses,
+  textOf,
 } from "../lib/elements.ts";
-import { ratcheted, type Visitor } from "../lib/ratchet.ts";
+import { isDefault, localsOf, sourceOf } from "../lib/imports.ts";
+import { list, number } from "../lib/options.ts";
+import { ratcheted } from "../lib/ratchet.ts";
+import { sizePixels } from "../lib/values.ts";
 
-const WIDTH = /^(?:w|size)-(?:(\d+(?:\.\d+)?)|\[(\d+(?:\.\d+)?)px\])$/;
+const WIDTH = /^(?:w|size)-(.+)$/;
 
 const ANY_WIDTH = /^(?:w|size|min-w|max-w)-/;
 
-export const sizedNextImage = ratcheted<{
-  functions?: string[];
-  spacing?: number;
-}>(
-  {
-    functions: { items: { type: "string" }, type: "array" },
-    spacing: { type: "number" },
-  },
-  (_file, { functions = CLASS_FUNCTIONS, spacing = 4 }, report): Visitor => {
+export const sizedNextImage = ratcheted(
+  { functions: list(CLASS_FUNCTIONS), spacing: number(4) },
+  ({ options: { functions, spacing }, report }): Visitor => {
     const images = new Set<string>();
-    let constants = new Map<string, Node>();
     return {
       ImportDeclaration(node: Node) {
-        if (node.source?.value !== "next/image") {
-          return;
-        }
-        for (const specifier of node.specifiers ?? []) {
-          const local = nameOf(specifier.local);
-          if (local && specifier.type === "ImportDefaultSpecifier") {
+        if (sourceOf(node) === "next/image") {
+          for (const local of localsOf(node, isDefault)) {
             images.add(local);
           }
         }
       },
       JSXOpeningElement(node: Node) {
-        const name = nameOf(
-          typeof node.name === "object" ? node.name : undefined,
-        );
+        const name = nameOf(elementOf(node));
         if (
           !name ||
           !images.has(name) ||
@@ -51,7 +37,7 @@ export const sizedNextImage = ratcheted<{
           attributeOf(node, "sizes") ||
           attributeOf(node, "unoptimized") ||
           attributeOf(node, "loader") ||
-          stringAttribute(node, "src")?.endsWith(".svg")
+          textOf(attributeOf(node, "src"))?.endsWith(".svg")
         ) {
           return;
         }
@@ -70,12 +56,12 @@ export const sizedNextImage = ratcheted<{
         const held = expressionOf(attributeOf(node, "width"));
         const width =
           held?.type === "Literal" ? Number(held.value) : Number.NaN;
-        const widths = (
-          writtenClasses(node, constants, functions, true) ?? []
-        ).filter((token) => ANY_WIDTH.test(utilityOf(token)));
+        const widths = (certainClasses(node, functions) ?? []).filter((token) =>
+          ANY_WIDTH.test(utilityOf(token)),
+        );
         const [token, ...others] = widths;
-        const [, steps, exact] = WIDTH.exec(utilityOf(token ?? "")) ?? [];
-        const rendered = exact ? Number(exact) : Number(steps) * spacing;
+        const [, written = ""] = WIDTH.exec(utilityOf(token ?? "")) ?? [];
+        const rendered = sizePixels(written, spacing);
         if (
           !token ||
           others.length > 0 ||
@@ -90,9 +76,6 @@ export const sizedNextImage = ratcheted<{
           message: `width={${width}} is on an image that ${token} renders ${rendered}px wide, so Next serves a file up to ${width * 2}px wide for it. Set width to ${rendered} and height to match.`,
           node,
         });
-      },
-      Program(program: Node) {
-        constants = moduleConstants(program);
       },
     };
   },

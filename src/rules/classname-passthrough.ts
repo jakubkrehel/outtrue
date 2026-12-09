@@ -1,20 +1,22 @@
-import { CLASS_ATTRIBUTES, nameOf, type Node, valueNode } from "../lib/ast.ts";
+import {
+  CLASS_ATTRIBUTES,
+  FUNCTIONS,
+  nameOf,
+  type Node,
+  valueNode,
+  type Visitor,
+} from "../lib/ast.ts";
+import { folders } from "../lib/options.ts";
 import { isUnder } from "../lib/paths.ts";
-import { ratcheted, type Visitor } from "../lib/ratchet.ts";
-
-const FUNCTIONS = [
-  "ArrowFunctionExpression",
-  "FunctionDeclaration",
-  "FunctionExpression",
-];
+import { ratcheted } from "../lib/ratchet.ts";
 
 function isPatternProperty(node: Node | undefined) {
   return node?.type === "Property" && node.parent?.type === "ObjectPattern";
 }
 
-export const classNamePassthrough = ratcheted<{ primitives: string[] }>(
-  {},
-  (file, { primitives }, report): Visitor => {
+export const classNamePassthrough = ratcheted(
+  { primitives: folders("design-system") },
+  ({ file, options: { primitives }, report }): Visitor => {
     if (!isUnder(file, primitives)) {
       return {};
     }
@@ -42,7 +44,7 @@ export const classNamePassthrough = ratcheted<{ primitives: string[] }>(
     };
     return {
       ...Object.fromEntries(
-        FUNCTIONS.flatMap((type) => [
+        [...FUNCTIONS].flatMap((type) => [
           [type, enter],
           [`${type}:exit`, exit],
         ]),
@@ -78,5 +80,4 @@ export const classNamePassthrough = ratcheted<{ primitives: string[] }>(
       },
     };
   },
-  { primitives: "design-system" },
 );

@@ -1,34 +1,20 @@
 import type { Rule } from "eslint";
 
-import { type Node } from "./ast.ts";
+import { type Node, type Report, type Visitor } from "./ast.ts";
 import { silencer, type Source } from "./directives.ts";
+import { type Options, type Shape } from "./options.ts";
 import {
   ALIAS,
   type Alias,
   anchorsOf,
   folderOf,
-  importsThrough,
-  missingFolder,
+  HOME,
   packageRoot,
   pathFrom,
+  type Project,
   sourceFolder,
-  unreadAlias,
 } from "./paths.ts";
-
-interface Edit {
-  range: [number, number];
-  text: string;
-}
-
-export interface Fixer {
-  replaceTextRange: (range: [number, number], text: string) => Edit;
-}
-
-export interface Report {
-  fix?: ((fixer: Fixer) => Edit) | undefined;
-  message: string;
-  node: Node;
-}
+import { primitivesWarning } from "./primitives-warning.ts";
 
 export interface Context extends Source {
   cwd: string;
@@ -40,22 +26,12 @@ export interface Context extends Source {
 
 type Host = Omit<Context, "sourceCode"> & { sourceCode: object };
 
-interface Shared {
+interface Written {
   alias?: Alias;
-  functions?: string[];
+  baseline?: Record<string, number>;
   primitives?: string | string[];
+  [option: string]: unknown;
 }
-
-export interface Project {
-  alias: Alias;
-  localFolder: (entry: string) => string;
-  root: string;
-  source: (folder: string) => string;
-}
-
-export type Visitor = Record<string, (node: Node) => void>;
-
-const DESIGN_SYSTEM = "design-system";
 
 const said = new Set<string>();
 
@@ -66,24 +42,20 @@ function sayOnce(notice: string) {
   }
 }
 
-function resolve(context: Context, home: string | undefined) {
-  const {
-    baseline = {},
-    primitives,
-    ...given
-  } = {
-    ...(context.settings?.["design-system"] as Shared | undefined),
-    ...(context.options[0] as object | undefined),
-  } as { baseline?: Record<string, number> } & Shared;
+function resolve(context: Context, shape: Shape) {
+  const given: Written = {
+    ...(context.settings?.["design-system"] as Written | undefined),
+    ...(context.options[0] as Written | undefined),
+  };
   const alias = given.alias ?? ALIAS;
   const source = (folder: string) => sourceFolder(folder, alias);
-  const written = [primitives ?? []]
+  const written = [given.primitives ?? []]
     .flat()
     .map((entry) => folderOf(entry, alias));
   const root = packageRoot(
     context.cwd,
     context.filename,
-    anchorsOf([source(DESIGN_SYSTEM), ...Object.values(alias), ...written]),
+    anchorsOf([source(HOME), ...Object.values(alias), ...written]),
   );
   const nested = pathFrom(context.cwd, root);
   const local = (folder: string) => {
@@ -96,21 +68,29 @@ function resolve(context: Context, home: string | undefined) {
     );
     return inside;
   };
-  const configured = primitives === undefined ? undefined : written.map(local);
-  const filled =
-    configured ?? (home === undefined ? undefined : [source(home)]);
+  const primitives =
+    given.primitives === undefined ? undefined : written.map(local);
+  const home = shape["primitives"]?.home;
 
   return {
-    baseline,
-    configured,
+    baseline: given.baseline ?? {},
     nested,
-    options: { ...given, ...(filled && { primitives: filled }) },
+    options: {
+      ...Object.fromEntries(
+        Object.entries(shape).map(([name, { fallback }]) => [
+          name,
+          given[name] ?? fallback,
+        ]),
+      ),
+      ...(home !== undefined && { primitives: primitives ?? [source(home)] }),
+    },
     project: {
       alias,
       localFolder: (entry: string) => local(folderOf(entry, alias)),
+      primitives,
       root,
       source,
-    },
+    } satisfies Project,
   };
 }
 
@@ -130,53 +110,21 @@ function fromTop(node: Node): Node {
       };
 }
 
-const warned = new Map<string, { file: string; rule: string }>();
-
-function primitivesWarning(project: Project, configured?: string[]) {
-  const missing = (configured ?? [project.source(DESIGN_SYSTEM)])
-    .map((folder) => missingFolder(project.root, folder, project.alias))
-    .find(Boolean);
-  if (!missing) {
-    const unread = unreadAlias(project.root, project.alias);
-    return unread
-      ? {
-          message: `${unread.prefix} is read as ${unread.target}, which does not exist, so an import through ${unread.prefix} is not followed to its file. When the code sits at the root, set settings["design-system"].alias to { "${unread.prefix}": "" }.`,
-          prefix: unread.prefix,
-        }
-      : null;
-  }
-  const { folder, through } = missing;
-  const lead = configured
-    ? `primitives is set to ${folder}, which does not exist, so the rules that check primitives report nothing. Point it at the folder that holds yours.`
-    : `No primitives folder is set and ${folder} does not exist, so the rules that check primitives report nothing. Set settings["design-system"].primitives to the folder that holds yours.`;
-  return through
-    ? {
-        message: `${lead} ${through.prefix} is read as ${through.target}, which does not exist either. When the code sits at the root, set settings["design-system"].alias to { "${through.prefix}": "" }.`,
-        prefix: through.prefix,
-      }
-    : { message: lead, prefix: null };
-}
-
-export function ratcheted<Options>(
-  properties: Record<string, unknown>,
-  create: (
-    file: string,
-    options: Options,
-    report: (report: Report) => void,
-    project: Project,
-    source: Context["sourceCode"],
-  ) => Visitor,
-  defaults?: { primitives: string },
+export function ratcheted<Given extends Shape>(
+  shape: Given,
+  create: (rule: {
+    file: string;
+    options: Options<Given>;
+    project: Project;
+    report: (report: Report) => void;
+    source: Context["sourceCode"];
+  }) => Visitor,
 ) {
   return {
     create(host: Host): Visitor {
       const context = host as Context;
-      const { baseline, configured, nested, options, project } = resolve(
-        context,
-        defaults?.primitives,
-      );
+      const { baseline, nested, options, project } = resolve(context, shape);
 
-      const file = pathFrom(project.root, context.filename);
       const counted = pathFrom(context.cwd, context.filename);
       const allowance =
         process.env["OUTTRUE_BASELINE"] === "off"
@@ -184,47 +132,32 @@ export function ratcheted<Options>(
           : (baseline[counted] ?? 0);
       const reports: Report[] = [];
 
-      const visitor = create(
-        file,
-        options as Options,
-        (report) => {
+      const visitor = create({
+        file: pathFrom(project.root, context.filename),
+        options: options as Options<Given>,
+        project,
+        report(report) {
           reports.push({ ...report, node: fromTop(report.node) });
         },
-        project,
-        context.sourceCode,
-      );
-
-      const warning =
-        defaults && nested === ""
-          ? primitivesWarning(project, configured)
-          : null;
+        source: context.sourceCode,
+      });
 
       return {
         ...visitor,
         Program(program) {
           visitor["Program"]?.(program);
 
-          if (
-            !warning ||
-            (warning.prefix !== null &&
-              !importsThrough(program, warning.prefix))
-          ) {
-            return;
-          }
+          const warning =
+            shape["primitives"]?.home !== undefined && nested === ""
+              ? primitivesWarning(
+                  project,
+                  program,
+                  `${context.filename}\n${context.id}`,
+                )
+              : null;
 
-          // An editor lints in one long process, so the warning stays on the file and rule it first landed on.
-          const holder = warned.get(warning.message) ?? {
-            file: context.filename,
-            rule: context.id,
-          };
-
-          warned.set(warning.message, holder);
-
-          if (holder.file === context.filename && holder.rule === context.id) {
-            context.report({
-              message: warning.message,
-              node: fromTop(program),
-            });
+          if (warning) {
+            context.report({ message: warning, node: fromTop(program) });
           }
         },
         "Program:exit"(program) {
@@ -254,14 +187,14 @@ export function ratcheted<Options>(
         {
           additionalProperties: false,
           properties: {
+            alias: { additionalProperties: { type: "string" }, type: "object" },
             baseline: {
               additionalProperties: { type: "number" },
               type: "object",
             },
-            ...(defaults && {
-              primitives: { items: { type: "string" }, type: "array" },
-            }),
-            ...properties,
+            ...Object.fromEntries(
+              Object.entries(shape).map(([name, { schema }]) => [name, schema]),
+            ),
           },
           type: "object",
         },

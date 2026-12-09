@@ -1,5 +1,7 @@
-import { elementName, elementOf, type Node } from "../lib/ast.ts";
-import { ratcheted, type Visitor } from "../lib/ratchet.ts";
+import { type Visitor } from "../lib/ast.ts";
+import { copySites, NOT_COPY } from "../lib/copy.ts";
+import { list } from "../lib/options.ts";
+import { ratcheted } from "../lib/ratchet.ts";
 
 const ACRONYMS = [
   "AI",
@@ -34,46 +36,16 @@ const ACRONYMS = [
 
 const WORD = /\p{L}[\p{L}'’]*/gu;
 
-export const noTypedUppercase = ratcheted<{
-  allow?: string[];
-  skip?: string[];
-}>(
-  {
-    allow: { items: { type: "string" }, type: "array" },
-    skip: { items: { type: "string" }, type: "array" },
-  },
-  (
-    _file,
-    {
-      allow = [],
-      skip = ["code", "kbd", "pre", "samp", "script", "style", "var"],
-    },
-    report,
-  ): Visitor => {
+export const noTypedUppercase = ratcheted(
+  { allow: list([]), skip: list(NOT_COPY) },
+  ({ options: { allow, skip }, report }): Visitor => {
     const kept = new Set([...ACRONYMS, ...allow]);
-    const quoted = (node: Node) => {
-      let holder = node.parent;
-      while (holder) {
-        if (
-          holder.type === "JSXElement" &&
-          holder.openingElement &&
-          skip.includes(elementName(elementOf(holder.openingElement)))
-        ) {
-          return true;
-        }
-        holder = holder.parent;
-      }
-      return false;
-    };
-    const check = (node: Node | undefined) => {
-      const text =
-        typeof node?.value === "string"
-          ? node.value.replaceAll(/\s+/g, " ").trim()
-          : "";
+    return copySites({ skip }, (node, written) => {
+      const text = written.replaceAll(/\s+/g, " ").trim();
       const typed = (text.match(WORD) ?? []).filter(
         (word) => word.length > 1 && !kept.has(word),
       );
-      if (!node || typed.length < 2 || /\p{Ll}/u.test(text) || quoted(node)) {
+      if (typed.length < 2 || /\p{Ll}/u.test(text)) {
         return;
       }
       const lowered = text
@@ -88,17 +60,6 @@ export const noTypedUppercase = ratcheted<{
         message: `"${text}" is typed in capitals, so a screen reader may spell it out letter by letter and the copy can't be restyled. Write "${sentence}" and add the uppercase class.`,
         node,
       });
-    };
-    return {
-      JSXExpressionContainer(node: Node) {
-        if (
-          node.parent?.type === "JSXElement" &&
-          node.expression?.type === "Literal"
-        ) {
-          check(node.expression);
-        }
-      },
-      JSXText: check,
-    };
+    });
   },
 );

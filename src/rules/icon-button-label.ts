@@ -5,38 +5,34 @@ import {
   elementOf,
   type Node,
   rootOf,
-  stringAttribute,
-  valueNode,
 } from "../lib/ast.ts";
-import { importedFrom } from "../lib/paths.ts";
+import {
+  attributeOf,
+  childElements,
+  expressionOf,
+  hasSpread,
+  NAMING,
+  textOf,
+} from "../lib/elements.ts";
+import { importedFrom } from "../lib/imports.ts";
+import { list, string } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 const INTERACTIVE = new Set(["a", "button", "summary"]);
 
 function isSilent(opening: Node) {
-  const hidden = (opening.attributes ?? []).find(
-    (attribute) => attributeName(attribute) === "aria-hidden",
-  );
-  if (hidden) {
-    const held = valueNode(hidden);
-    const value =
-      held?.type === "JSXExpressionContainer" ? held.expression : held;
-    const exposed =
-      value?.type === "Literal" &&
-      (value.value === false || value.value === "false");
-    if (!exposed) {
-      return true;
-    }
-  }
-  const as = stringAttribute(opening, "as");
-  return typeof as === "string" && !INTERACTIVE.has(as);
+  const hidden = attributeOf(opening, "aria-hidden");
+  const value = expressionOf(hidden);
+  const exposed =
+    value?.type === "Literal" &&
+    (value.value === false || value.value === "false");
+  const as = textOf(attributeOf(opening, "as"));
+  return (hidden && !exposed) || (as !== null && !INTERACTIVE.has(as));
 }
 
 function isEmpty(attribute: Node) {
-  const held = valueNode(attribute);
-  const value =
-    held?.type === "JSXExpressionContainer" ? held.expression : held;
-  if (value === undefined || value === null) {
+  const value = expressionOf(attribute);
+  if (!value) {
     return true;
   }
   if (value.type === "Literal") {
@@ -50,37 +46,27 @@ function isEmpty(attribute: Node) {
   return false;
 }
 
-export const iconButtonLabel = ratcheted<{
-  components?: string[];
-  icons?: string;
-  labels?: string[];
-  libraries?: string[];
-}>(
+export const iconButtonLabel = ratcheted(
   {
-    components: { items: { type: "string" }, type: "array" },
-    icons: { type: "string" },
-    labels: { items: { type: "string" }, type: "array" },
-    libraries: { items: { type: "string" }, type: "array" },
+    components: list(["Button"]),
+    icons: string("^Icon|Icon$|^svg$"),
+    labels: list(NAMING),
+    libraries: list([
+      "lucide-react",
+      "@heroicons/react",
+      "@phosphor-icons/react",
+      "@radix-ui/react-icons",
+      "@tabler/icons-react",
+      "@remixicon/react",
+      "react-icons",
+    ]),
   },
-  (
+  ({
     file,
-    {
-      components = ["Button"],
-      icons = "^Icon|Icon$|^svg$",
-      labels = ["aria-label", "aria-labelledby", "title"],
-      libraries = [
-        "lucide-react",
-        "@heroicons/react",
-        "@phosphor-icons/react",
-        "@radix-ui/react-icons",
-        "@tabler/icons-react",
-        "@remixicon/react",
-        "react-icons",
-      ],
-    },
+    options: { components, icons, labels, libraries },
+    project: { alias },
     report,
-    { alias },
-  ) => {
+  }) => {
     const icon = new RegExp(icons);
     const { collect, sources } = importedFrom(libraries, file, alias);
     const isIcon = (element: Node | undefined) =>
@@ -93,31 +79,20 @@ export const iconButtonLabel = ratcheted<{
         if (!(opening && components.includes(name)) || isSilent(opening)) {
           return;
         }
-        const attributes = opening.attributes ?? [];
-        const given = attributes.filter((attribute) =>
+        const given = (opening.attributes ?? []).filter((attribute) =>
           labels.includes(attributeName(attribute) ?? ""),
         );
         if (
-          attributes.some(
-            (attribute) => attribute.type === "JSXSpreadAttribute",
-          ) ||
+          hasSpread(opening) ||
           given.some((attribute) => !isEmpty(attribute))
         ) {
           return;
         }
-        const content = (node.children ?? []).filter(
-          (child) =>
-            !(
-              child.type === "JSXText" &&
-              typeof child.value === "string" &&
-              child.value.trim() === ""
-            ),
-        );
+        const content = childElements(node) ?? [];
         const iconOnly =
           content.length > 0 &&
           content.every(
             (child) =>
-              child.type === "JSXElement" &&
               child.openingElement !== undefined &&
               isIcon(elementOf(child.openingElement)),
           );

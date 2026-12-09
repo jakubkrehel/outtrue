@@ -4,43 +4,26 @@ import {
   nameOf,
   type Node,
   rootOf,
+  type Visitor,
 } from "../lib/ast.ts";
 import { attributeOf, expressionOf } from "../lib/elements.ts";
-import { isFrom } from "../lib/paths.ts";
-import { ratcheted, type Visitor } from "../lib/ratchet.ts";
+import { isFrom, localsOf, sourceOf } from "../lib/imports.ts";
+import { list } from "../lib/options.ts";
+import { ratcheted } from "../lib/ratchet.ts";
 
-export const noLinkInButtonPart = ratcheted<{
-  components?: string[];
-  libraries?: string[];
-  links?: string[];
-  parts?: string[];
-}>(
+export const noLinkInButtonPart = ratcheted(
   {
-    components: { items: { type: "string" }, type: "array" },
-    libraries: { items: { type: "string" }, type: "array" },
-    links: { items: { type: "string" }, type: "array" },
-    parts: { items: { type: "string" }, type: "array" },
+    components: list([]),
+    libraries: list(["@base-ui/react", "@base-ui-components/react"]),
+    links: list(["a", "Link"]),
+    parts: list(["Close"]),
   },
-  (
-    _file,
-    {
-      components = [],
-      libraries = ["@base-ui/react", "@base-ui-components/react"],
-      links = ["a", "Link"],
-      parts = ["Close"],
-    },
-    report,
-  ): Visitor => {
+  ({ options: { components, libraries, links, parts }, report }): Visitor => {
     const imported = new Set<string>();
     return {
       ImportDeclaration(node: Node) {
-        const source = node.source?.value;
-        if (typeof source !== "string" || !isFrom(source, libraries)) {
-          return;
-        }
-        for (const specifier of node.specifiers ?? []) {
-          const local = nameOf(specifier.local);
-          if (local) {
+        if (isFrom(sourceOf(node) ?? "", libraries)) {
+          for (const local of localsOf(node)) {
             imported.add(local);
           }
         }

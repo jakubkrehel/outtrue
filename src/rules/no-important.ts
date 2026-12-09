@@ -4,17 +4,12 @@ import {
   tokensOf,
   variantOf,
 } from "../lib/classes.ts";
+import { list } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
-export const noImportant = ratcheted<{
-  allow?: string[];
-  functions?: string[];
-}>(
-  {
-    allow: { items: { type: "string" }, type: "array" },
-    functions: { items: { type: "string" }, type: "array" },
-  },
-  (_file, { allow = [], functions = CLASS_FUNCTIONS }, report) => {
+export const noImportant = ratcheted(
+  { allow: list([]), functions: list(CLASS_FUNCTIONS) },
+  ({ options: { allow, functions }, report }) => {
     const allowed = allow.map((pattern) => new RegExp(pattern));
     return classSites(functions, (strings) => {
       for (const { node, text } of strings) {

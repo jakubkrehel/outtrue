@@ -5,6 +5,7 @@ import {
   utilityOf,
   variantsOf,
 } from "../lib/classes.ts";
+import { list } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 const LIST = /^transition-\[(.+)\]$/;
@@ -15,15 +16,14 @@ const OWN_PROPERTY: [RegExp, string][] = [
   [/^rotate-(?![xyz]-)/, "rotate"],
 ];
 
-export const transitionCoversChange = ratcheted<{ functions?: string[] }>(
-  { functions: { items: { type: "string" }, type: "array" } },
-  (_file, { functions = CLASS_FUNCTIONS }, report) =>
-    classSites(functions, (strings) => {
-      const tokens = strings.flatMap(({ text }) => tokensOf(text));
+export const transitionCoversChange = ratcheted(
+  { functions: list(CLASS_FUNCTIONS) },
+  ({ options: { functions }, report }) =>
+    classSites(functions, (strings, { tokens }) => {
       for (const { node, text } of strings) {
         for (const token of tokensOf(text)) {
-          const [, list = ""] = LIST.exec(utilityOf(token)) ?? [];
-          const entries = list.split(",");
+          const [, written = ""] = LIST.exec(utilityOf(token)) ?? [];
+          const entries = written.split(",");
           if (!entries.includes("transform")) {
             continue;
           }

@@ -1,3 +1,4 @@
+import { type Visitor } from "../lib/ast.ts";
 import {
   CLASS_FUNCTIONS,
   classSites,
@@ -7,8 +8,10 @@ import {
   utilityOf,
   variantsOf,
 } from "../lib/classes.ts";
+import { folders, list } from "../lib/options.ts";
 import { isUnder } from "../lib/paths.ts";
-import { ratcheted, type Visitor } from "../lib/ratchet.ts";
+import { ratcheted } from "../lib/ratchet.ts";
+import { COLOR_FUNCTIONS } from "../lib/values.ts";
 
 const ROOTS = COLOR_ROOTS.split("|")
   .toSorted((a, b) => b.length - a.length)
@@ -16,8 +19,9 @@ const ROOTS = COLOR_ROOTS.split("|")
 
 const COLOR_UTILITY = new RegExp(`^(${ROOTS})-(.+)$`);
 
-const ARBITRARY_COLOR =
-  /^\[(?:color:|#|(?:rgba?|hsla?|oklch|oklab|lab|lch|color)\()/;
+const ARBITRARY_COLOR = new RegExp(
+  String.raw`^\[(?:color:|#|(?:${COLOR_FUNCTIONS}|color)\()`,
+);
 
 const SIDE = "left|right|top|bottom|center";
 
@@ -65,27 +69,18 @@ function isColor(root: string, value: string, sizes: string[]) {
   return !SHADOW.test(root) || plain !== value || NAMED_COLOR.test(plain);
 }
 
-export const noThemeOverrides = ratcheted<{
-  functions?: string[];
-  primitives: string[];
-  sizes?: string[];
-  variants?: string[];
-}>(
+export const noThemeOverrides = ratcheted(
   {
-    functions: { items: { type: "string" }, type: "array" },
-    sizes: { items: { type: "string" }, type: "array" },
-    variants: { items: { type: "string" }, type: "array" },
+    functions: list(CLASS_FUNCTIONS),
+    primitives: folders("design-system"),
+    sizes: list(["hairline", "thin", "thick"]),
+    variants: list(["dark"]),
   },
-  (
+  ({
     file,
-    {
-      functions = CLASS_FUNCTIONS,
-      primitives,
-      sizes = ["hairline", "thin", "thick"],
-      variants = ["dark"],
-    },
+    options: { functions, primitives, sizes, variants },
     report,
-  ): Visitor => {
+  }): Visitor => {
     if (isUnder(file, primitives)) {
       return {};
     }
@@ -107,5 +102,4 @@ export const noThemeOverrides = ratcheted<{
       }
     });
   },
-  { primitives: "design-system" },
 );

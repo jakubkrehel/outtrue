@@ -1,18 +1,18 @@
-import { lastName, type Node } from "../lib/ast.ts";
-import { CLASS_FUNCTIONS, moduleConstants, utilityOf } from "../lib/classes.ts";
+import { lastName, type Node, type Visitor } from "../lib/ast.ts";
+import { CLASS_FUNCTIONS, utilityOf } from "../lib/classes.ts";
 import { holders, tagOf, writtenClasses } from "../lib/elements.ts";
-import { ratcheted, type Visitor } from "../lib/ratchet.ts";
+import { list } from "../lib/options.ts";
+import { ratcheted } from "../lib/ratchet.ts";
 
 const FORMATTERS = new Set(["padStart", "toFixed", "toLocaleString"]);
 
 const FIXED_WIDTH = /^(?:tabular-nums|font-.*mono.*)$/;
 
-export const tabularNumbers = ratcheted<{ functions?: string[] }>(
-  { functions: { items: { type: "string" }, type: "array" } },
-  (_file, { functions = CLASS_FUNCTIONS }, report): Visitor => {
-    let constants = new Map<string, Node>();
+export const tabularNumbers = ratcheted(
+  { functions: list(CLASS_FUNCTIONS) },
+  ({ options: { functions }, report }): Visitor => {
     const read = (opening: Node) =>
-      writtenClasses(opening, constants, functions)?.map(utilityOf);
+      writtenClasses(opening, functions)?.map(utilityOf);
     return {
       JSXExpressionContainer(node: Node) {
         const call = node.expression;
@@ -42,9 +42,6 @@ export const tabularNumbers = ratcheted<{ functions?: string[] }>(
             node: opening,
           });
         }
-      },
-      Program(program: Node) {
-        constants = moduleConstants(program);
       },
     };
   },

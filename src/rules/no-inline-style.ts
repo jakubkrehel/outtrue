@@ -1,21 +1,18 @@
 import {
   attributeName,
   elementOf,
-  nameOf,
   type Node,
   rootOf,
   valueNode,
 } from "../lib/ast.ts";
+import { keyOf, MOTION } from "../lib/elements.ts";
+import { list } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
-
-const COLOR =
-  /^(?:#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})|(?:rgba?|hsla?|oklch|oklab|lab|lch|color)\(.+\))$/i;
+import { COLOR } from "../lib/values.ts";
 
 function fixedStyleKey(property: Node) {
   const value = valueNode(property);
-  const key =
-    nameOf(property.key) ??
-    (typeof property.key?.value === "string" ? property.key.value : "");
+  const key = keyOf(property) ?? "";
   const fixed =
     value?.type === "Literal" &&
     (typeof value.value === "string" || typeof value.value === "number");
@@ -23,21 +20,9 @@ function fixedStyleKey(property: Node) {
   return fixed && !color && !key.startsWith("--") ? key : "";
 }
 
-export const noInlineStyle = ratcheted<{
-  allow?: string[];
-  exempt?: string[];
-  motion?: string[];
-}>(
-  {
-    allow: { items: { type: "string" }, type: "array" },
-    exempt: { items: { type: "string" }, type: "array" },
-    motion: { items: { type: "string" }, type: "array" },
-  },
-  (
-    _file,
-    { allow = [], exempt = ["next/og"], motion = ["motion", "m"] },
-    report,
-  ) => {
+export const noInlineStyle = ratcheted(
+  { allow: list([]), exempt: list(["next/og"]), motion: list(MOTION) },
+  ({ options: { allow, exempt, motion }, report }) => {
     let exempted = false;
     return {
       ImportDeclaration(node: Node) {

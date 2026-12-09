@@ -1,38 +1,24 @@
-import { elementName, elementOf, type Node } from "../lib/ast.ts";
-import { attributeOf, hasSpread, writtenText } from "../lib/elements.ts";
-import { ratcheted, type Visitor } from "../lib/ratchet.ts";
+import { elementName, elementOf, type Node, type Visitor } from "../lib/ast.ts";
+import { hasSpread, isNamed, writtenText } from "../lib/elements.ts";
+import { list } from "../lib/options.ts";
+import { ratcheted } from "../lib/ratchet.ts";
+import { plain } from "../lib/text.ts";
 
-const NAMES = ["aria-label", "aria-labelledby", "title"];
-
-export const descriptiveLinkText = ratcheted<{
-  links?: string[];
-  texts?: string[];
-}>(
+export const descriptiveLinkText = ratcheted(
   {
-    links: { items: { type: "string" }, type: "array" },
-    texts: { items: { type: "string" }, type: "array" },
+    links: list(["a", "Link"]),
+    texts: list(["click here", "here", "learn more", "more", "read more"]),
   },
-  (
-    _file,
-    {
-      links = ["a", "Link"],
-      texts = ["click here", "here", "learn more", "more", "read more"],
-    },
-    report,
-  ): Visitor => ({
+  ({ options: { links, texts }, report }): Visitor => ({
     JSXElement(node: Node) {
       const opening = node.openingElement;
       const text = writtenText(node) ?? "";
-      const plain = text
-        .toLowerCase()
-        .replaceAll(/[^\p{L}\p{N}]+/gu, " ")
-        .trim();
       if (
         !opening ||
         !links.includes(elementName(elementOf(opening))) ||
-        !texts.includes(plain) ||
+        !texts.includes(plain(text)) ||
         hasSpread(opening) ||
-        NAMES.some((name) => attributeOf(opening, name))
+        isNamed(opening)
       ) {
         return;
       }

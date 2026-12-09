@@ -1,9 +1,11 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 
-import { nameOf, type Node } from "../lib/ast.ts";
-import { isFrom, isTypeOnly, isUnder, matchesAny } from "../lib/paths.ts";
-import { ratcheted, type Visitor } from "../lib/ratchet.ts";
+import { nameOf, type Node, type Visitor } from "../lib/ast.ts";
+import { isFrom, isTypeOnly, sourceOf } from "../lib/imports.ts";
+import { list } from "../lib/options.ts";
+import { isUnder, matchesAny } from "../lib/paths.ts";
+import { ratcheted } from "../lib/ratchet.ts";
 
 const ROUTE = /^(?:page|route|default)\.[jt]sx?$/;
 
@@ -25,22 +27,14 @@ function guardedAbove(root: string, file: string, top: string) {
   return false;
 }
 
-export const devOnlyImports = ratcheted<{
-  allowIn?: string[];
-  packages?: string[];
-  routes?: string[];
-}>(
-  {
-    allowIn: { items: { type: "string" }, type: "array" },
-    packages: { items: { type: "string" }, type: "array" },
-    routes: { items: { type: "string" }, type: "array" },
-  },
-  (
+export const devOnlyImports = ratcheted(
+  { allowIn: list([]), packages: list([]), routes: list([]) },
+  ({
     file,
-    { allowIn = [], packages = [], routes = [] },
+    options: { allowIn, packages, routes },
+    project: { localFolder, root },
     report,
-    { localFolder, root },
-  ): Visitor => {
+  }): Visitor => {
     const folder = routes
       .map(localFolder)
       .find((candidate) => isUnder(file, [candidate]));
@@ -57,12 +51,8 @@ export const devOnlyImports = ratcheted<{
         }
       },
       ImportDeclaration(node: Node) {
-        const source = node.source?.value;
-        if (
-          typeof source === "string" &&
-          !isTypeOnly(node) &&
-          isFrom(source, packages)
-        ) {
+        const source = sourceOf(node);
+        if (source !== null && !isTypeOnly(node) && isFrom(source, packages)) {
           report({
             message: `${source} is a dev tool, and a static import ships it to production. Load it with import("${source}") behind process.env.NODE_ENV === "development".`,
             node: node.source ?? node,
@@ -70,8 +60,7 @@ export const devOnlyImports = ratcheted<{
         }
       },
       ImportExpression(node: Node) {
-        const source = node.source?.value;
-        if (typeof source === "string" && isFrom(source, packages)) {
+        if (isFrom(sourceOf(node) ?? "", packages)) {
           lazy.push(node);
         }
       },

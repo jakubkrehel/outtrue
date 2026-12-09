@@ -6,13 +6,14 @@ import {
   variantOf,
   variantsOf,
 } from "../lib/classes.ts";
+import { list } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 const SIDES: [RegExp, string, string][] = [
   [/^((?:scroll-)?[mp])l(?=-)/, "$1s", "left"],
   [/^((?:scroll-)?[mp])r(?=-)/, "$1e", "right"],
-  [/^left(?=-)/, "start", "left"],
-  [/^right(?=-)/, "end", "right"],
+  [/^left(?=-)/, "inset-s", "left"],
+  [/^right(?=-)/, "inset-e", "right"],
   [/^(text|float|clear)-left$/, "$1-start", "left"],
   [/^(text|float|clear)-right$/, "$1-end", "right"],
   [/^border-l(?=-|$)/, "border-s", "left"],
@@ -50,9 +51,9 @@ function logical(token: string) {
   return null;
 }
 
-export const logicalProperties = ratcheted<{ functions?: string[] }>(
-  { functions: { items: { type: "string" }, type: "array" } },
-  (_file, { functions = CLASS_FUNCTIONS }, report) =>
+export const logicalProperties = ratcheted(
+  { functions: list(CLASS_FUNCTIONS) },
+  ({ options: { functions }, report }) =>
     classSites(functions, (strings) => {
       for (const string of strings) {
         for (const token of tokensOf(string.text)) {

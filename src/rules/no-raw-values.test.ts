@@ -202,3 +202,12 @@ test("names the width step for a ring, border or outline", () => {
     'className="focus-visible:ring-3 border-b-2 -outline-offset-2 ring-[0.5px] border-[0.125rem]"',
   );
 });
+
+test("reports a shared constant once, however many sites use it", () => {
+  const result = lint("no-raw-values", {
+    "src/app/page.tsx":
+      'import { cn } from "@/lib/cn";\n\nconst gap = "mt-[13px]";\n\nexport default function Fixture() {\n  return (\n    <section>\n      <a className={cn(gap, gap)} />\n      <b className={gap} />\n    </section>\n  );\n}\n',
+  });
+
+  expect(result["src/app/page.tsx"]).toHaveLength(1);
+});

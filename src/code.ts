@@ -1,5 +1,8 @@
 import type { Linter } from "eslint";
 
+import codeAll from "../configs/code-all.json" with { type: "json" };
+import codeRecommended from "../configs/code-recommended.json" with { type: "json" };
+import codeStrict from "../configs/code-strict.json" with { type: "json" };
 import { antialiasedOnRoot } from "./code/antialiased-on-root.ts";
 import { ariaLabelNeedsRole } from "./code/aria-label-needs-role.ts";
 import { completeTruncation } from "./code/complete-truncation.ts";
@@ -52,98 +55,16 @@ import { validTransitionList } from "./code/valid-transition-list.ts";
 import { whileDragNeedsDrag } from "./code/while-drag-needs-drag.ts";
 import { woff2Fonts } from "./code/woff2-fonts.ts";
 
+function rulesOf(config: { rules: Record<string, string> }) {
+  return { rules: config.rules as Linter.RulesRecord };
+}
+
 const plugin = {
   configs: {
-    all: {
-      rules: {
-        "outtrue/antialiased-on-root": "error",
-        "outtrue/aria-label-needs-role": "error",
-        "outtrue/complete-truncation": "error",
-        "outtrue/concentric-radius": "error",
-        "outtrue/copy-terms": "error",
-        "outtrue/cross-fade-will-change": "error",
-        "outtrue/descriptive-link-text": "error",
-        "outtrue/dev-only-imports": "error",
-        "outtrue/dialog-needs-name": "error",
-        "outtrue/disable-needs-reason": "error",
-        "outtrue/explicit-date-locale": "error",
-        "outtrue/font-preload-crossorigin": "error",
-        "outtrue/input-16px-on-mobile": "error",
-        "outtrue/input-autocomplete": "error",
-        "outtrue/keyed-presence-children": "error",
-        "outtrue/label-contains-text": "error",
-        "outtrue/lazy-motion-features": "error",
-        "outtrue/logical-properties": "error",
-        "outtrue/min-hit-area": "error",
-        "outtrue/muted-autoplay": "error",
-        "outtrue/no-comments": "error",
-        "outtrue/no-dead-variants": "error",
-        "outtrue/no-disabled-submit": "error",
-        "outtrue/no-double-disabled": "error",
-        "outtrue/no-hidden-live-region": "error",
-        "outtrue/no-layout-id-enter-exit": "error",
-        "outtrue/no-link-in-button-part": "error",
-        "outtrue/no-low-level-font-settings": "error",
-        "outtrue/no-measure-on-animated": "error",
-        "outtrue/no-number-input-for-codes": "error",
-        "outtrue/no-paste-block": "error",
-        "outtrue/no-theme-switch-transition": "error",
-        "outtrue/no-transition-all": "error",
-        "outtrue/no-typed-uppercase": "error",
-        "outtrue/no-w-screen": "error",
-        "outtrue/no-zoom-lock": "error",
-        "outtrue/origin-from-trigger": "error",
-        "outtrue/restricted-classes": "error",
-        "outtrue/scoped-imports": "error",
-        "outtrue/sized-next-image": "error",
-        "outtrue/smart-punctuation": "error",
-        "outtrue/spring-tokens": "error",
-        "outtrue/stable-live-region": "error",
-        "outtrue/tabular-numbers": "error",
-        "outtrue/text-wrap": "error",
-        "outtrue/touch-action-on-drag": "error",
-        "outtrue/transition-covers-change": "error",
-        "outtrue/unique-layout-id": "error",
-        "outtrue/valid-transition-list": "error",
-        "outtrue/while-drag-needs-drag": "error",
-        "outtrue/woff2-fonts": "error",
-      },
-    },
-    recommended: {
-      rules: {
-        "outtrue/aria-label-needs-role": "error",
-        "outtrue/complete-truncation": "error",
-        "outtrue/dialog-needs-name": "error",
-        "outtrue/font-preload-crossorigin": "error",
-        "outtrue/keyed-presence-children": "error",
-        "outtrue/lazy-motion-features": "error",
-        "outtrue/muted-autoplay": "error",
-        "outtrue/no-dead-variants": "error",
-        "outtrue/no-double-disabled": "error",
-        "outtrue/no-hidden-live-region": "error",
-        "outtrue/no-link-in-button-part": "error",
-        "outtrue/no-measure-on-animated": "error",
-        "outtrue/no-number-input-for-codes": "error",
-        "outtrue/no-paste-block": "error",
-        "outtrue/no-transition-all": "error",
-        "outtrue/no-zoom-lock": "error",
-        "outtrue/unique-layout-id": "error",
-        "outtrue/valid-transition-list": "error",
-        "outtrue/while-drag-needs-drag": "error",
-      },
-    },
-    strict: {
-      rules: {
-        "outtrue/antialiased-on-root": "error",
-        "outtrue/descriptive-link-text": "error",
-        "outtrue/input-16px-on-mobile": "error",
-        "outtrue/input-autocomplete": "error",
-        "outtrue/logical-properties": "error",
-        "outtrue/min-hit-area": "error",
-        "outtrue/stable-live-region": "error",
-      },
-    },
-  } satisfies Record<string, { rules: Linter.RulesRecord }>,
+    all: rulesOf(codeAll),
+    recommended: rulesOf(codeRecommended),
+    strict: rulesOf(codeStrict),
+  },
   meta: { name: "outtrue" },
   rules: {
     "antialiased-on-root": antialiasedOnRoot,

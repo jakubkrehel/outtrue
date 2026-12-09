@@ -6,6 +6,7 @@ import {
   utilityOf,
   variantOf,
 } from "../lib/classes.ts";
+import { boolean, list } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 const SCREEN_HEIGHT = /^((?:min-|max-)?h)-screen$/;
@@ -71,23 +72,14 @@ function shorthands(text: string, checks: Checks) {
   return found;
 }
 
-export const preferShorthand = ratcheted<{
-  dvh?: boolean;
-  functions?: string[];
-  square?: boolean;
-  zIndex?: boolean;
-}>(
+export const preferShorthand = ratcheted(
   {
-    dvh: { type: "boolean" },
-    functions: { items: { type: "string" }, type: "array" },
-    square: { type: "boolean" },
-    zIndex: { type: "boolean" },
+    dvh: boolean(true),
+    functions: list(CLASS_FUNCTIONS),
+    square: boolean(true),
+    zIndex: boolean(true),
   },
-  (
-    _file,
-    { dvh = true, functions = CLASS_FUNCTIONS, square = true, zIndex = true },
-    report,
-  ) =>
+  ({ options: { dvh, functions, square, zIndex }, report }) =>
     classSites(functions, (strings) => {
       for (const string of strings) {
         for (const { edits, message } of shorthands(string.text, {

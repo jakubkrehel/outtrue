@@ -1,4 +1,4 @@
-import { type Node, valueNode } from "../lib/ast.ts";
+import { type Node, valueNode, type Visitor } from "../lib/ast.ts";
 import {
   CLASS_FUNCTIONS,
   classSites,
@@ -6,7 +6,8 @@ import {
   utilityOf,
 } from "../lib/classes.ts";
 import { keyOf } from "../lib/elements.ts";
-import { ratcheted, type Visitor } from "../lib/ratchet.ts";
+import { list } from "../lib/options.ts";
+import { ratcheted } from "../lib/ratchet.ts";
 
 const WRITTEN: Record<string, string> = {
   afrc: "font-variant-numeric: stacked-fractions. Write stacked-fractions",
@@ -40,9 +41,9 @@ function advice(value: string) {
   });
 }
 
-export const noLowLevelFontSettings = ratcheted<{ functions?: string[] }>(
-  { functions: { items: { type: "string" }, type: "array" } },
-  (_file, { functions = CLASS_FUNCTIONS }, report): Visitor => ({
+export const noLowLevelFontSettings = ratcheted(
+  { functions: list(CLASS_FUNCTIONS) },
+  ({ options: { functions }, report }): Visitor => ({
     ...classSites(functions, (strings) => {
       for (const { node, text } of strings) {
         for (const token of tokensOf(text)) {

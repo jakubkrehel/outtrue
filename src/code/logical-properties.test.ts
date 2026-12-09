@@ -23,7 +23,7 @@ test("reports a class that names a physical side, and fixes it", () => {
     side("md:pr-6", "right", "md:pe-6"),
     side("-mr-2", "right", "-me-2"),
     side("text-left", "left", "text-start"),
-    side("left-0", "left", "start-0"),
+    side("left-0", "left", "inset-s-0"),
     side("border-l-2", "left", "border-s-2"),
     side("rounded-tl-lg", "top left", "rounded-ss-lg"),
     side("rounded-r", "right", "rounded-e"),
@@ -33,7 +33,7 @@ test("reports a class that names a physical side, and fixes it", () => {
   ]);
 
   expect(fixed(rule, code)).toContain(
-    'className="ms-4 md:pe-6 -me-2 text-start start-0 border-s-2 rounded-ss-lg rounded-e float-end scroll-ps-4 ps-2!"',
+    'className="ms-4 md:pe-6 -me-2 text-start inset-s-0 border-s-2 rounded-ss-lg rounded-e float-end scroll-ps-4 ps-2!"',
   );
 });
 
@@ -41,7 +41,7 @@ test("leaves logical classes, centering and a side set per direction", () => {
   const result = lint(rule, {
     [path]: page(
       [
-        '<div className="ms-4 pe-6 text-start start-0 border-s rounded-ss-lg" />',
+        '<div className="ms-4 pe-6 text-start inset-s-0 start-0 border-s rounded-ss-lg" />',
         '<div className="left-1/2 -translate-x-1/2 mx-auto px-4 mt-2" />',
         '<div className="ltr:ml-4 rtl:mr-4" />',
         '<div className="left-[env(safe-area-inset-left)]" />',

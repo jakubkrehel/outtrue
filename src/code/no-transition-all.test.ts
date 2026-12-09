@@ -48,3 +48,15 @@ test("leaves the named transitions", () => {
 
   expect(result["src/app/page.tsx"]).toHaveLength(0);
 });
+
+test("reads a shared constant at every site that uses it", () => {
+  const result = lint(rule, {
+    "src/app/page.tsx":
+      'import { cn } from "@/lib/cn";\n\nconst lift = "hover:scale-105";\n\nexport default function Fixture() {\n  return (\n    <section>\n      <a className={cn("transition-all", lift)} />\n      <b className={cn("transition-all", lift)} />\n    </section>\n  );\n}\n',
+  });
+
+  expect(result["src/app/page.tsx"]).toStrictEqual([
+    "transition-all transitions every property, so a layout property that changes by accident animates too. Only transform changes here, so write transition-transform.",
+    "transition-all transitions every property, so a layout property that changes by accident animates too. Only transform changes here, so write transition-transform.",
+  ]);
+});

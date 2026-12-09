@@ -6,6 +6,7 @@ import {
   variantOf,
   variantsOf,
 } from "../lib/classes.ts";
+import { list, map } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 function replacement(token: string, banned: string, to: string) {
@@ -46,15 +47,9 @@ function replacement(token: string, banned: string, to: string) {
     : { advice: to || "Remove it.", what: banned };
 }
 
-export const restrictedClasses = ratcheted<{
-  classes?: Record<string, string>;
-  functions?: string[];
-}>(
-  {
-    classes: { additionalProperties: { type: "string" }, type: "object" },
-    functions: { items: { type: "string" }, type: "array" },
-  },
-  (_file, { classes = {}, functions = CLASS_FUNCTIONS }, report) => {
+export const restrictedClasses = ratcheted(
+  { classes: map({}), functions: list(CLASS_FUNCTIONS) },
+  ({ options: { classes, functions }, report }) => {
     const rules = Object.entries(classes);
     if (rules.length === 0) {
       return {};

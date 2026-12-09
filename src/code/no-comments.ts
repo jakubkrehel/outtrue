@@ -1,3 +1,4 @@
+import { boolean, list } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 const DIRECTIVE =
@@ -7,12 +8,9 @@ const TYPES = /@(?:type|param|returns?|typedef|template|satisfies|import)\b/;
 
 const PLAIN_SCRIPT = /\.(?:[cm]?js|jsx)$/;
 
-export const noComments = ratcheted<{ allow?: string[]; jsdoc?: boolean }>(
-  {
-    allow: { items: { type: "string" }, type: "array" },
-    jsdoc: { type: "boolean" },
-  },
-  (file, { allow = [], jsdoc = false }, report, _project, source) => {
+export const noComments = ratcheted(
+  { allow: list([]), jsdoc: boolean(false) },
+  ({ file, options: { allow, jsdoc }, report, source }) => {
     const allowed = allow.map((pattern) => new RegExp(pattern));
     return {
       Program() {

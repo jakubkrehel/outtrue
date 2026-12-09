@@ -5,6 +5,7 @@ import {
   utilityOf,
   variantsOf,
 } from "../lib/classes.ts";
+import { list } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 const SIZE = /^(?:\d|\[\d|px$|xs$|sm$|base$|md$|lg$|\d?xl$)/;
@@ -41,11 +42,10 @@ function changed(tokens: string[]) {
   return [...classes];
 }
 
-export const noTransitionAll = ratcheted<{ functions?: string[] }>(
-  { functions: { items: { type: "string" }, type: "array" } },
-  (_file, { functions = CLASS_FUNCTIONS }, report) =>
-    classSites(functions, (strings) => {
-      const tokens = strings.flatMap(({ text }) => tokensOf(text));
+export const noTransitionAll = ratcheted(
+  { functions: list(CLASS_FUNCTIONS) },
+  ({ options: { functions }, report }) =>
+    classSites(functions, (strings, { tokens }) => {
       const [first, ...rest] = changed(tokens);
       let advice =
         "Name what changes: transition-colors, transition-opacity, transition-transform, or a list such as transition-[opacity,scale].";

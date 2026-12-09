@@ -45,6 +45,23 @@ export interface Node {
   value?: Node | { cooked?: string | null } | string | number | boolean | null;
 }
 
+export type Visitor = Record<string, (node: Node) => void>;
+
+interface Edit {
+  range: [number, number];
+  text: string;
+}
+
+export interface Fixer {
+  replaceTextRange: (range: [number, number], text: string) => Edit;
+}
+
+export interface Report {
+  fix?: ((fixer: Fixer) => Edit) | undefined;
+  message: string;
+  node: Node;
+}
+
 export function valueNode(node: Node | undefined) {
   const value = node?.value;
   return typeof value === "object" && value !== null && "type" in value
@@ -88,6 +105,14 @@ export function elementOf(opening: Node) {
   return typeof opening.name === "object" ? opening.name : undefined;
 }
 
+export function programOf(node: Node) {
+  let top = node;
+  while (top.parent) {
+    top = top.parent;
+  }
+  return top;
+}
+
 export function rootOf(node: Node | undefined): string | null {
   if (node?.type === "JSXMemberExpression") {
     return rootOf(node.object);
@@ -109,7 +134,7 @@ const TYPE_WRAPPERS = new Set([
   "TSUnionType",
 ]);
 
-const FUNCTIONS = new Set([
+export const FUNCTIONS = new Set([
   "ArrowFunctionExpression",
   "FunctionDeclaration",
   "FunctionExpression",
@@ -141,17 +166,6 @@ export function isPropsMember(member: Node) {
     FUNCTIONS.has(owner.type) &&
     owner.params?.[0] === parameter
   );
-}
-
-export function stringAttribute(opening: Node, name: string) {
-  const attribute = (opening.attributes ?? []).find(
-    (candidate) =>
-      candidate.type === "JSXAttribute" && attributeName(candidate) === name,
-  );
-  const value = valueNode(attribute);
-  return value?.type === "Literal" && typeof value.value === "string"
-    ? value.value
-    : null;
 }
 
 export function innerRange(node: Node, text: string) {

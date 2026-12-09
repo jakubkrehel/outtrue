@@ -13,7 +13,8 @@ import {
   tokensOf,
   utilityOf,
 } from "../lib/classes.ts";
-import { importedFrom } from "../lib/paths.ts";
+import { importedFrom } from "../lib/imports.ts";
+import { folders, list, option } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 const LAYOUT_ROOTS = [
@@ -36,20 +37,21 @@ const LAYOUT = new RegExp(
   `^(?:(?:${LAYOUT_ROOTS})-.+|flex-(?:1|auto|none|initial)|grow|shrink|absolute|relative|fixed|sticky|static|hidden|block|inline-block|(?:not-)?sr-only|(?:group|peer)(?:/.+)?|${ARRANGEMENT})$`,
 );
 
-export const layoutOnlyClassName = ratcheted<{
-  allow?: string[];
-  allowFor?: Record<string, string[]>;
-  primitives: string[];
-}>(
+export const layoutOnlyClassName = ratcheted(
   {
-    alias: { additionalProperties: { type: "string" }, type: "object" },
-    allow: { items: { type: "string" }, type: "array" },
-    allowFor: {
+    allow: list([]),
+    allowFor: option<Record<string, string[]>>({
       additionalProperties: { items: { type: "string" }, type: "array" },
       type: "object",
-    },
+    })({}),
+    primitives: folders("design-system/components"),
   },
-  (file, { allow = [], allowFor = {}, primitives }, report, { alias }) => {
+  ({
+    file,
+    options: { allow, allowFor, primitives },
+    project: { alias },
+    report,
+  }) => {
     const allowed = allow.map((pattern) => new RegExp(pattern));
     const allowedFor = new Map(
       Object.entries(allowFor).map(([name, patterns]) => [
@@ -96,5 +98,4 @@ export const layoutOnlyClassName = ratcheted<{
       },
     };
   },
-  { primitives: "design-system/components" },
 );

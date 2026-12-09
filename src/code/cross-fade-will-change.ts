@@ -4,21 +4,19 @@ import {
   elementOf,
   type Node,
   rootOf,
+  type Visitor,
 } from "../lib/ast.ts";
-import {
-  classAttribute,
-  CLASS_FUNCTIONS,
-  moduleConstants,
-  utilityOf,
-} from "../lib/classes.ts";
+import { CLASS_FUNCTIONS, classAttribute, utilityOf } from "../lib/classes.ts";
 import {
   attributeOf,
   childElements,
   expressionOf,
   keyOf,
+  MOTION,
   writtenClasses,
 } from "../lib/elements.ts";
-import { ratcheted, type Visitor } from "../lib/ratchet.ts";
+import { list, string } from "../lib/options.ts";
+import { ratcheted } from "../lib/ratchet.ts";
 
 const TARGETS = ["initial", "animate", "exit"];
 
@@ -47,32 +45,17 @@ function scales(opening: Node) {
   });
 }
 
-export const crossFadeWillChange = ratcheted<{
-  elements?: string[];
-  functions?: string[];
-  icons?: string;
-  props?: string[];
-}>(
+export const crossFadeWillChange = ratcheted(
   {
-    elements: { items: { type: "string" }, type: "array" },
-    functions: { items: { type: "string" }, type: "array" },
-    icons: { type: "string" },
-    props: { items: { type: "string" }, type: "array" },
+    elements: list(MOTION),
+    functions: list(CLASS_FUNCTIONS),
+    icons: string("^Icon|Icon$"),
+    props: list([]),
   },
-  (
-    _file,
-    {
-      elements = ["motion", "m"],
-      functions = CLASS_FUNCTIONS,
-      icons = "^Icon|Icon$",
-      props = [],
-    },
-    report,
-  ): Visitor => {
+  ({ options: { elements, functions, icons, props }, report }): Visitor => {
     const icon = new RegExp(icons);
-    let constants = new Map<string, Node>();
     const promoted = (opening: Node, styled = true) => {
-      const classes = writtenClasses(opening, constants, functions);
+      const classes = writtenClasses(opening, functions);
       return (
         classes === null ||
         !(styled || classAttribute(opening)) ||
@@ -129,9 +112,6 @@ export const crossFadeWillChange = ratcheted<{
             node: swapped,
           });
         }
-      },
-      Program(program: Node) {
-        constants = moduleConstants(program);
       },
     };
   },

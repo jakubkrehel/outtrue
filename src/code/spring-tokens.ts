@@ -1,11 +1,12 @@
-import { type Node, valueNode } from "../lib/ast.ts";
+import { type Node, valueNode, type Visitor } from "../lib/ast.ts";
 import { keyOf } from "../lib/elements.ts";
+import { string } from "../lib/options.ts";
 import { folderOf, isUnder, SOURCE_FILE } from "../lib/paths.ts";
-import { ratcheted, type Visitor } from "../lib/ratchet.ts";
+import { ratcheted } from "../lib/ratchet.ts";
 
-export const springTokens = ratcheted<{ tokens?: string }>(
-  { tokens: { type: "string" } },
-  (file, { tokens }, report, { alias }): Visitor => {
+export const springTokens = ratcheted(
+  { tokens: string() },
+  ({ file, options: { tokens }, project: { alias }, report }): Visitor => {
     if (
       !tokens ||
       isUnder(file.replace(SOURCE_FILE, ""), [

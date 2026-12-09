@@ -1,7 +1,8 @@
-import { type Node } from "../lib/ast.ts";
-import { CLASS_FUNCTIONS, moduleConstants, utilityOf } from "../lib/classes.ts";
+import { type Node, type Visitor } from "../lib/ast.ts";
+import { CLASS_FUNCTIONS, utilityOf } from "../lib/classes.ts";
 import { holders, tagOf, writtenClasses } from "../lib/elements.ts";
-import { ratcheted, type Visitor } from "../lib/ratchet.ts";
+import { list } from "../lib/options.ts";
+import { ratcheted } from "../lib/ratchet.ts";
 
 const HEADING = /^h[1-6]$/;
 
@@ -20,12 +21,11 @@ function short(element: Node) {
   );
 }
 
-export const textWrap = ratcheted<{ functions?: string[] }>(
-  { functions: { items: { type: "string" }, type: "array" } },
-  (_file, { functions = CLASS_FUNCTIONS }, report): Visitor => {
-    let constants = new Map<string, Node>();
+export const textWrap = ratcheted(
+  { functions: list(CLASS_FUNCTIONS) },
+  ({ options: { functions }, report }): Visitor => {
     const read = (opening: Node) =>
-      writtenClasses(opening, constants, functions)?.map(utilityOf);
+      writtenClasses(opening, functions)?.map(utilityOf);
     return {
       JSXElement(node: Node) {
         const opening = node.openingElement;
@@ -51,9 +51,6 @@ export const textWrap = ratcheted<{ functions?: string[] }>(
             : "<p> can end with one word on its last line. Add text-pretty.",
           node: opening,
         });
-      },
-      Program(program: Node) {
-        constants = moduleConstants(program);
       },
     };
   },

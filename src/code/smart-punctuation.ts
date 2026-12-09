@@ -1,11 +1,7 @@
-import {
-  attributeName,
-  elementName,
-  elementOf,
-  type Node,
-} from "../lib/ast.ts";
-import { expressionOf } from "../lib/elements.ts";
-import { ratcheted, type Visitor } from "../lib/ratchet.ts";
+import { type Visitor } from "../lib/ast.ts";
+import { COPY_ATTRIBUTES, copySites, NOT_COPY } from "../lib/copy.ts";
+import { list } from "../lib/options.ts";
+import { ratcheted } from "../lib/ratchet.ts";
 
 const MARKS: [RegExp, string, string][] = [
   [/(?<!\.)\.{3}(?!\.)/g, "…", "… for three periods"],
@@ -13,55 +9,12 @@ const MARKS: [RegExp, string, string][] = [
   [/(?<![\d"=])"([^"\n=<>{}]+)"/g, "“$1”", "“ and ” for the quotes"],
 ];
 
-export const smartPunctuation = ratcheted<{
-  attributes?: string[];
-  skip?: string[];
-}>(
-  {
-    attributes: { items: { type: "string" }, type: "array" },
-    skip: { items: { type: "string" }, type: "array" },
-  },
-  (
-    _file,
-    {
-      attributes = [
-        "alt",
-        "aria-description",
-        "aria-label",
-        "description",
-        "label",
-        "placeholder",
-        "title",
-      ],
-      skip = ["code", "kbd", "pre", "samp", "script", "style", "var"],
-    },
-    report,
-    _project,
-    source,
-  ): Visitor => {
-    const quoted = (node: Node) => {
-      let holder = node.parent;
-      while (holder) {
-        if (
-          holder.type === "JSXElement" &&
-          holder.openingElement &&
-          skip.includes(elementName(elementOf(holder.openingElement)))
-        ) {
-          return true;
-        }
-        holder = holder.parent;
-      }
-      return false;
-    };
-    const check = (node: Node | undefined) => {
-      const [start, end] = node?.range ?? [];
-      if (
-        !node ||
-        start === undefined ||
-        end === undefined ||
-        typeof node.value !== "string" ||
-        quoted(node)
-      ) {
+export const smartPunctuation = ratcheted(
+  { attributes: list(COPY_ATTRIBUTES), skip: list(NOT_COPY) },
+  ({ options: { attributes, skip }, report, source }): Visitor =>
+    copySites({ attributes, skip }, (node) => {
+      const [start, end] = node.range ?? [];
+      if (start === undefined || end === undefined) {
         return;
       }
       const edge = node.type === "Literal" ? 1 : 0;
@@ -84,26 +37,5 @@ export const smartPunctuation = ratcheted<{
           node,
         });
       }
-    };
-    return {
-      JSXAttribute(node: Node) {
-        const held = expressionOf(node);
-        if (
-          held?.type === "Literal" &&
-          attributes.includes(attributeName(node) ?? "")
-        ) {
-          check(held);
-        }
-      },
-      JSXExpressionContainer(node: Node) {
-        if (
-          node.parent?.type === "JSXElement" &&
-          node.expression?.type === "Literal"
-        ) {
-          check(node.expression);
-        }
-      },
-      JSXText: check,
-    };
-  },
+    }),
 );

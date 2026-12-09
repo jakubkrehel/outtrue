@@ -1,6 +1,7 @@
-import { isPropsMember, nameOf, type Node } from "../lib/ast.ts";
+import { isPropsMember, nameOf, type Node, type Visitor } from "../lib/ast.ts";
+import { folders, list } from "../lib/options.ts";
 import { isUnder } from "../lib/paths.ts";
-import { ratcheted, type Visitor } from "../lib/ratchet.ts";
+import { ratcheted } from "../lib/ratchet.ts";
 
 function isOpenType(node: Node | undefined): boolean {
   switch (node?.type) {
@@ -21,14 +22,9 @@ function isOpenType(node: Node | undefined): boolean {
   }
 }
 
-export const closedVariants = ratcheted<{
-  primitives: string[];
-  props?: string[];
-}>(
-  {
-    props: { items: { type: "string" }, type: "array" },
-  },
-  (file, { primitives, props = ["variant", "size"] }, report): Visitor => {
+export const closedVariants = ratcheted(
+  { primitives: folders("design-system"), props: list(["variant", "size"]) },
+  ({ file, options: { primitives, props }, report }): Visitor => {
     if (!isUnder(file, primitives)) {
       return {};
     }
@@ -49,5 +45,4 @@ export const closedVariants = ratcheted<{
       },
     };
   },
-  { primitives: "design-system" },
 );

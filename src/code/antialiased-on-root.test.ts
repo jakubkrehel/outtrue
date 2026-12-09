@@ -35,3 +35,12 @@ test("leaves the root and other smoothing classes", () => {
   expect(result["src/app/layout.tsx"]).toHaveLength(0);
   expect(result[path]).toHaveLength(0);
 });
+
+test("stays quiet on constants that name each other", () => {
+  const result = lint(rule, {
+    [path]:
+      "const first: string = `antialiased ${second}`;\nconst second: string = `${first}`;\n\nexport default function Fixture() {\n  return <div className={first} />;\n}\n",
+  });
+
+  expect(result[path]).toStrictEqual([]);
+});

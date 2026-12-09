@@ -1,19 +1,14 @@
-import {
-  attributeName,
-  elementOf,
-  nameOf,
-  type Node,
-  stringAttribute,
-  valueNode,
-} from "../lib/ast.ts";
+import { type Node, valueNode, type Visitor } from "../lib/ast.ts";
 import {
   classAttribute,
   classStrings,
   tokensOf,
   utilityOf,
 } from "../lib/classes.ts";
+import { attributeOf, tagOf, textOf, TYPED_INPUTS } from "../lib/elements.ts";
+import { folders, map, string } from "../lib/options.ts";
 import { isUnder, primitivesByName } from "../lib/paths.ts";
-import { ratcheted, type Visitor } from "../lib/ratchet.ts";
+import { ratcheted } from "../lib/ratchet.ts";
 
 const ELEMENTS: Record<string, string> = {
   button: "Button",
@@ -24,33 +19,16 @@ const ELEMENTS: Record<string, string> = {
   textarea: "Textarea",
 };
 
-const TEXT_INPUTS = new Set([
-  "date",
-  "datetime-local",
-  "email",
-  "month",
-  "number",
-  "password",
-  "search",
-  "tel",
-  "text",
-  "time",
-  "url",
-  "week",
-]);
-
 const OVERLAY = "Dialog";
 
-export const noRebuiltPrimitives = ratcheted<{
-  elements?: Record<string, string>;
-  overlay?: string;
-  primitives: string[];
-}>(
-  {
-    elements: { additionalProperties: { type: "string" }, type: "object" },
-    overlay: { type: "string" },
-  },
-  (file, { elements, overlay, primitives }, report, { root: cwd }): Visitor => {
+export const noRebuiltPrimitives = ratcheted(
+  { elements: map(), overlay: string(), primitives: folders("design-system") },
+  ({
+    file,
+    options: { elements, overlay, primitives },
+    project: { root: cwd },
+    report,
+  }): Visitor => {
     if (isUnder(file, primitives)) {
       return {};
     }
@@ -64,23 +42,19 @@ export const noRebuiltPrimitives = ratcheted<{
     const layer = overlay ?? (exists(OVERLAY) ? OVERLAY : "");
     return {
       JSXOpeningElement(node: Node) {
-        const tag = nameOf(elementOf(node));
-        if (!tag || tag !== tag.toLowerCase()) {
+        const tag = tagOf(node);
+        if (!tag) {
           return;
         }
-        const hidden =
-          tag === "input" &&
-          (node.attributes ?? []).some(
-            (attribute) => attributeName(attribute) === "hidden",
-          );
-        const type = hidden ? "hidden" : stringAttribute(node, "type");
+        const hidden = tag === "input" && attributeOf(node, "hidden");
+        const type = hidden ? "hidden" : textOf(attributeOf(node, "type"));
         const typed =
           type === null ? undefined : replacements[`${tag}[type=${type}]`];
         const untyped =
           !elements &&
           tag === "input" &&
           type !== null &&
-          !TEXT_INPUTS.has(type)
+          !TYPED_INPUTS.has(type)
             ? undefined
             : replacements[tag];
         const replacement = typed ?? untyped;
@@ -101,9 +75,7 @@ export const noRebuiltPrimitives = ratcheted<{
         );
         const decorative =
           utilities.has("pointer-events-none") ||
-          (node.attributes ?? []).some(
-            (candidate) => attributeName(candidate) === "aria-hidden",
-          );
+          attributeOf(node, "aria-hidden") !== undefined;
         if (utilities.has("fixed") && utilities.has("inset-0") && !decorative) {
           report({
             message: `fixed inset-0 on <${tag}> builds an overlay by hand. Use ${layer}.`,
@@ -113,5 +85,4 @@ export const noRebuiltPrimitives = ratcheted<{
       },
     };
   },
-  { primitives: "design-system" },
 );

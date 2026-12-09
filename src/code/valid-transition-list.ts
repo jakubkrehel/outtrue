@@ -1,6 +1,7 @@
-import { innerRange } from "../lib/ast.ts";
+import { type Fixer, innerRange } from "../lib/ast.ts";
 import { CLASS_FUNCTIONS, classSites } from "../lib/classes.ts";
-import { type Fixer, ratcheted } from "../lib/ratchet.ts";
+import { list } from "../lib/options.ts";
+import { ratcheted } from "../lib/ratchet.ts";
 
 const TAILWIND_NAMES: Record<string, string> = {
   "background-colors": "background-color",
@@ -136,9 +137,9 @@ const LIST = /(?<![\w-])(?:transition|will-change)-\[/g;
 
 const ENTRY = /^[a-z-]+$/;
 
-export const validTransitionList = ratcheted<{ functions?: string[] }>(
-  { functions: { items: { type: "string" }, type: "array" } },
-  (_file, { functions = CLASS_FUNCTIONS }, report) =>
+export const validTransitionList = ratcheted(
+  { functions: list(CLASS_FUNCTIONS) },
+  ({ options: { functions }, report }) =>
     classSites(functions, (strings) => {
       for (const { locked, node, text } of strings) {
         for (const match of text.matchAll(LIST)) {

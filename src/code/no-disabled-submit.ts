@@ -1,6 +1,6 @@
-import { lastName, type Node } from "../lib/ast.ts";
+import { lastName, type Node, type Visitor } from "../lib/ast.ts";
 import { attributeOf, expressionOf, textOf } from "../lib/elements.ts";
-import { ratcheted, type Visitor } from "../lib/ratchet.ts";
+import { ratcheted } from "../lib/ratchet.ts";
 
 const VALID = /^(?:is)?(?:valid|dirty)$/i;
 
@@ -18,9 +18,9 @@ function waitsForValidity(node: Node | undefined): boolean {
     : INVALID.test(lastName(node) ?? "");
 }
 
-export const noDisabledSubmit = ratcheted<Record<string, never>>(
+export const noDisabledSubmit = ratcheted(
   {},
-  (_file, _options, report, _project, source): Visitor => ({
+  ({ report, source }): Visitor => ({
     JSXOpeningElement(node: Node) {
       const disabled = attributeOf(node, "disabled");
       const held = expressionOf(disabled);

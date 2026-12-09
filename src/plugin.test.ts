@@ -42,28 +42,17 @@ test.each(plugins)(
   },
 );
 
-const configs = {
-  all: plugin.configs.all,
-  base: plugin.configs.base,
-  "code-all": code.configs.all,
-  "code-recommended": code.configs.recommended,
-  "code-strict": code.configs.strict,
-  recommended: plugin.configs.recommended,
-};
-
-test.each(Object.entries(configs))(
-  "the plugin's %s config has the rules of its JSON file",
-  (name, config) => {
-    expect(config.rules).toStrictEqual(jsonConfig(name).rules);
-  },
-);
-
-test("every JSON config has a plugin config", () => {
+test("every JSON config is one of a plugin's configs", () => {
   const files = readdirSync(
     fileURLToPath(new URL("../configs", import.meta.url)),
   )
     .map((name) => name.replace(/\.json$/, ""))
     .toSorted();
 
-  expect(Object.keys(configs).toSorted()).toStrictEqual(files);
+  expect(
+    [
+      ...Object.keys(plugin.configs),
+      ...Object.keys(code.configs).map((name) => `code-${name}`),
+    ].toSorted(),
+  ).toStrictEqual(files);
 });

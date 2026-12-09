@@ -8,7 +8,7 @@ import {
   rootOf,
   valueNode,
 } from "./ast.ts";
-import { classAttribute, tokensOf } from "./classes.ts";
+import { classAttribute, constantsOf, tokensOf } from "./classes.ts";
 
 export function attributeOf(opening: Node, name: string) {
   return (opening.attributes ?? []).find(
@@ -38,94 +38,19 @@ export function keyOf(property: Node) {
   );
 }
 
+export function tagOf(opening: Node) {
+  const name = nameOf(elementOf(opening));
+  return name && name === name.toLowerCase() ? name : null;
+}
+
 export function isHost(opening: Node, roots: string[]) {
   const element = elementOf(opening);
-  const name = nameOf(element);
-  return name
-    ? name === name.toLowerCase()
+  return nameOf(element)
+    ? tagOf(opening) !== null
     : roots.includes(rootOf(element) ?? "");
 }
 
-function collect(
-  node: Node | null | undefined,
-  constants: Map<string, Node>,
-  functions: Set<string>,
-  tokens: string[],
-  certain: boolean,
-): boolean {
-  const each = (child: Node | null | undefined) =>
-    collect(child, constants, functions, tokens, certain);
-  if (!node) {
-    return true;
-  }
-  switch (node.type) {
-    case "Literal": {
-      if (typeof node.value === "string") {
-        tokens.push(...tokensOf(node.value));
-      }
-      return true;
-    }
-    case "TemplateLiteral": {
-      for (const quasi of node.quasis ?? []) {
-        tokens.push(...tokensOf(cookedOf(quasi) ?? ""));
-      }
-      return (node.expressions ?? []).every(each);
-    }
-    case "JSXExpressionContainer":
-    case "TSAsExpression":
-    case "TSSatisfiesExpression": {
-      return each(node.expression);
-    }
-    case "CallExpression": {
-      return (
-        functions.has(nameOf(node.callee) ?? "") &&
-        (node.arguments ?? []).every(each)
-      );
-    }
-    case "ConditionalExpression": {
-      return !certain && each(node.consequent) && each(node.alternate);
-    }
-    case "LogicalExpression": {
-      if (certain) {
-        return false;
-      }
-      return node.operator === "&&"
-        ? each(node.right)
-        : each(node.left) && each(node.right);
-    }
-    case "ArrayExpression": {
-      return (node.elements ?? []).every(each);
-    }
-    case "ObjectExpression": {
-      return (node.properties ?? []).every((property) => {
-        const key = keyOf(property);
-        const applied = valueNode(property)?.value;
-        if (key === null || (certain && typeof applied !== "boolean")) {
-          return false;
-        }
-        if (applied !== false) {
-          tokens.push(...tokensOf(key));
-        }
-        return true;
-      });
-    }
-    case "Identifier": {
-      const name = nameOf(node) ?? "";
-      const constant = constants.get(name);
-      return name === "undefined" || (constant !== undefined && each(constant));
-    }
-    default: {
-      return false;
-    }
-  }
-}
-
-export function writtenClasses(
-  opening: Node,
-  constants: Map<string, Node>,
-  functions: string[],
-  certain = false,
-) {
+function readClasses(opening: Node, functions: string[], certain: boolean) {
   const attribute = classAttribute(opening);
   const tokens: string[] = [];
   if (hasSpread(opening)) {
@@ -134,16 +59,92 @@ export function writtenClasses(
   if (!attribute) {
     return tokens;
   }
-  const known = new Map(constants);
-  return collect(
-    valueNode(attribute),
-    known,
-    new Set(functions),
-    tokens,
-    certain,
-  )
-    ? tokens
-    : null;
+  const constants = constantsOf(opening);
+  const classFunctions = new Set(functions);
+  const open = new Set<Node>();
+  const collect = (node: Node | null | undefined): boolean => {
+    if (!node) {
+      return true;
+    }
+    switch (node.type) {
+      case "Literal": {
+        if (typeof node.value === "string") {
+          tokens.push(...tokensOf(node.value));
+        }
+        return true;
+      }
+      case "TemplateLiteral": {
+        for (const quasi of node.quasis ?? []) {
+          tokens.push(...tokensOf(cookedOf(quasi) ?? ""));
+        }
+        return (node.expressions ?? []).every(collect);
+      }
+      case "JSXExpressionContainer":
+      case "TSAsExpression":
+      case "TSSatisfiesExpression": {
+        return collect(node.expression);
+      }
+      case "CallExpression": {
+        return (
+          classFunctions.has(nameOf(node.callee) ?? "") &&
+          (node.arguments ?? []).every(collect)
+        );
+      }
+      case "ConditionalExpression": {
+        return !certain && collect(node.consequent) && collect(node.alternate);
+      }
+      case "LogicalExpression": {
+        if (certain) {
+          return false;
+        }
+        return node.operator === "&&"
+          ? collect(node.right)
+          : collect(node.left) && collect(node.right);
+      }
+      case "ArrayExpression": {
+        return (node.elements ?? []).every(collect);
+      }
+      case "ObjectExpression": {
+        return (node.properties ?? []).every((property) => {
+          const key = keyOf(property);
+          const applied = valueNode(property)?.value;
+          if (key === null || (certain && typeof applied !== "boolean")) {
+            return false;
+          }
+          if (applied !== false) {
+            tokens.push(...tokensOf(key));
+          }
+          return true;
+        });
+      }
+      case "Identifier": {
+        const name = nameOf(node) ?? "";
+        const constant = constants.get(name);
+        if (name === "undefined") {
+          return true;
+        }
+        if (!constant || open.has(constant)) {
+          return false;
+        }
+        open.add(constant);
+        const complete = collect(constant);
+        open.delete(constant);
+        return complete;
+      }
+      default: {
+        return false;
+      }
+    }
+  };
+  return collect(valueNode(attribute)) ? tokens : null;
+}
+
+export function writtenClasses(opening: Node, functions: string[]) {
+  return readClasses(opening, functions, false);
+}
+
+export function certainClasses(opening: Node, functions: string[]) {
+  return readClasses(opening, functions, true);
 }
 
 export function childElements(element: Node) {
@@ -162,11 +163,6 @@ export function childElements(element: Node) {
   return children.every((child) => child.type === "JSXElement")
     ? children
     : null;
-}
-
-export function tagOf(opening: Node) {
-  const name = nameOf(elementOf(opening));
-  return name && name === name.toLowerCase() ? name : null;
 }
 
 export function textOf(attribute: Node | undefined) {
@@ -214,4 +210,29 @@ export function writtenText(element: Node) {
     parts.push(held.value);
   }
   return parts.join("").replaceAll(/\s+/g, " ").trim();
+}
+
+export const MOTION = ["motion", "m"];
+
+export const FIELDS = new Set(["input", "select", "textarea"]);
+
+export const TYPED_INPUTS = new Set([
+  "date",
+  "datetime-local",
+  "email",
+  "month",
+  "number",
+  "password",
+  "search",
+  "tel",
+  "text",
+  "time",
+  "url",
+  "week",
+]);
+
+export const NAMING = ["aria-label", "aria-labelledby", "title"];
+
+export function isNamed(opening: Node) {
+  return NAMING.some((name) => attributeOf(opening, name));
 }

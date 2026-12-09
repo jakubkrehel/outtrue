@@ -1,22 +1,17 @@
-import { type Node } from "../lib/ast.ts";
-import {
-  folderOf,
-  isTypeOnly,
-  isUnder,
-  matchesAny,
-  resolveImport,
-  SOURCE_FILE,
-} from "../lib/paths.ts";
-import { ratcheted, type Visitor } from "../lib/ratchet.ts";
+import { type Visitor } from "../lib/ast.ts";
+import { importSites, isTypeOnly, resolveImport } from "../lib/imports.ts";
+import { option } from "../lib/options.ts";
+import { folderOf, isUnder, matchesAny, SOURCE_FILE } from "../lib/paths.ts";
+import { ratcheted } from "../lib/ratchet.ts";
 
 interface Scope {
   allowIn: string[];
   message?: string;
 }
 
-export const scopedImports = ratcheted<{ imports?: Record<string, Scope> }>(
+export const scopedImports = ratcheted(
   {
-    imports: {
+    imports: option<Record<string, Scope>>({
       additionalProperties: {
         additionalProperties: false,
         properties: {
@@ -27,9 +22,9 @@ export const scopedImports = ratcheted<{ imports?: Record<string, Scope> }>(
         type: "object",
       },
       type: "object",
-    },
+    })({}),
   },
-  (file, { imports = {} }, report, { alias }): Visitor => {
+  ({ file, options: { imports }, project: { alias }, report }): Visitor => {
     const scopes = Object.entries(imports)
       .filter(([, { allowIn }]) => !matchesAny(file, allowIn))
       .map(([name, { allowIn, message }]) => ({
@@ -41,9 +36,8 @@ export const scopedImports = ratcheted<{ imports?: Record<string, Scope> }>(
     if (scopes.length === 0) {
       return {};
     }
-    const visit = (node: Node) => {
-      const source = node.source?.value;
-      if (typeof source !== "string" || isTypeOnly(node)) {
+    return importSites((source, node) => {
+      if (isTypeOnly(node)) {
         return;
       }
       const resolved = resolveImport(file, source, alias)?.replace(
@@ -61,12 +55,6 @@ export const scopedImports = ratcheted<{ imports?: Record<string, Scope> }>(
           node: node.source ?? node,
         });
       }
-    };
-    return {
-      ExportAllDeclaration: visit,
-      ExportNamedDeclaration: visit,
-      ImportDeclaration: visit,
-      ImportExpression: visit,
-    };
+    });
   },
 );

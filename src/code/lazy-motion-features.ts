@@ -1,33 +1,35 @@
-import { attributeName, elementOf, type Node, rootOf } from "../lib/ast.ts";
+import {
+  attributeName,
+  elementOf,
+  nameOf,
+  type Node,
+  rootOf,
+  type Visitor,
+} from "../lib/ast.ts";
 import { describe } from "../lib/elements.ts";
-import { isFrom } from "../lib/paths.ts";
-import { ratcheted, type Visitor } from "../lib/ratchet.ts";
+import { isFrom, sourceOf } from "../lib/imports.ts";
+import { list, option } from "../lib/options.ts";
+import { ratcheted } from "../lib/ratchet.ts";
 
 const NEEDS_MAX = new Set(["drag", "layout", "layoutId"]);
 
-export const lazyMotionFeatures = ratcheted<{
-  elements?: string[];
-  features?: string;
-}>(
+export const lazyMotionFeatures = ratcheted(
   {
-    elements: { items: { type: "string" }, type: "array" },
-    features: { enum: ["domAnimation", "domMax"], type: "string" },
+    elements: list(["m"]),
+    features: option<string>({
+      enum: ["domAnimation", "domMax"],
+      type: "string",
+    })(),
   },
-  (_file, { elements = ["m"], features }, report): Visitor => {
+  ({ options: { elements, features }, report }): Visitor => {
     let loaded = features;
     return {
       ImportDeclaration(node: Node) {
-        if (
-          typeof node.source?.value !== "string" ||
-          !isFrom(node.source.value, ["motion", "framer-motion"])
-        ) {
+        if (!isFrom(sourceOf(node) ?? "", ["motion", "framer-motion"])) {
           return;
         }
         for (const specifier of node.specifiers ?? []) {
-          const name =
-            typeof specifier.imported?.name === "string"
-              ? specifier.imported.name
-              : "";
+          const name = nameOf(specifier.imported);
           if (name === "domMax" || (name === "domAnimation" && !loaded)) {
             loaded = name;
           }
