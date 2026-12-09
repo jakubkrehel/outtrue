@@ -26,6 +26,59 @@ function isChildrenExpression(node: Node | undefined) {
   );
 }
 
+const WRAPPERS = new Set([
+  "ChainExpression",
+  "JSXExpressionContainer",
+  "ParenthesizedExpression",
+  "TSAsExpression",
+  "TSNonNullExpression",
+  "TSSatisfiesExpression",
+  "TSTypeAssertion",
+]);
+
+const UNKNOWN = new Set(["CallExpression", "Identifier", "MemberExpression"]);
+
+function isComponent(element: Node) {
+  const name = element.openingElement
+    ? elementOf(element.openingElement)
+    : undefined;
+  const first = elementName(name)[0];
+  return (
+    name?.type === "JSXMemberExpression" ||
+    (first !== undefined && first !== first.toLowerCase())
+  );
+}
+
+function couldRenderPart(
+  node: (Node & { operator?: string }) | undefined,
+): boolean {
+  if (!node) {
+    return false;
+  }
+  if (UNKNOWN.has(node.type)) {
+    return true;
+  }
+  if (WRAPPERS.has(node.type)) {
+    return couldRenderPart(node.expression);
+  }
+  if (node.type === "JSXElement") {
+    return isComponent(node);
+  }
+  if (node.type === "JSXFragment") {
+    return (node.children ?? []).some(couldRenderPart);
+  }
+  if (node.type === "LogicalExpression") {
+    return (
+      (node.operator !== "&&" && couldRenderPart(node.left)) ||
+      couldRenderPart(node.right)
+    );
+  }
+  if (node.type === "ConditionalExpression") {
+    return couldRenderPart(node.consequent) || couldRenderPart(node.alternate);
+  }
+  return false;
+}
+
 export const completeComposition = ratcheted(
   {
     parts: option<Record<string, Part[]>>({
@@ -103,8 +156,7 @@ export const completeComposition = ratcheted(
           if (
             isChildrenExpression(node.expression) ||
             (node.parent === composition.node &&
-              (node.expression?.type === "Identifier" ||
-                node.expression?.type === "MemberExpression"))
+              couldRenderPart(node.expression))
           ) {
             composition.opaque = true;
           }
