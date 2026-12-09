@@ -35,11 +35,11 @@ CI runs all five on every pull request and on `main`.
 
 - `src/plugin.ts` registers every rule under its file name. A test fails when a file in `src/rules/` is not registered.
 - `src/rules/<rule>.ts` holds one rule and `src/rules/<rule>.test.ts` its tests.
-- `src/code.ts` registers the rules of the `outtrue` plugin, which live in `src/code/<rule>.ts` with their tests beside them. The same tests cover its registration and its `code-recommended` and `code-all` configs. In the test helpers a rule of this plugin is named with its plugin, `lint("outtrue/no-comments", ...)`.
+- `src/code.ts` registers the rules of the `outtrue` plugin, which live in `src/code/<rule>.ts` with their tests beside them. The same tests cover its registration and its `code-recommended`, `code-strict` and `code-all` configs. In the test helpers a rule of this plugin is named with its plugin, `lint("outtrue/no-comments", ...)`.
 - `src/lib/elements.ts` reads JSX attributes and the classes written on one element. `writtenClasses` returns `null` when a class may come from somewhere it cannot see, and a rule that gets `null` reports nothing.
 - `src/lib/ratchet.ts` exports `ratcheted`, which every rule is built with. It adds the `baseline` option, fills `primitives`, `alias` and `functions` from `settings["design-system"]`, resolves folders from the nearest `package.json` and reports a primitives folder that does not exist. `src/lib/directives.ts` tells it which reports a disable comment silences in the linter it runs in. Oxlint reads `oxlint-disable` and `eslint-disable`, ESLint only `eslint-disable`.
 - `src/lib/classes.ts` finds class strings in `className` and `class`, in `cn`, `cva`, `clsx` and `twMerge` calls and in module constants, and splits a class into its variant and utility. `src/lib/ast.ts` has the node helpers and `src/lib/paths.ts` the import and folder ones.
-- `configs/` holds `base`, `recommended` and `all` for `design-system`, and `code-recommended` and `code-all` for `outtrue`. A test fails when `all.json` or `code-all.json` does not turn on every rule of its plugin.
+- `configs/` holds `base`, `recommended` and `all` for `design-system`, and `code-recommended`, `code-strict` and `code-all` for `outtrue`. `code-strict` holds the rules that ask for a change of habit and is extended beside `code-recommended`. A test fails when `all.json` or `code-all.json` does not turn on every rule of its plugin.
 - `src/lib/baseline.ts` exports `withBaseline`, the helper for `oxlint.config.ts` that `src/plugin.ts` re-exports.
 - `baseline.mjs` is the `outtrue-baseline` binary, which turns Oxlint's JSON output into the per-file counts the `baseline` option takes.
 - `OPTIONS.md` documents every option. `README.md` lists every rule in one line each.
@@ -51,7 +51,7 @@ CI runs all five on every pull request and on `main`.
 1. Write `src/rules/<rule>.ts` with `ratcheted`. A rule that tells primitives apart takes a `primitives` option, which the shared setting then fills.
 2. Write `src/rules/<rule>.test.ts` with `lint` from `rule.test-utils.ts`. Cover what it reports, what it must leave alone and each option.
 3. Register it in `src/plugin.ts` and add it to `configs/all.json`. Add it to `recommended.json` only when it is safe on a codebase that has never seen it.
-4. A rule that is not about a design system goes in `src/code/` and `src/code.ts`, with `code-all.json` and `code-recommended.json` in place of the configs above.
+4. A rule that is not about a design system goes in `src/code/` and `src/code.ts`, with `code-all.json` and `code-recommended.json` in place of the configs above, or `code-strict.json` when the rule is sound but opinionated.
 5. Add its line to the list in `README.md`, its options to the table in `OPTIONS.md` and an entry under Unreleased in `CHANGELOG.md`. Update the rule counts in `README.md`.
 
 ## Releasing

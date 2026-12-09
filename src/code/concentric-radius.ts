@@ -76,6 +76,8 @@ const SPREAD =
 
 const BORDER = /^border(?:-(\d+))?$/;
 
+const WIDEST_PADDING = 8;
+
 function only(tokens: string[], pattern: RegExp) {
   const matches = tokens.filter((token) => pattern.test(utilityOf(token)));
   const [token] = matches;
@@ -170,6 +172,7 @@ export const concentricRadius = ratcheted<{
           !Number.isFinite(expected) ||
           !Number.isFinite(written) ||
           padding <= 0 ||
+          padding > WIDEST_PADDING ||
           expected <= 0 ||
           written === expected ||
           written === outer - padding

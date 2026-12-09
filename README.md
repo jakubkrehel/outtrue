@@ -113,7 +113,7 @@ Every rule has options for your folders, names and exceptions. They are in [OPTI
 
 ## Rules outside the design system
 
-A second plugin, `outtrue`, holds forty-six rules for comments, imports, motion, accessibility, type, Next.js and copy. It is loaded from `outtrue/code` and its rules are `outtrue/<rule>`, so you turn it on separately from the design-system rules, or on its own:
+A second plugin, `outtrue`, holds fifty-one rules for comments, imports, motion, accessibility, type, layout, Next.js and copy. It is loaded from `outtrue/code` and its rules are `outtrue/<rule>`, so you turn it on separately from the design-system rules, or on its own:
 
 ```json
 {
@@ -124,7 +124,7 @@ A second plugin, `outtrue`, holds forty-six rules for comments, imports, motion,
 }
 ```
 
-`code-recommended` has the twenty-one rules that are safe on a codebase that has never seen them. They report code that does nothing, is not announced or animates layout, such as `valid-transition-list`, `no-dead-variants` and `dialog-needs-name`. `code-all` turns on all forty-six. To pick single rules, register the plugin and name them:
+`code-recommended` has the nineteen rules that are safe on a codebase that has never seen them. They report code that does nothing or is not announced, such as `valid-transition-list`, `no-dead-variants` and `dialog-needs-name`. `code-strict` has seven more for accessibility, type and layout that ask for a change of habit, such as `min-hit-area` and `logical-properties`. Extend it beside `code-recommended`. `code-all` turns on all fifty-one. To pick single rules, register the plugin and name them:
 
 ```json
 {
@@ -139,11 +139,10 @@ Current list of rules:
 - `disable-needs-reason`: an `oxlint-disable` or `eslint-disable` comment with no `-- reason`.
 - `valid-transition-list`: a `transition-[...]` or `will-change-[...]` list that writes no CSS, such as `transition-[transform, colors]`.
 - `no-transition-all`: `transition-all`, with the class that covers what changes.
-- `no-layout-animation`: a layout property in a transition or `will-change` list, such as `transition-[height]`. With `motion` on, in Motion props too.
 - `scoped-imports`: a module imported outside the files it is allowed in, such as a service-role database client.
 - `restricted-classes`: a class or variant the project does not write, with its replacement, such as `hover:` for `hover-hover:hover:`.
 - `spring-tokens`: `type: "spring"` written inline instead of imported from the motion tokens.
-- `concentric-radius`: a rounded element inside a padded, rounded one whose radius is not the outer radius less the padding.
+- `concentric-radius`: a rounded element inside a padded, rounded one whose radius is not the outer radius less the padding, when the padding is 8px or less.
 - `cross-fade-will-change`: an icon swapped inside `AnimatePresence` without `will-change-transform`.
 - `dev-only-imports`: a dev tool imported statically, or a dev-only route with no production guard.
 - `sized-next-image`: a `next/image` with `fill` and no `sizes`, or a `width` far above the size it renders at.
@@ -152,7 +151,6 @@ Current list of rules:
 - `no-zoom-lock`: `maximumScale: 1` or `userScalable: false` in a viewport.
 - `explicit-date-locale`: `toLocaleDateString()` or `toLocaleTimeString()` with no arguments.
 - `no-layout-id-enter-exit`: `initial` or `exit` on an element with `layoutId`.
-- `no-dynamic-layout`: `cookies()`, `headers()` or `draftMode()` called in a `layout` file.
 - `no-link-in-button-part`: a Base UI `Close` part rendered as a link.
 - `no-paste-block`: an `onPaste` handler that only calls `preventDefault()`.
 - `aria-label-needs-role`: `aria-label` or `aria-labelledby` on a `div` or `span` with no `role`.
@@ -181,6 +179,13 @@ Current list of rules:
 - `while-drag-needs-drag`: `whileDrag` on an element with no `drag`.
 - `no-measure-on-animated`: a `useMeasure` ref on the element whose height or width is set from that measurement.
 - `lazy-motion-features`: `layout`, `layoutId` or `drag` on an `m` element where `LazyMotion` loads `domAnimation`.
+- `min-hit-area`: a button or link sized under 24px, such as `size-4`, with no padding and no `after:` hit area.
+- `input-autocomplete`: an email, password or phone `input` with no `autoComplete`.
+- `stable-live-region`: a `role="status"` or `aria-live="polite"` region rendered by a condition, such as `{message && <div role="status">}`.
+- `descriptive-link-text`: a link whose whole text is `Click here`, `here`, `Learn more`, `Read more` or `More`.
+- `input-16px-on-mobile`: an `input`, `textarea` or `select` under 16px on small screens, such as `text-sm`, which makes iOS Safari zoom the page.
+- `antialiased-on-root`: `antialiased` on anything but `<html>` or `<body>`.
+- `logical-properties`: a class that names a physical side, such as `ml-4` or `text-left`. `oxlint --fix` writes `ms-4` and `text-start`.
 
 `scoped-imports`, `restricted-classes`, `spring-tokens`, `copy-terms` and `dev-only-imports` report nothing until they are given the project's names. Their options are in [OPTIONS.md](OPTIONS.md#the-outtrue-plugin).
 
@@ -213,7 +218,7 @@ export default defineConfig({
 
 Register the plugin as `design-system`. The rule ids in the shipped configs, the ids in disable comments and the `settings` key all use that name. Take `rules` from `outtrue.configs.base`, `outtrue.configs.recommended` or `outtrue.configs.all`. They are typed, so the config needs no cast. The options and `settings["design-system"]` are the ones in [OPTIONS.md](OPTIONS.md), and `eslint --fix` writes the same fixes.
 
-The second plugin is the default export of `outtrue/code`. Register it as `outtrue` and take `rules` from its `configs.recommended` or `configs.all`:
+The second plugin is the default export of `outtrue/code`. Register it as `outtrue` and take `rules` from its `configs.recommended`, `configs.strict` or `configs.all`:
 
 ```js
 import code from "outtrue/code";

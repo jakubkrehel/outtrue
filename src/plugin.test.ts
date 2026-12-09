@@ -47,6 +47,7 @@ const configs = {
   base: plugin.configs.base,
   "code-all": code.configs.all,
   "code-recommended": code.configs.recommended,
+  "code-strict": code.configs.strict,
   recommended: plugin.configs.recommended,
 };
 

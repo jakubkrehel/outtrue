@@ -199,3 +199,19 @@ export function holders(opening: Node) {
 export function describe(opening: Node) {
   return `<${elementName(elementOf(opening))}>`;
 }
+
+export function writtenText(element: Node) {
+  const parts: string[] = [];
+  for (const child of element.children ?? []) {
+    const held =
+      child.type === "JSXExpressionContainer" ? child.expression : child;
+    if (
+      (held?.type !== "JSXText" && held?.type !== "Literal") ||
+      typeof held.value !== "string"
+    ) {
+      return null;
+    }
+    parts.push(held.value);
+  }
+  return parts.join("").replaceAll(/\s+/g, " ").trim();
+}

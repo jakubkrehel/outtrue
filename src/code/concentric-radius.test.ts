@@ -43,6 +43,7 @@ test("stays quiet when it cannot tell the child sits in the corner", () => {
         '<div className="rounded-2xl p-1"><div className="rounded-lg md:rounded-xl" /></div>',
         '<div className="rounded-full p-1"><div className="rounded-full" /></div>',
         '<div className="rounded-lg p-4"><div className="rounded-md" /></div>',
+        '<div className="rounded-3xl p-3"><div className="rounded-md" /></div>',
         '<div className="rounded-2xl p-1"><div className={children} /></div>',
         '<div className="rounded-2xl p-1">{children}<div className="rounded-lg" /></div>',
         '<div className="rounded-card p-1"><div className="rounded-lg" /></div>',

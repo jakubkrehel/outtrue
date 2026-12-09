@@ -16,7 +16,6 @@
     "outtrue/no-dead-variants": "error",
     "outtrue/no-double-disabled": "error",
     "outtrue/no-hidden-live-region": "error",
-    "outtrue/no-layout-animation": "error",
     "outtrue/no-link-in-button-part": "error",
     "outtrue/no-measure-on-animated": "error",
     "outtrue/no-number-input-for-codes": "error",
