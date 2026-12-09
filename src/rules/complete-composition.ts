@@ -18,6 +18,14 @@ interface Composition {
   opening: Node;
 }
 
+const OPAQUE_EXPRESSIONS = new Set<string | undefined>([
+  "Identifier",
+  "MemberExpression",
+  "LogicalExpression",
+  "ConditionalExpression",
+  "CallExpression",
+]);
+
 function isChildrenExpression(node: Node | undefined) {
   return (
     (node?.type === "Identifier" && nameOf(node) === "children") ||
@@ -105,8 +113,7 @@ export const completeComposition = ratcheted<{
           if (
             isChildrenExpression(node.expression) ||
             (node.parent === composition.node &&
-              (node.expression?.type === "Identifier" ||
-                node.expression?.type === "MemberExpression"))
+              OPAQUE_EXPRESSIONS.has(node.expression?.type))
           ) {
             composition.opaque = true;
           }

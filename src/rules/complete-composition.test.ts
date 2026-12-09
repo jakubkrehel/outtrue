@@ -56,3 +56,19 @@ test("skips a component that is not imported from the primitives", () => {
 
   expect(result["src/app/page.tsx"]).toHaveLength(0);
 });
+
+test.each([
+  ["a condition", "{open && <DialogBody />}"],
+  ["a ternary", "{open ? <DialogBody /> : null}"],
+  ["a call", "{renderBody()}"],
+])("skips a composition whose child is %s", (_, child) => {
+  const result = lint(
+    "complete-composition",
+    {
+      "src/app/page.tsx": `import { Dialog } from "@/design-system/components/dialog";\nimport { DialogBody } from "./dialog-body";\nconst renderBody = () => <DialogBody />;\nexport default function Fixture({ open }: { open: boolean }) {\n  return <Dialog>${child}</Dialog>;\n}\n`,
+    },
+    { parts: { Dialog: ["DialogTitle"] } },
+  );
+
+  expect(result["src/app/page.tsx"]).toHaveLength(0);
+});
