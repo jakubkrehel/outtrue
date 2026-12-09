@@ -1,9 +1,4 @@
-import {
-  attributeName,
-  isClassAttribute,
-  type Node,
-  valueNode,
-} from "../lib/ast.ts";
+import { type Node, valueNode } from "../lib/ast.ts";
 import {
   CLASS_FUNCTIONS,
   classSites,
@@ -14,6 +9,7 @@ import {
   variantOf,
 } from "../lib/classes.ts";
 import { ratcheted } from "../lib/ratchet.ts";
+import { wholeValue } from "../lib/template.ts";
 
 const COLOR =
   /^(?:#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})|(?:rgba?|hsla?|oklch|oklab|lab|lch|color)\(.+\))$/i;
@@ -201,8 +197,9 @@ export const noRawValues = ratcheted<{
       text: textAttributes = TEXT_ATTRIBUTES,
     },
     report,
+    { template },
   ) => {
-    const sites = classSites(functions, (strings) => {
+    const sites = classSites(template, functions, (strings) => {
       for (const string of strings) {
         for (const token of tokensOf(string.text)) {
           const found = rawValue(token, spacing);
@@ -218,42 +215,45 @@ export const noRawValues = ratcheted<{
         }
       }
     });
-    const reportColor = (node: Node | undefined, paints = true) => {
-      if (
-        node?.type === "Literal" &&
-        typeof node.value === "string" &&
-        COLOR.test(node.value) &&
-        (paints || !NUMBER_SIGN.test(node.value))
-      ) {
+    const reportColor = (text: string, node: Node, paints = true) => {
+      if (COLOR.test(text) && (paints || !NUMBER_SIGN.test(text))) {
         report({
-          message: `${node.value} is a hardcoded color. Use a color token: a class, currentColor or a CSS variable.`,
+          message: `${text} is a hardcoded color. Use a color token: a class, currentColor or a CSS variable.`,
           node,
         });
       }
     };
-    return {
-      ...sites,
-      JSXAttribute(node: Node) {
-        sites["JSXAttribute"]?.(node);
-        const name = attributeName(node);
-
-        if (
-          name === null ||
-          isClassAttribute(node) ||
-          REFERENCE_ATTRIBUTES.has(name) ||
-          textAttributes.includes(name)
-        ) {
-          return;
-        }
-        const value = valueNode(node);
-        reportColor(value, COLOR_ATTRIBUTES.has(name));
-        const style = value?.expression;
-        if (name === "style" && style?.type === "ObjectExpression") {
-          for (const property of style.properties ?? []) {
-            reportColor(valueNode(property));
+    return template.visitor(
+      {
+        prop(prop) {
+          const { isClass, name } = prop;
+          if (
+            name === null ||
+            isClass ||
+            REFERENCE_ATTRIBUTES.has(name) ||
+            textAttributes.includes(name)
+          ) {
+            return;
           }
-        }
+          const value = wholeValue(prop);
+          if (value?.kind === "text") {
+            reportColor(value.text, value.node, COLOR_ATTRIBUTES.has(name));
+          }
+          if (
+            name === "style" &&
+            value?.kind === "expression" &&
+            value.node.type === "ObjectExpression"
+          ) {
+            for (const property of value.node.properties ?? []) {
+              const held = valueNode(property);
+              if (held?.type === "Literal" && typeof held.value === "string") {
+                reportColor(held.value, held);
+              }
+            }
+          }
+        },
       },
-    };
+      sites,
+    );
   },
 );

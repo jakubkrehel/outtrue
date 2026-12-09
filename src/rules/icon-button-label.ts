@@ -1,44 +1,37 @@
-import {
-  attributeName,
-  cookedOf,
-  elementName,
-  elementOf,
-  type Node,
-  rootOf,
-  stringAttribute,
-  valueNode,
-} from "../lib/ast.ts";
+import { cookedOf } from "../lib/ast.ts";
 import { importedFrom } from "../lib/paths.ts";
 import { ratcheted } from "../lib/ratchet.ts";
+import {
+  type TemplateElement,
+  textProp,
+  type ValuePart,
+  wholeValue,
+} from "../lib/template.ts";
 
 const INTERACTIVE = new Set(["a", "button", "summary"]);
 
-function isSilent(opening: Node) {
-  const hidden = (opening.attributes ?? []).find(
-    (attribute) => attributeName(attribute) === "aria-hidden",
-  );
+function isSilent(element: TemplateElement) {
+  const hidden = element.props.find((prop) => prop.name === "aria-hidden");
   if (hidden) {
-    const held = valueNode(hidden);
-    const value =
-      held?.type === "JSXExpressionContainer" ? held.expression : held;
+    const value = wholeValue(hidden);
     const exposed =
-      value?.type === "Literal" &&
-      (value.value === false || value.value === "false");
+      value?.kind === "text"
+        ? value.text === "false"
+        : value?.node.type === "Literal" &&
+          (value.node.value === false || value.node.value === "false");
     if (!exposed) {
       return true;
     }
   }
-  const as = stringAttribute(opening, "as");
+  const as = textProp(element, "as");
   return typeof as === "string" && !INTERACTIVE.has(as);
 }
 
-function isEmpty(attribute: Node) {
-  const held = valueNode(attribute);
-  const value =
-    held?.type === "JSXExpressionContainer" ? held.expression : held;
-  if (value === undefined || value === null) {
-    return true;
+function isBlank(part: ValuePart) {
+  if (part.kind === "text") {
+    return part.text.trim() === "";
   }
+  const value = part.node;
   if (value.type === "Literal") {
     return typeof value.value !== "string" || value.value.trim() === "";
   }
@@ -79,58 +72,50 @@ export const iconButtonLabel = ratcheted<{
       ],
     },
     report,
-    { alias },
+    { alias, template },
   ) => {
     const icon = new RegExp(icons);
     const { collect, sources } = importedFrom(libraries, file, alias);
-    const isIcon = (element: Node | undefined) =>
-      icon.test(elementName(element)) || sources.has(rootOf(element) ?? "");
-    return {
-      ImportDeclaration: collect,
-      JSXElement(node: Node) {
-        const opening = node.openingElement;
-        const name = opening ? elementName(elementOf(opening)) : "";
-        if (!(opening && components.includes(name)) || isSilent(opening)) {
-          return;
-        }
-        const attributes = opening.attributes ?? [];
-        const given = attributes.filter((attribute) =>
-          labels.includes(attributeName(attribute) ?? ""),
-        );
-        if (
-          attributes.some(
-            (attribute) => attribute.type === "JSXSpreadAttribute",
-          ) ||
-          given.some((attribute) => !isEmpty(attribute))
-        ) {
-          return;
-        }
-        const content = (node.children ?? []).filter(
-          (child) =>
-            !(
-              child.type === "JSXText" &&
-              typeof child.value === "string" &&
-              child.value.trim() === ""
-            ),
-        );
-        const iconOnly =
-          content.length > 0 &&
-          content.every(
-            (child) =>
-              child.type === "JSXElement" &&
-              child.openingElement !== undefined &&
-              isIcon(elementOf(child.openingElement)),
+    const isIcon = (element: TemplateElement) =>
+      icon.test(element.name) || sources.has(element.root ?? "");
+    return template.visitor(
+      {
+        element(element) {
+          const { name } = element;
+          if (!components.includes(name) || isSilent(element)) {
+            return;
+          }
+          const given = element.props.filter((prop) =>
+            labels.includes(prop.name ?? ""),
           );
-        if (iconOnly) {
-          report({
-            message:
-              given.length > 0
-                ? `<${name}> holds only an icon and its ${attributeName(given[0]) ?? "label"} is empty, so a screen reader has nothing to announce. Write the action in the aria-label.`
-                : `<${name}> holds only an icon, so a screen reader has nothing to announce. Add an aria-label that names the action.`,
-            node: opening,
-          });
-        }
+          if (
+            element.spread ||
+            given.some((prop) => !prop.value.every(isBlank))
+          ) {
+            return;
+          }
+          const content = element
+            .children()
+            .filter(
+              (child) => !(child.kind === "text" && child.text.trim() === ""),
+            );
+          const iconOnly =
+            content.length > 0 &&
+            content.every(
+              (child) => child.kind === "element" && isIcon(child.element),
+            );
+          if (iconOnly) {
+            report({
+              message:
+                given.length > 0
+                  ? `<${name}> holds only an icon and its ${given[0]?.name ?? "label"} is empty, so a screen reader has nothing to announce. Write the action in the aria-label.`
+                  : `<${name}> holds only an icon, so a screen reader has nothing to announce. Add an aria-label that names the action.`,
+              node: element.node,
+            });
+          }
+        },
       },
-    };
+      { ImportDeclaration: collect },
+    );
   },
 );

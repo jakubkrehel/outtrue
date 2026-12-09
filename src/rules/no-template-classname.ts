@@ -1,6 +1,6 @@
-import { attributeName, valueNode } from "../lib/ast.ts";
 import { CLASS_FUNCTIONS, classSites } from "../lib/classes.ts";
 import { ratcheted } from "../lib/ratchet.ts";
+import { wholeValue } from "../lib/template.ts";
 
 export const noTemplateClassname = ratcheted<{
   compose?: string;
@@ -10,17 +10,23 @@ export const noTemplateClassname = ratcheted<{
     compose: { type: "string" },
     functions: { items: { type: "string" }, type: "array" },
   },
-  (_file, { compose = "cn", functions = CLASS_FUNCTIONS }, report) =>
-    classSites(functions, (_strings, attribute) => {
-      const expression = valueNode(attribute)?.expression;
+  (
+    _file,
+    { compose = "cn", functions = CLASS_FUNCTIONS },
+    report,
+    { template },
+  ) =>
+    classSites(template, functions, (_strings, prop) => {
+      const value = prop && wholeValue(prop);
       if (
-        attribute &&
-        expression?.type === "TemplateLiteral" &&
-        (expression.expressions ?? []).length > 0
+        prop &&
+        value?.kind === "expression" &&
+        value.node.type === "TemplateLiteral" &&
+        (value.node.expressions ?? []).length > 0
       ) {
         report({
-          message: `${attributeName(attribute)} is built with a template literal. Compose classes with ${compose}().`,
-          node: attribute,
+          message: `${prop.name} is built with a template literal. Compose classes with ${compose}().`,
+          node: prop.node,
         });
       }
     }),
