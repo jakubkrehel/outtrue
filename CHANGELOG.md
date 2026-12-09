@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.8.0
+
+2026-12-10
 
 - Added a second plugin, `outtrue`, for rules outside the design system. Load it from `outtrue/code` and name its rules `outtrue/<rule>`, or extend `configs/code-recommended.json` or `configs/code-all.json`. The design-system rules and configs are unchanged.
 - Added `outtrue/no-comments`, `outtrue/disable-needs-reason`, `outtrue/valid-transition-list`, `outtrue/no-transition-all`, `outtrue/scoped-imports`, `outtrue/restricted-classes`, `outtrue/spring-tokens`, `outtrue/concentric-radius`, `outtrue/cross-fade-will-change`, `outtrue/dev-only-imports`, `outtrue/sized-next-image`, `outtrue/touch-action-on-drag`, `outtrue/copy-terms`, `outtrue/no-zoom-lock`, `outtrue/explicit-date-locale`, `outtrue/no-layout-id-enter-exit` and `outtrue/no-link-in-button-part`.
