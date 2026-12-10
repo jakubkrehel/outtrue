@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `outtrue/concentric-radius` reports the first child of a `flex` or `grid` parent, which sits in the top left corner whatever its size and whatever follows it. It reads the padding of each side, so `py-1 pl-1` counts the same as `p-1`, and under `items-center` it works out the space above the child from the `h-*` of the two. It used to report only an only child with no size inside a uniform `p-*`.
+- `outtrue/concentric-radius` reports a sized first child that sits further from one edge of its corner than the other, such as a `size-8` tile in a `h-10 py-1 pl-1.5` row, which is 6px from the left and 4px from the top. No radius is concentric with both, and the message names the padding that evens it out.
+
 ## 0.8.1
 
 2026-12-10

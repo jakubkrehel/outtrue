@@ -142,7 +142,7 @@ Current list of rules:
 - `scoped-imports`: a module imported outside the files it is allowed in, such as a service-role database client.
 - `restricted-classes`: a class or variant the project does not write, with its replacement, such as `hover:` for `hover-hover:hover:`.
 - `spring-tokens`: `type: "spring"` written inline instead of imported from the motion tokens.
-- `concentric-radius`: a rounded element inside a padded, rounded one whose radius is not the outer radius less the padding, when the padding is 8px or less.
+- `concentric-radius`: a rounded element inside a padded, rounded one whose radius is not the outer radius less the padding, when the padding is 8px or less. Also a sized first child that sits further from one edge of its corner than the other.
 - `cross-fade-will-change`: an icon swapped inside `AnimatePresence` without `will-change-transform`.
 - `dev-only-imports`: a dev tool imported statically, or a dev-only route with no production guard.
 - `sized-next-image`: a `next/image` with `fill` and no `sizes`, or a `width` far above the size it renders at.
