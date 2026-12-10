@@ -1,6 +1,10 @@
 import { elementName, elementOf, type Node, type Visitor } from "../lib/ast.ts";
 import { CLASS_FUNCTIONS, utilityOf, variantsOf } from "../lib/classes.ts";
-import { certainClasses, childElements } from "../lib/elements.ts";
+import {
+  certainClasses,
+  childElements,
+  writtenClasses,
+} from "../lib/elements.ts";
 import { list, number } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 import { themed } from "../lib/theme.ts";
@@ -69,6 +73,10 @@ const REVERSED = /^(?:flex-(?:row|col|wrap)-reverse|grid-flow-.+)$/;
 
 const OFF_CORNER =
   /^(?:m[xytrblse]?-.+|absolute|fixed|sticky|self-.+|justify-self-.+|place-self-.+|order-.+|(?:col|row)-(?:start|end|span)-.+)$/;
+
+const PLACED = /^(?:order-.+|(?:col|row)-(?:start|end|span)-.+)$/;
+
+const BOUNDED = /^(?:min|max)-h-.+$/;
 
 const SIDES: Record<string, ("bottom" | "left" | "top")[]> = {
   p: ["top", "bottom", "left"],
@@ -172,6 +180,7 @@ export const concentricRadius = ratcheted(
         : `[${length}px]`;
     const corner = (
       inner: Node,
+      siblings: Node[],
       outside: string[],
       inside: string[],
       rounded: string,
@@ -185,7 +194,13 @@ export const concentricRadius = ratcheted(
         !(flex || plain(outside, GRID)) ||
         !sides ||
         any(outside, REVERSED) ||
-        any(inside, OFF_CORNER)
+        any(inside, OFF_CORNER) ||
+        siblings.some((sibling) => {
+          const written = sibling.openingElement
+            ? writtenClasses(sibling.openingElement, functions)
+            : [];
+          return !written || any(written, PLACED);
+        })
       ) {
         return;
       }
@@ -195,7 +210,9 @@ export const concentricRadius = ratcheted(
           !flex ||
           spread.length > 1 ||
           spread[0] !== "items-center" ||
-          any(outside, /^flex-col$/)
+          any(outside, /^flex-col$/) ||
+          any(outside, BOUNDED) ||
+          any(inside, BOUNDED)
         ) {
           return;
         }
@@ -275,7 +292,15 @@ export const concentricRadius = ratcheted(
           outside.some((token) => SPREAD.test(utilityOf(token))) ||
           inside.some((token) => OFF_EDGE.test(utilityOf(token)))
         ) {
-          corner(inner, outside, inside, rounded, nested, edge);
+          corner(
+            inner,
+            children?.slice(1) ?? [],
+            outside,
+            inside,
+            rounded,
+            nested,
+            edge,
+          );
           return;
         }
         const outer = radiusOf(rounded);

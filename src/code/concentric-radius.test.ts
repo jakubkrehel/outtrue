@@ -156,6 +156,12 @@ test("stays quiet when it cannot place the first child in the corner", () => {
         '<div className="flex h-12 items-center rounded-xl px-4"><div className="size-8 rounded-md" /><span>Name</span></div>',
         '<div className="flex rounded-2xl p-1">Name<div className="size-8 rounded-md" /></div>',
         '<div className="flex rounded-full p-1"><div className="size-8 rounded-full" /><span>Name</span></div>',
+        '<div className="flex rounded-2xl p-2"><div className="-mt-1 -ml-1 size-8 rounded-xl" /><span>Name</span></div>',
+        '<div className="flex h-10 min-h-12 items-center rounded-2xl py-1 pl-2"><div className="size-8 rounded-lg" /><span>Name</span></div>',
+        '<div className="flex h-10 items-center rounded-2xl py-1 pl-2"><div className="size-8 max-h-6 rounded-lg" /><span>Name</span></div>',
+        '<div className="flex rounded-2xl p-1"><div className="size-8 rounded-md" /><span className="order-first">Name</span></div>',
+        '<div className="flex rounded-2xl p-1"><div className="size-8 rounded-md" /><span className={cn("-order-1", children)}>Name</span></div>',
+        '<div className="grid rounded-2xl p-1"><div className="size-8 rounded-md" /><span className="col-start-1 row-start-1">Name</span></div>',
       ].join("\n      "),
     ),
   });
