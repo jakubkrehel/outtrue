@@ -69,3 +69,32 @@ test("reads the radius scale from the theme and skips a step it cannot resolve",
     "rounded-lg on <div> is not concentric with rounded-card p-1 around it. The outer radius is 20px and the padding 4px, so the inner radius is 16px: rounded-2xl.",
   ]);
 });
+
+test("reads a theme radius written in steps of the spacing scale", () => {
+  const result = lint(rule, {
+    "src/app/globals.css":
+      "@theme {\n  --radius-md: --spacing(1.5);\n  --radius-lg: calc(var(--spacing) * 2);\n  --radius-xl: --spacing(2.5);\n}\n",
+    "src/app/page.tsx": page(
+      '<div className="rounded-xl p-1"><div className="rounded-xl" /></div>\n      <div className="rounded-xl p-1"><div className="rounded-md" /></div>\n      <div className="rounded-lg p-0.5"><div className="rounded-lg" /></div>',
+    ),
+  });
+
+  expect(result["src/app/page.tsx"]).toStrictEqual([
+    "rounded-xl on <div> is not concentric with rounded-xl p-1 around it. The outer radius is 10px and the padding 4px, so the inner radius is 6px: rounded-md.",
+    "rounded-lg on <div> is not concentric with rounded-lg p-0.5 around it. The outer radius is 8px and the padding 2px, so the inner radius is 6px: rounded-md.",
+  ]);
+});
+
+test("counts those steps in the theme's own spacing", () => {
+  const result = lint(rule, {
+    "src/app/globals.css":
+      "@theme {\n  --spacing: 0.5rem;\n  --radius-lg: --spacing(1);\n  --radius-xl: --spacing(2);\n}\n",
+    "src/app/page.tsx": page(
+      '<div className="rounded-xl p-1"><div className="rounded-xl" /></div>',
+    ),
+  });
+
+  expect(result["src/app/page.tsx"]).toStrictEqual([
+    "rounded-xl on <div> is not concentric with rounded-xl p-1 around it. The outer radius is 16px and the padding 8px, so the inner radius is 8px: rounded-lg.",
+  ]);
+});

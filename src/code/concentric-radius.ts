@@ -23,18 +23,28 @@ const THEME_RADIUS = /--radius-([\w-]+)\s*:\s*([^;]+);/g;
 
 const THEME_SPACING = /--spacing\s*:\s*([^;]+);/;
 
+const SPACING_STEPS =
+  /^(?:--spacing\(\s*(\d*\.?\d+)\s*\)|calc\(\s*var\(--spacing\)\s*\*\s*(\d*\.?\d+)\s*\))$/;
+
 const scaleOf = themed((sheets, spacing: number) => {
-  const scale = { radii: { ...RADII }, step: spacing };
+  const written: Record<string, string> = {};
+  let step = spacing;
   for (const css of sheets) {
     for (const [, name = "", value = ""] of css.matchAll(THEME_RADIUS)) {
-      scale.radii[name] = pixels(value.trim());
+      written[name] = value.trim();
     }
-    const [, step] = THEME_SPACING.exec(css) ?? [];
-    if (step !== undefined) {
-      scale.step = pixels(step.trim());
+    const [, themeStep] = THEME_SPACING.exec(css) ?? [];
+    if (themeStep !== undefined) {
+      step = pixels(themeStep.trim());
     }
   }
-  return scale;
+  const radii = { ...RADII };
+  for (const [name, value] of Object.entries(written)) {
+    const [, called, multiplied] = SPACING_STEPS.exec(value) ?? [];
+    const steps = called ?? multiplied;
+    radii[name] = steps === undefined ? pixels(value) : Number(steps) * step;
+  }
+  return { radii, step };
 });
 
 const ROUNDED = /^rounded(?:-(.+))?$/;
