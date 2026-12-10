@@ -38,6 +38,8 @@ const WRAPPERS = new Set([
 
 const UNKNOWN = new Set(["CallExpression", "Identifier", "MemberExpression"]);
 
+const EMPTY = new Set(["Infinity", "NaN", "undefined"]);
+
 function isComponent(element: Node) {
   const name = element.openingElement
     ? elementOf(element.openingElement)
@@ -49,10 +51,11 @@ function isComponent(element: Node) {
   );
 }
 
-function couldRenderPart(
-  node: (Node & { operator?: string }) | undefined,
-): boolean {
+function couldRenderPart(node: Node | null | undefined): boolean {
   if (!node) {
+    return false;
+  }
+  if (node.type === "Identifier" && EMPTY.has(nameOf(node) ?? "")) {
     return false;
   }
   if (UNKNOWN.has(node.type)) {
@@ -66,6 +69,9 @@ function couldRenderPart(
   }
   if (node.type === "JSXFragment") {
     return (node.children ?? []).some(couldRenderPart);
+  }
+  if (node.type === "ArrayExpression") {
+    return (node.elements ?? []).some(couldRenderPart);
   }
   if (node.type === "LogicalExpression") {
     return (
@@ -158,6 +164,13 @@ export const completeComposition = ratcheted(
             (node.parent === composition.node &&
               couldRenderPart(node.expression))
           ) {
+            composition.opaque = true;
+          }
+        }
+      },
+      JSXFragment(node: Node) {
+        for (const composition of open) {
+          if (node.parent === composition.node && couldRenderPart(node)) {
             composition.opaque = true;
           }
         }

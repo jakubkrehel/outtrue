@@ -156,8 +156,12 @@ listed is optional. A nested list means any one of them is enough:
 
 `DialogTitle` is left out, so a dialog without one passes. The rule only
 checks components imported from the primitives. It skips an element that
-spreads props, renders `{children}` or has another component as a direct
-child, since a part may come from there.
+spreads props, renders `{children}` or has a direct child that could render
+a part, since a part may come from there. That child is another component
+or an expression such as a variable, a call or a component, also behind
+`&&`, `||`, `??` and `?:` and inside arrays and fragments. An expression
+that can only be a string, a number, `null`, `undefined` or plain HTML
+still reports.
 
 Parts written with dot notation are keyed the same way: `"Accordion.Root": ["Accordion.Item", "Accordion.Trigger", "Accordion.Panel"]`.
 

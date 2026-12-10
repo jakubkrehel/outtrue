@@ -49,6 +49,10 @@ test.each([
   ["a part in a ternary", "{open ? <DialogBody /> : null}"],
   ["a call", "{renderBody()}"],
   ["a part behind ??", "{body ?? <DialogBody />}"],
+  ["a part in an array", "{[<DialogBody />]}"],
+  ["a part in an array with a hole", "{[, <DialogBody />]}"],
+  ["a part in a bare fragment", "<><DialogBody /></>"],
+  ["a variable in a bare fragment", "<>{body}</>"],
 ])("skips a child expression that could render a part: %s", (_, child) => {
   const result = lint(
     "complete-composition",
@@ -63,6 +67,14 @@ test.each([
   ["a string behind &&", '{open && "hi"}'],
   ["an HTML element in a ternary", "{open ? <div>x</div> : null}"],
   ["a template literal", "{`hi`}"],
+  ["undefined", "{undefined}"],
+  ["NaN", "{NaN}"],
+  ["Infinity", "{Infinity}"],
+  ["undefined behind &&", "{open && undefined}"],
+  ["undefined behind ||", '{"a" || undefined}'],
+  ["a string in an array", '{["a"]}'],
+  ["an array of holes", "{[, ,]}"],
+  ["an HTML element in a bare fragment", "<><div /></>"],
 ])("reports a child expression that cannot render a part: %s", (_, child) => {
   const result = lint(
     "complete-composition",
