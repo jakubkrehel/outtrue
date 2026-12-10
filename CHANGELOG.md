@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.8.1
+
+2026-12-10
 
 - `outtrue/concentric-radius` reads a theme radius written in steps of the spacing scale, such as `--radius-lg: --spacing(2)` or `calc(var(--spacing) * 2)`. It used to skip every element with such a radius, so the rule reported nothing in a project whose theme is written that way.
 
