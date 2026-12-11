@@ -1,41 +1,199 @@
-import { type Visitor } from "../lib/ast.ts";
-import { COPY_ATTRIBUTES, copySites, NOT_COPY } from "../lib/copy.ts";
-import { list } from "../lib/options.ts";
+import { type Node, valueNode, type Visitor } from "../lib/ast.ts";
+import {
+  classAttribute,
+  classStrings,
+  constantsOf,
+  tokensOf,
+  utilityOf,
+} from "../lib/classes.ts";
+import {
+  COPY_ATTRIBUTES,
+  copySites,
+  NOT_COPY,
+  TOAST_CALLS,
+  written,
+} from "../lib/copy.ts";
+import { list, map } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
-const MARKS: [RegExp, string, string][] = [
-  [/(?<!\.)\.{3}(?!\.)/g, "…", "… for three periods"],
-  [/(?<=\p{L})'(?=\p{L})/gu, "’", "’ for the apostrophe"],
-  [/(?<![\d"=])"([^"\n=<>{}]+)"/g, "“$1”", "“ and ” for the quotes"],
+type Write = (found: string, ...groups: string[]) => string;
+
+interface Mark {
+  pattern: RegExp;
+  spaced?: RegExp;
+  typed: string[];
+  write: (...typed: string[]) => Write;
+  said: (found: string, replaced: string, typed: string[]) => string;
+  monospaced: boolean;
+}
+
+const ASIDE = /(?<=\s)--(?=\s)|(?<=\p{L})--(?=\p{L})/gu;
+
+const SPACED_ASIDE = /[^\S\n]*(?<=\s)--(?=\s)[^\S\n]*|(?<=\p{L})--(?=\p{L})/gu;
+
+const MARKS: Mark[] = [
+  {
+    monospaced: true,
+    pattern: /(?<!\.)\.{3}(?!\.)/g,
+    said: (_found, replaced) => `${replaced} for three periods`,
+    typed: ["…"],
+    write: (ellipsis) => () => ellipsis,
+  },
+  {
+    monospaced: true,
+    pattern:
+      /(?<=\p{L})(?<!\p{Script=Hebrew})'(?!\p{Script=Hebrew})(?=\p{L})/gu,
+    said: (_found, replaced) => `${replaced} for the apostrophe`,
+    typed: ["’"],
+    write: (apostrophe) => () => apostrophe,
+  },
+  {
+    monospaced: false,
+    pattern: /(?<![\p{L}\d"=])"([^"\n=<>{}]+)"(?!\p{L})/gu,
+    said: (_found, _replaced, [open, close]) =>
+      `${open} and ${close} for the quotes`,
+    typed: ["“", "”"],
+    write:
+      (open, close) =>
+      (_found, quoted = "") =>
+        `${open}${quoted}${close}`,
+  },
+  {
+    monospaced: false,
+    pattern:
+      /(?<![\p{L}\p{N}_.,:/#+\-–])(?<!\(\d{3}\)\s?|\+\d{1,3}\s)[$€£]?(\d{1,4})-[$€£]?(\d{1,4})%?(?![\p{L}\p{N}_/\-–]|[.,:]\d)/gu,
+    said: (found, replaced) => `${replaced} for the range ${found}`,
+    typed: ["–"],
+    write:
+      (dash) =>
+      (found, from = "", to = "") =>
+        Number(from) < Number(to) && !(from.length === 3 && to.length === 4)
+          ? found.replace("-", dash)
+          : found,
+  },
+  {
+    monospaced: false,
+    pattern: ASIDE,
+    said: (_found, replaced) => `${replaced.trim()} for the two hyphens`,
+    spaced: SPACED_ASIDE,
+    typed: ["—"],
+    write: (dash) => () => dash,
+  },
 ];
 
+const MONOSPACED = /^font-.*mono.*$/;
+
+const PASSED = new Set([
+  "ConditionalExpression",
+  "JSXExpressionContainer",
+  "LogicalExpression",
+  "TemplateLiteral",
+  "TSAsExpression",
+  "TSNonNullExpression",
+  "TSSatisfiesExpression",
+]);
+
+function inAttribute(node: Node) {
+  let holder = node.parent;
+  while (holder && PASSED.has(holder.type)) {
+    holder = holder.parent;
+  }
+  return holder?.type === "JSXAttribute";
+}
+
+function isMonospaced(node: Node) {
+  for (let holder = node.parent; holder; holder = holder.parent) {
+    const opening =
+      holder.type === "JSXElement" ? holder.openingElement : undefined;
+    if (
+      opening &&
+      classStrings(valueNode(classAttribute(opening)), constantsOf(opening))
+        .flatMap(({ text }) => tokensOf(text))
+        .some((token) => MONOSPACED.test(utilityOf(token)))
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function outsideCode(text: string, change: (part: string) => string) {
+  return text
+    .split("`")
+    .map((part, index) => (index % 2 === 0 ? change(part) : part))
+    .join("`");
+}
+
 export const smartPunctuation = ratcheted(
-  { attributes: list(COPY_ATTRIBUTES), skip: list(NOT_COPY) },
-  ({ options: { attributes, skip }, report, source }): Visitor =>
-    copySites({ attributes, skip }, (node) => {
-      const [start, end] = node.range ?? [];
-      if (start === undefined || end === undefined) {
+  {
+    attributes: list(COPY_ATTRIBUTES),
+    calls: list(TOAST_CALLS),
+    skip: list(NOT_COPY),
+    terms: map({}),
+  },
+  ({
+    options: { attributes, calls, skip, terms },
+    report,
+    source,
+  }): Visitor => {
+    const spell = (typed: string) =>
+      Object.hasOwn(terms, typed) ? (terms[typed] ?? typed) : typed;
+    return copySites({ attributes, calls, skip }, (node, _text, toast) => {
+      const site = written(node, source);
+      if (!site) {
         return;
       }
-      const edge = node.type === "Literal" ? 1 : 0;
-      const raw = source.getText(node);
-      const text = raw.slice(edge, raw.length - edge);
-      const advice: string[] = [];
-      let written = text;
-      for (const [pattern, mark, described] of MARKS) {
-        const replaced = written.replaceAll(pattern, mark);
-        if (replaced !== written) {
-          advice.push(described);
-          written = replaced;
-        }
+      const { range, text } = site;
+      const prose = text.split("`").filter((_part, index) => index % 2 === 0);
+      const found = MARKS.filter(({ pattern }) =>
+        prose.some((part) => part.search(pattern) >= 0),
+      );
+      if (found.length === 0) {
+        return;
       }
-      if (advice.length > 0) {
+      const monospaced = !toast && !inAttribute(node) && isMonospaced(node);
+      const advice = new Set<string>();
+      let unwritten = false;
+      let rewritten = text;
+      for (const mark of found) {
+        const typed = mark.typed.map(spell);
+        if (monospaced && !mark.monospaced) {
+          continue;
+        }
+        if (typed.includes("")) {
+          unwritten ||= mark.pattern === ASIDE;
+          continue;
+        }
+        const write = mark.write(...typed);
+        const pattern =
+          mark.spaced && typed.some((form) => form !== form.trim())
+            ? mark.spaced
+            : mark.pattern;
+        rewritten = outsideCode(rewritten, (part) =>
+          part.replaceAll(pattern, (match, ...groups) => {
+            const replaced = write(match, ...groups.map(String));
+            if (replaced !== match) {
+              advice.add(mark.said(match, replaced, typed));
+            }
+            return replaced;
+          }),
+        );
+      }
+      const sentences = [
+        advice.size > 0 && `Write ${[...advice].join(", ")}.`,
+        unwritten &&
+          "Rewrite the sentence without the two hyphens, since this project's copy does not use —.",
+      ].filter(Boolean);
+      if (sentences.length > 0) {
         report({
-          fix: (fixer) =>
-            fixer.replaceTextRange([start + edge, end - edge], written),
-          message: `This copy has straight punctuation. Write ${advice.join(", ")}.`,
+          fix:
+            unwritten || rewritten === text
+              ? undefined
+              : (fixer) => fixer.replaceTextRange(range, rewritten),
+          message: `This copy has keyboard punctuation. ${sentences.join(" ")}`,
           node,
         });
       }
-    }),
+    });
+  },
 );

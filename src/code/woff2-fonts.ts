@@ -3,7 +3,7 @@ import { keyOf } from "../lib/elements.ts";
 import { isDefault, localsOf, sourceOf } from "../lib/imports.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
-const UNCOMPRESSED = /[^/]+\.(?:otf|ttf)$/;
+const FONT = /[^/]+\.(otf|ttf|woff)$/;
 
 function sources(node: Node | undefined): Node[] {
   if (node?.type === "ArrayExpression") {
@@ -21,7 +21,10 @@ function sources(node: Node | undefined): Node[] {
   return node?.type === "Literal" ? [node] : [];
 }
 
-export const woff2Fonts = ratcheted({}, ({ report }): Visitor => {
+export const woff2Fonts = ratcheted({}, ({ isTest, report }): Visitor => {
+  if (isTest) {
+    return {};
+  }
   const loaders = new Set<string>();
   return {
     CallExpression(node: Node) {
@@ -33,10 +36,13 @@ export const woff2Fonts = ratcheted({}, ({ report }): Visitor => {
         return;
       }
       for (const source of sources(options)) {
-        const [file] = UNCOMPRESSED.exec(String(source.value)) ?? [];
-        if (file) {
+        const [font, format] = FONT.exec(String(source.value)) ?? [];
+        if (font) {
           report({
-            message: `${file} is not compressed. Convert it to .woff2, which every current browser reads, and load that file.`,
+            message:
+              format === "woff"
+                ? `${font} is larger than the same font as .woff2, which every current browser reads. Convert it to .woff2 and load that file.`
+                : `${font} is not compressed. Convert it to .woff2, which every current browser reads, and load that file.`,
             node: source,
           });
         }

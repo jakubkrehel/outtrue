@@ -56,3 +56,53 @@ test("every JSON config is one of a plugin's configs", () => {
     ].toSorted(),
   ).toStrictEqual(files);
 });
+
+test("code-strict turns on every rule of code-recommended", () => {
+  const strict = Object.keys(jsonConfig("code-strict").rules);
+
+  expect(
+    Object.keys(jsonConfig("code-recommended").rules).filter(
+      (rule) => !strict.includes(rule),
+    ),
+  ).toStrictEqual([]);
+});
+
+test("code-opinionated holds no rule of code-strict", () => {
+  const strict = Object.keys(jsonConfig("code-strict").rules);
+
+  expect(
+    Object.keys(jsonConfig("code-opinionated").rules).filter((rule) =>
+      strict.includes(rule),
+    ),
+  ).toStrictEqual([]);
+});
+
+function smallestPreset(rule: string, presets: string[], otherwise: string) {
+  return (
+    presets.find((preset) => Object.hasOwn(jsonConfig(preset).rules, rule)) ??
+    otherwise
+  ).replace(/^code-/, "");
+}
+
+test("README lists every rule once, under the smallest preset that turns it on", () => {
+  const readme = readFileSync(
+    fileURLToPath(new URL("../README.md", import.meta.url)),
+    "utf8",
+  );
+  const listed = [
+    ...readme.matchAll(/^\| `([\da-z-]+)` +\|.*\| ([a-z]+) +\|$/gm),
+  ].map(([, rule, preset]) => `${rule} ${preset}`);
+
+  expect(listed.toSorted()).toStrictEqual(
+    [
+      ...Object.keys(plugin.rules).map(
+        (rule) =>
+          `${rule} ${smallestPreset(`design-system/${rule}`, ["base", "recommended"], "all")}`,
+      ),
+      ...Object.keys(code.rules).map(
+        (rule) =>
+          `${rule} ${smallestPreset(`outtrue/${rule}`, ["code-recommended", "code-strict", "code-opinionated"], "options")}`,
+      ),
+    ].toSorted(),
+  );
+});

@@ -6,9 +6,16 @@ import { ratcheted } from "../lib/ratchet.ts";
 
 export const springTokens = ratcheted(
   { tokens: string() },
-  ({ file, options: { tokens }, project: { alias }, report }): Visitor => {
+  ({
+    file,
+    isTest,
+    options: { tokens },
+    project: { alias },
+    report,
+  }): Visitor => {
     if (
       !tokens ||
+      isTest ||
       isUnder(file.replace(SOURCE_FILE, ""), [
         folderOf(tokens, alias).replace(SOURCE_FILE, ""),
       ])
@@ -17,7 +24,14 @@ export const springTokens = ratcheted(
     }
     return {
       Property(node: Node) {
-        if (keyOf(node) === "type" && valueNode(node)?.value === "spring") {
+        let value = valueNode(node);
+        while (
+          value?.type === "TSAsExpression" ||
+          value?.type === "TSSatisfiesExpression"
+        ) {
+          value = value.expression;
+        }
+        if (keyOf(node) === "type" && value?.value === "spring") {
           report({
             message: `type: "spring" written inline drifts from the project's motion. Import a spring from ${tokens}, or add one there.`,
             node,

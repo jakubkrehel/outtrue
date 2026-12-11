@@ -19,6 +19,14 @@ function missingFolder(cwd: string, folder: string, alias: Alias) {
   return through ? { folder, through } : null;
 }
 
+export function primitivesMissing(
+  cwd: string,
+  folders: string[],
+  alias: Alias,
+) {
+  return folders.every((folder) => missingFolder(cwd, folder, alias) !== null);
+}
+
 function unreadAlias(cwd: string, alias: Alias) {
   return Object.entries(alias).find(
     ([, held]) => held !== "" && !existsSync(join(cwd, held)),

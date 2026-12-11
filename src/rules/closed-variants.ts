@@ -3,21 +3,23 @@ import { folders, list } from "../lib/options.ts";
 import { isUnder } from "../lib/paths.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
-function isOpenType(node: Node | undefined): boolean {
+function openKinds(node: Node | undefined): string[] {
   switch (node?.type) {
-    case "TSStringKeyword":
+    case "TSStringKeyword": {
+      return ["string"];
+    }
     case "TSNumberKeyword": {
-      return true;
+      return ["number"];
     }
     case "TSUnionType":
     case "TSIntersectionType": {
-      return (node.types ?? []).some(isOpenType);
+      return (node.types ?? []).flatMap(openKinds);
     }
     case "TSParenthesizedType": {
-      return isOpenType(node.typeAnnotation);
+      return openKinds(node.typeAnnotation);
     }
     default: {
-      return false;
+      return [];
     }
   }
 }
@@ -31,14 +33,17 @@ export const closedVariants = ratcheted(
     return {
       TSPropertySignature(node: Node) {
         const name = nameOf(node.key);
+        const kinds = openKinds(node.typeAnnotation?.typeAnnotation);
+        // A type that takes a number is a measurement, such as a size in pixels, not a set of names.
         if (
           name &&
           props.includes(name) &&
           isPropsMember(node) &&
-          isOpenType(node.typeAnnotation?.typeAnnotation)
+          kinds.includes("string") &&
+          !kinds.includes("number")
         ) {
           report({
-            message: `${name} accepts any string or number, so nothing says which values exist. List the allowed values as a union, such as "primary" | "secondary".`,
+            message: `${name} accepts any string, so nothing says which values exist. List the allowed values as a union, such as ${name === "size" ? '"sm" | "md" | "lg"' : '"primary" | "secondary"'}.`,
             node,
           });
         }

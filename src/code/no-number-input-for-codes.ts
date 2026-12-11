@@ -1,4 +1,4 @@
-import { type Node, type Visitor } from "../lib/ast.ts";
+import { attributeName, type Node, type Visitor } from "../lib/ast.ts";
 import { attributeOf, tagOf, textOf } from "../lib/elements.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
@@ -14,17 +14,31 @@ const CODES = new Set([
 export const noNumberInputForCodes = ratcheted({}, ({ report }): Visitor => ({
   JSXOpeningElement(node: Node) {
     const type = attributeOf(node, "type");
-    const filled = textOf(attributeOf(node, "autoComplete")) ?? "";
+    const autoComplete =
+      attributeOf(node, "autoComplete") ?? attributeOf(node, "autocomplete");
+    const filled = textOf(autoComplete) ?? "";
+    const field = filled
+      .toLowerCase()
+      .split(/\s+/)
+      .find((token) => CODES.has(token));
     if (
       tagOf(node) !== "input" ||
       !type ||
       textOf(type) !== "number" ||
-      !CODES.has(filled)
+      !field
     ) {
       return;
     }
+    const name = attributeName(autoComplete) ?? "autoComplete";
+    const keyboard = name === "autocomplete" ? "inputmode" : "inputMode";
+    const fix =
+      field === "tel"
+        ? 'type="tel"'
+        : attributeOf(node, "inputMode") || attributeOf(node, "inputmode")
+          ? 'type="text"'
+          : `type="text" ${keyboard}="numeric"`;
     report({
-      message: `type="number" on an autoComplete="${filled}" field adds a spinner, changes the value on scroll and drops a leading zero. Write type="text" inputMode="numeric".`,
+      message: `type="number" on an ${name}="${filled}" field adds a spinner, changes the value on scroll and drops a leading zero. Write ${fix}.`,
       node: type,
     });
   },

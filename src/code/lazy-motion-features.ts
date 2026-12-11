@@ -1,56 +1,84 @@
 import {
   attributeName,
+  elementName,
   elementOf,
   nameOf,
   type Node,
   rootOf,
   type Visitor,
 } from "../lib/ast.ts";
-import { describe } from "../lib/elements.ts";
+import { attributeOf, describe, expressionOf, isOn } from "../lib/elements.ts";
 import { isFrom, sourceOf } from "../lib/imports.ts";
 import { list, option } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
-const NEEDS_MAX = new Set(["drag", "layout", "layoutId"]);
+const SETS = ["domAnimation", "domLayout", "domMax"];
+
+const NEEDS = new Map([
+  ["drag", "domMax"],
+  ["layout", "domLayout"],
+  ["layoutId", "domLayout"],
+  ["onPan", "domMax"],
+  ["onPanEnd", "domMax"],
+  ["onPanSessionStart", "domMax"],
+  ["onPanStart", "domMax"],
+]);
 
 export const lazyMotionFeatures = ratcheted(
   {
     elements: list(["m"]),
-    features: option<string>({
-      enum: ["domAnimation", "domMax"],
-      type: "string",
-    })(),
+    features: option<string>({ enum: SETS, type: "string" })(),
   },
   ({ options: { elements, features }, report }): Visitor => {
-    let loaded = features;
+    const imported = new Map<string, string>();
+    const loaders: string[] = [];
+    const props: Node[] = [];
     return {
       ImportDeclaration(node: Node) {
         if (!isFrom(sourceOf(node) ?? "", ["motion", "framer-motion"])) {
           return;
         }
         for (const specifier of node.specifiers ?? []) {
-          const name = nameOf(specifier.imported);
-          if (name === "domMax" || (name === "domAnimation" && !loaded)) {
-            loaded = name;
+          const name = nameOf(specifier.imported) ?? "";
+          const local = nameOf(specifier.local);
+          if (SETS.includes(name) && local) {
+            imported.set(local, name);
           }
         }
       },
       JSXAttribute(node: Node) {
-        const opening = node.parent;
-        const name = attributeName(node) ?? "";
+        const element = node.parent && elementOf(node.parent);
         if (
-          loaded !== "domAnimation" ||
-          !opening ||
-          !NEEDS_MAX.has(name) ||
-          !elements.includes(rootOf(elementOf(opening)) ?? "") ||
-          elementOf(opening)?.type !== "JSXMemberExpression"
+          element?.type === "JSXMemberExpression" &&
+          elements.includes(rootOf(element) ?? "") &&
+          NEEDS.has(attributeName(node) ?? "") &&
+          isOn(node)
         ) {
+          props.push(node);
+        }
+      },
+      JSXOpeningElement(node: Node) {
+        if (elementName(elementOf(node)) === "LazyMotion") {
+          loaders.push(
+            nameOf(expressionOf(attributeOf(node, "features"))) ?? "",
+          );
+        }
+      },
+      "Program:exit"() {
+        const sets = new Set([features, ...imported.values()]);
+        const loaded = SETS.findLast((set) => sets.has(set));
+        if (!loaded || loaders.some((loader) => !imported.has(loader))) {
           return;
         }
-        report({
-          message: `${name} on ${describe(opening)} needs domMax, and LazyMotion loads domAnimation here, so it does nothing. Load domMax, or remove ${name}.`,
-          node,
-        });
+        for (const node of props) {
+          const name = attributeName(node) ?? "";
+          if (SETS.indexOf(loaded) < SETS.indexOf(NEEDS.get(name) ?? "")) {
+            report({
+              message: `${name} on ${describe(node.parent ?? node)} needs domMax, and LazyMotion loads ${loaded} here, so it does nothing. Load domMax, or remove ${name}.`,
+              node,
+            });
+          }
+        }
       },
     };
   },

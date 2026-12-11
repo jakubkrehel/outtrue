@@ -25,6 +25,23 @@ test("reports a handler that only blocks the paste", () => {
   ]);
 });
 
+test("leaves a box whose paste is read by its wrapper or a capture handler", () => {
+  const result = lint(rule, {
+    "src/app/page.tsx": page(
+      [
+        '<div onPaste={(event) => fill(event.clipboardData.getData("text"))}>',
+        "  {digits.map((digit, index) => (",
+        '    <input key={index} value={digit} autoComplete="one-time-code" onPaste={(event) => event.preventDefault()} />',
+        "  ))}",
+        "</div>",
+        '<input onPasteCapture={(event) => fill(event.clipboardData.getData("text"))} onPaste={(event) => event.preventDefault()} />',
+      ].join("\n      "),
+    ),
+  });
+
+  expect(result["src/app/page.tsx"]).toHaveLength(0);
+});
+
 test("leaves a handler that does something with the paste", () => {
   const result = lint(rule, {
     "src/app/page.tsx": page(
@@ -35,6 +52,28 @@ test("leaves a handler that does something with the paste", () => {
         "<input onCopy={(e) => e.preventDefault()} />",
       ].join("\n      "),
     ),
+  });
+
+  expect(result["src/app/page.tsx"]).toHaveLength(0);
+});
+
+test("leaves a file that reads the paste through a listener of its own", () => {
+  const result = lint(rule, {
+    "src/app/page.tsx": [
+      'import { useEffect, useRef } from "react";',
+      "",
+      "export default function Code(props: { fill: (code: string) => void }) {",
+      "  const box = useRef<HTMLInputElement>(null);",
+      "  useEffect(() => {",
+      "    const read = (event: ClipboardEvent) =>",
+      '      props.fill(event.clipboardData?.getData("text") ?? "");',
+      '    document.addEventListener("paste", read);',
+      '    return () => document.removeEventListener("paste", read);',
+      "  }, [props]);",
+      "  return <input ref={box} onPaste={(event) => event.preventDefault()} />;",
+      "}",
+      "",
+    ].join("\n"),
   });
 
   expect(result["src/app/page.tsx"]).toHaveLength(0);

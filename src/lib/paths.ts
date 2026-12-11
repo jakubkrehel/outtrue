@@ -9,6 +9,8 @@ import {
   sep,
 } from "node:path";
 
+import { readFresh } from "./files.ts";
+
 export type Alias = Record<string, string>;
 
 export const ALIAS: Alias = { "@/": "src/" };
@@ -29,7 +31,9 @@ export function aliased(path: string, alias: Alias) {
 }
 
 export function folderOf(entry: string, alias: Alias) {
-  return (aliased(entry, alias) ?? entry).replace(/\/$/, "");
+  return (aliased(entry, alias) ?? entry)
+    .replace(/^\.\//, "")
+    .replace(/\/$/, "");
 }
 
 export function sourceFolder(folder: string, alias: Alias) {
@@ -99,7 +103,9 @@ function sourceFiles(cwd: string, folder: string): string[] {
     .toSorted();
 }
 
-export const TEST_FILE = /\.(?:test|spec|stories)\.[jt]sx?$/;
+// A test or fixtures folder under app/ or pages/ is a route segment, and it ships.
+export const TEST_FILE =
+  /\.(?:test|spec|stories)\.[cm]?[jt]sx?$|(?:^|\/)(?:__tests__|__mocks__|__fixtures__)\/|^(?:(?!(?:app|pages)\/)[^/]+\/)*(?:tests?|fixtures)\//;
 
 export function componentKey(file: string) {
   return posix
@@ -129,14 +135,35 @@ export const primitiveFiles = settled((cwd, folders) =>
   folders.flatMap((folder) => sourceFiles(cwd, folder)),
 );
 
-export const primitivesByName = settled((cwd, folders) => {
-  const names = new Map(
-    folders
-      .flatMap((folder) => sourceFiles(cwd, folder))
-      .filter((file) => !TEST_FILE.test(file))
-      .map((file) => [componentKey(file), file]),
+const COMPONENT_FILE = /\.[jt]sx$/;
+
+export const EXPORTS_COMPONENT =
+  /\bexport\s+(?:default\s+(?:function\s+)?|(?:function|class|const)\s+|\{(?:[^}]*,)?\s*(?:\w+\s+as\s+)?)[A-Z][\dA-Z_]*[a-z]/;
+
+export const ICON_FOLDER = /(?:^|\/)icons?\//;
+
+function isPrimitive(cwd: string, folder: string, file: string) {
+  return (
+    !TEST_FILE.test(file) &&
+    !ICON_FOLDER.test(posix.relative(folder, file)) &&
+    componentKey(file) !== "index" &&
+    (COMPONENT_FILE.test(file) ||
+      EXPORTS_COMPONENT.test(readFresh(join(cwd, file)) ?? ""))
   );
-  names.delete("index");
+}
+
+export const primitivesByName = settled((cwd, folders) => {
+  const names = new Map<string, string[]>();
+  const seen = new Set<string>();
+  for (const folder of folders) {
+    for (const file of sourceFiles(cwd, folder)) {
+      if (!seen.has(file) && isPrimitive(cwd, folder, file)) {
+        const key = componentKey(file);
+        names.set(key, [...(names.get(key) ?? []), file]);
+      }
+      seen.add(file);
+    }
+  }
   return names;
 });
 
@@ -173,9 +200,11 @@ function globPattern(glob: string) {
 }
 
 export function matchesAny(path: string, globs: string[]) {
-  return globs.some((glob) =>
-    /[*?{]/.test(glob)
-      ? globPattern(glob).test(path)
-      : isUnder(path, [glob.replace(/\/$/, "")]),
-  );
+  return globs
+    .map((glob) => glob.replace(/^\.\//, ""))
+    .some((glob) =>
+      /[*?{]/.test(glob)
+        ? globPattern(glob).test(path)
+        : isUnder(path, [glob.replace(/\/$/, "")]),
+    );
 }

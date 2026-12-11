@@ -1,9 +1,14 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+
 import { elementName, elementOf, type Node, type Visitor } from "../lib/ast.ts";
 import { CLASS_FUNCTIONS, utilityOf, variantsOf } from "../lib/classes.ts";
+import { themeOf } from "../lib/css.ts";
 import { certainClasses, childElements } from "../lib/elements.ts";
 import { list, number } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
-import { themed } from "../lib/theme.ts";
+import { tailwindMajor } from "../lib/tailwind.ts";
+import { themed, uncommented } from "../lib/theme.ts";
 import { pixels } from "../lib/values.ts";
 
 const RADII: Record<string, number> = {
@@ -19,32 +24,98 @@ const RADII: Record<string, number> = {
   xs: 2,
 };
 
-const THEME_RADIUS = /--radius-([\w-]+)\s*:\s*([^;]+);/g;
+const CONFIGS = ["js", "cjs", "mjs", "ts"].map(
+  (extension) => `tailwind.config.${extension}`,
+);
 
-const THEME_SPACING = /--spacing\s*:\s*([^;]+);/;
+const LEGACY = /@(?:tailwind|config)\b/;
+
+const NAMED_RADIUS = /^--radius-([\w-]+)$/;
+
+const THEME_BLOCK = /@theme\b[^{;]*\{/g;
+
+const BARE_RADIUS = /--radius\s*:/;
+
+const BASE_STEPS =
+  /^(?:var\(--radius\)|calc\(\s*var\(--radius\)\s*([-+*])\s*(\d*\.?\d+)(px)?\s*\))$/;
 
 const SPACING_STEPS =
   /^(?:--spacing\(\s*(\d*\.?\d+)\s*\)|calc\(\s*var\(--spacing\)\s*\*\s*(\d*\.?\d+)\s*\))$/;
 
-const scaleOf = themed((sheets, spacing: number) => {
-  const written: Record<string, string> = {};
-  let step = spacing;
-  for (const css of sheets) {
-    for (const [, name = "", value = ""] of css.matchAll(THEME_RADIUS)) {
-      written[name] = value.trim();
+function round(value: number) {
+  return Math.round(value * 1000) / 1000;
+}
+
+function themeBlocks(css: string) {
+  return [...css.matchAll(THEME_BLOCK)].map((match) => {
+    const start = match.index + match[0].length;
+    let depth = 1;
+    let end = start;
+    for (; end < css.length && depth > 0; end += 1) {
+      depth += css[end] === "{" ? 1 : css[end] === "}" ? -1 : 0;
     }
-    const [, themeStep] = THEME_SPACING.exec(css) ?? [];
-    if (themeStep !== undefined) {
-      step = pixels(themeStep.trim());
+    return css.slice(start, end - 1);
+  });
+}
+
+// A value set inside a class, or set twice, differs from one element to another, so it reads as unknown.
+const scaleOf = themed((sheets, spacing: number) => {
+  const { declared, scoped } = themeOf(sheets);
+  const single = (property: string) => {
+    const values = new Set(
+      (declared.get(property) ?? []).map(({ value }) => value),
+    );
+    const [value] = values;
+    return scoped.has(property) || values.size > 1 ? null : value;
+  };
+  const written: Record<string, string> = {};
+  for (const property of new Set([...declared.keys(), ...scoped])) {
+    const [, name] = NAMED_RADIUS.exec(property) ?? [];
+    if (name !== undefined) {
+      written[name] = single(property) ?? "";
     }
   }
+  const themeStep = single("--spacing");
+  const step =
+    themeStep === undefined
+      ? spacing
+      : themeStep === null
+        ? Number.NaN
+        : pixels(themeStep);
+  const declaredBase = single("--radius");
+  const base = declaredBase ? pixels(declaredBase) : Number.NaN;
+  const fromBase = (value: string) => {
+    const [matched, operator, amount = "", unit] = BASE_STEPS.exec(value) ?? [];
+    if (matched === undefined) {
+      return pixels(value);
+    }
+    if (operator === undefined) {
+      return base;
+    }
+    if (operator === "*") {
+      return unit ? Number.NaN : base * Number(amount);
+    }
+    if (!unit) {
+      return Number.NaN;
+    }
+    return operator === "+" ? base + Number(amount) : base - Number(amount);
+  };
   const radii = { ...RADII };
+  if (
+    sheets.some((css) =>
+      themeBlocks(uncommented(css)).some((block) => BARE_RADIUS.test(block)),
+    )
+  ) {
+    radii[""] = round(base);
+  }
   for (const [name, value] of Object.entries(written)) {
     const [, called, multiplied] = SPACING_STEPS.exec(value) ?? [];
     const steps = called ?? multiplied;
-    radii[name] = steps === undefined ? pixels(value) : Number(steps) * step;
+    radii[name] = round(
+      steps === undefined ? fromBase(value) : Number(steps) * step,
+    );
   }
-  return { radii, step };
+  return { legacy: sheets.some((css) => LEGACY.test(css)), radii, step };
 });
 
 const ROUNDED = /^rounded(?:-(.+))?$/;
@@ -71,8 +142,21 @@ function only(tokens: string[], pattern: RegExp) {
 
 export const concentricRadius = ratcheted(
   { functions: list(CLASS_FUNCTIONS), spacing: number(4), theme: list() },
-  ({ options: { functions, spacing, theme }, project, report }): Visitor => {
-    const { radii, step } = scaleOf(project, theme, spacing);
+  ({
+    file,
+    options: { functions, spacing, theme },
+    project,
+    report,
+  }): Visitor => {
+    const scale = scaleOf(project, theme, spacing, file);
+    const { step } = scale;
+    const major = tailwindMajor(join(project.root, file)) ?? 0;
+    const radii =
+      scale.legacy ||
+      (major > 0 && major < 4) ||
+      CONFIGS.some((config) => existsSync(join(project.root, config)))
+        ? { none: 0 }
+        : scale.radii;
     const radiusOf = (utility: string | null) => {
       const [matched, name = ""] = ROUNDED.exec(utility ?? "") ?? [];
       if (matched === undefined) {
@@ -129,10 +213,10 @@ export const concentricRadius = ratcheted(
         ) {
           return;
         }
-        const outer = radiusOf(rounded);
-        const padding = paddingOf(padded);
-        const written = radiusOf(nested);
-        const expected = outer - padding - edge;
+        const outer = round(radiusOf(rounded));
+        const padding = round(paddingOf(padded));
+        const written = round(radiusOf(nested));
+        const expected = round(outer - padding - edge);
         if (
           !Number.isFinite(expected) ||
           !Number.isFinite(written) ||
@@ -140,7 +224,7 @@ export const concentricRadius = ratcheted(
           padding > WIDEST_PADDING ||
           expected <= 0 ||
           written === expected ||
-          written === outer - padding
+          written === round(outer - padding)
         ) {
           return;
         }

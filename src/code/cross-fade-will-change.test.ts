@@ -37,6 +37,29 @@ test("accepts the class on both, and reports the one that lacks it", () => {
   ).toHaveLength(1);
 });
 
+test("accepts will-change set through style", () => {
+  const result = lint(rule, {
+    "src/app/page.tsx": page(
+      [
+        '<m.span key="check" style={{ willChange: "transform" }} initial={{ scale: 0.25 }}><IconCheck className="size-4" style={{ willChange: "transform" }} /></m.span>',
+        '<m.span key="copy" style={{ willChange }} initial={{ scale: 0.25 }}><IconCopy className="size-4" style={style} /></m.span>',
+      ].join("\n      "),
+    ),
+  });
+
+  expect(result["src/app/page.tsx"]).toHaveLength(0);
+});
+
+test("reads the targets held in module constants", () => {
+  const result = lint(rule, {
+    "src/app/page.tsx": `import { AnimatePresence, m } from "motion/react";\n\nconst HIDDEN = { filter: "blur(4px)", opacity: 0, scale: 0.25 } as const;\n\nexport default function Fixture({ copied }: { copied: boolean }) {\n  return (\n    <AnimatePresence initial={false} mode="popLayout">\n      <m.span key={copied ? "check" : "copy"} className="flex" initial={HIDDEN} exit={HIDDEN}>\n        <IconCopy className="size-4 will-change-transform" />\n      </m.span>\n    </AnimatePresence>\n  );\n}\n`,
+  });
+
+  expect(result["src/app/page.tsx"]).toStrictEqual([
+    "<m.span> scales <IconCopy> in and out without will-change-transform, so the icon shifts by a pixel as it scales. Add will-change-transform to its className.",
+  ]);
+});
+
 test("leaves what is not a keyed icon swap", () => {
   const result = lint(rule, {
     "src/app/page.tsx": page(

@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { expect, test } from "vitest";
 
 import {
@@ -100,9 +103,9 @@ test("reads folders from the nearest package.json when linting from above it", (
     files: {
       "apps/web/package.json": "{}",
       "apps/web/src/app/page.tsx":
-        'import { Slot } from "@radix-ui/react-slot";\n\nexport default Slot;\n',
+        'import { Dialog } from "@radix-ui/react-dialog";\n\nexport default Dialog;\n',
       "apps/web/src/components/ui/button.tsx":
-        'import { Slot } from "@radix-ui/react-slot";\n\nexport default Slot;\n',
+        'import { Dialog } from "@radix-ui/react-dialog";\n\nexport default Dialog;\n',
     },
     settings: { primitives: "src/components/ui" },
   });
@@ -130,7 +133,7 @@ test("takes the shared primitives setting as an import prefix", () => {
     "wrapped-libraries",
     {
       "src/components/ui/button.tsx":
-        'import { Slot } from "@radix-ui/react-slot";\n\nexport default Slot;\n',
+        'import { Dialog } from "@radix-ui/react-dialog";\n\nexport default Dialog;\n',
     },
     undefined,
     { primitives: "@/components/ui/" },
@@ -144,7 +147,7 @@ test("reads the alias from the shared setting", () => {
     "layout-only-classname",
     {
       "app/components/ui/button.tsx":
-        'import { Slot } from "@radix-ui/react-slot";\n\nexport default Slot;\n',
+        'import { Slot } from "@radix-ui/react-slot";\n\nexport default function Button() {\n  return <Slot className="rounded-md" />;\n}\n',
       "app/routes/home.tsx":
         'import { Button } from "~/components/ui/button";\n\nexport default function Fixture() {\n  return <Button className="bg-red-500" />;\n}\n',
     },
@@ -169,6 +172,25 @@ test("reads the class functions from the shared setting", () => {
   expect(result["src/app/page.tsx"]).toHaveLength(1);
 });
 
+test("reads the copy terms from the shared setting", () => {
+  const result = both(
+    {
+      args: ["--fix"],
+      files: {
+        "src/app/page.tsx":
+          "export default function Fixture() {\n  return <p>Fast -- and small</p>;\n}\n",
+      },
+      rules: { "outtrue/smart-punctuation": undefined },
+      settings: { terms: { "—": "–" } },
+    },
+    (directory) => readFileSync(join(directory, "src/app/page.tsx"), "utf8"),
+  );
+
+  expect(result).toBe(
+    "export default function Fixture() {\n  return <p>Fast – and small</p>;\n}\n",
+  );
+});
+
 test("counts every violation when the baseline is switched off", () => {
   process.env["OUTTRUE_BASELINE"] = "off";
 
@@ -188,7 +210,7 @@ const monorepo = {
   "apps/web/src/app/page.tsx":
     'import { Dialog } from "@base-ui/react/dialog";\nimport Button from "@/design-system/components/button";\n\nexport default function Page() {\n  return (\n    <Dialog.Root>\n      <Button className="bg-red-500" />\n    </Dialog.Root>\n  );\n}\n',
   "apps/web/src/design-system/components/button.tsx":
-    "export default function Button() {\n  return null;\n}\n",
+    'export default function Button() {\n  return <button className="rounded-md" />;\n}\n',
   "apps/web/src/design-system/components/dialog.tsx":
     'import { Dialog as Base } from "@base-ui/react/dialog";\n\nexport default function Dialog() {\n  return <Base.Root />;\n}\n',
   "package.json": "{}",
@@ -276,7 +298,7 @@ test("still reads layers written from the repo root", () => {
   });
 
   expect(result["apps/web/src/ui/card.tsx"]).toStrictEqual([
-    "src/ui sits below src/app and can't import from it. Pass what this needs through props, or move the file up to src/app.",
+    "src/ui sits below src/app and can't import from it. Move @/app/thing out of src/app, or pass what this needs through props.",
   ]);
 });
 
@@ -300,9 +322,9 @@ test("finds the package by the first folder of the primitives setting", () => {
   const result = lintBare("wrapped-libraries", {
     files: {
       "apps/web/app/page.tsx":
-        'import { Slot } from "@radix-ui/react-slot";\n\nexport default Slot;\n',
+        'import { Dialog } from "@radix-ui/react-dialog";\n\nexport default Dialog;\n',
       "apps/web/components/ui/button.tsx":
-        'import { Slot } from "@radix-ui/react-slot";\n\nexport default Slot;\n',
+        'import { Dialog } from "@radix-ui/react-dialog";\n\nexport default Dialog;\n',
       "apps/web/package.json": "{}",
     },
     settings: { primitives: "components/ui" },
@@ -316,7 +338,7 @@ test("finds the package by the first folder of the primitives setting", () => {
 test("the default primitives folder follows the alias", () => {
   const aliased = {
     "app/design-system/components/button.tsx":
-      'import { Slot } from "@radix-ui/react-slot";\n\nexport default Slot;\n',
+      'import { Slot } from "@radix-ui/react-slot";\n\nexport default function Button() {\n  return <Slot className="rounded-md" />;\n}\n',
     "app/page.tsx":
       'import Button from "@/design-system/components/button";\n\nexport default function Page() {\n  return <Button className="text-red-500" />;\n}\n',
   };
@@ -339,6 +361,37 @@ test("the default primitives folder follows the alias", () => {
       "app/design-system/components/button.tsx"
     ],
   ).toHaveLength(0);
+});
+
+test("reads an alias written from the current folder, as tsconfig paths are", () => {
+  const dialog =
+    'import { Dialog } from "@radix-ui/react-dialog";\n\nexport default Dialog;\n';
+  const wrapped = lintBare("wrapped-libraries", {
+    files: {
+      "src/app/page.tsx": dialog,
+      "src/design-system/dialog.tsx": dialog,
+    },
+    settings: { alias: { "@/": "./src/" } },
+  });
+
+  expect(wrapped["src/design-system/dialog.tsx"]).toHaveLength(0);
+
+  expect(wrapped["src/app/page.tsx"]?.join("\n")).toContain(
+    "Import the primitive from src/design-system,",
+  );
+
+  const restyled = lintBare("layout-only-classname", {
+    files: {
+      "app/page.tsx":
+        'import { Button } from "@/components/ui/button";\n\nexport default function Page() {\n  return <Button className="bg-red-500" />;\n}\n',
+      "components/ui/button.tsx":
+        "export function Button({ className }: { className?: string }) {\n  return <button className={className} />;\n}\n",
+      "package.json": "{}\n",
+    },
+    settings: { alias: { "@/": "./" }, primitives: "@/components/ui" },
+  });
+
+  expect(restyled["app/page.tsx"]).toHaveLength(1);
 });
 
 const disabledLines = (comment: string) =>
@@ -369,9 +422,9 @@ test("finds the package by the default folder when the alias is empty", () => {
     files: {
       "apps/web/package.json": "{}",
       "apps/web/src/app/page.tsx":
-        'import { Slot } from "@radix-ui/react-slot";\n\nexport default Slot;\n',
+        'import { Dialog } from "@radix-ui/react-dialog";\n\nexport default Dialog;\n',
       "apps/web/src/design-system/button.tsx":
-        'import { Slot } from "@radix-ui/react-slot";\n\nexport default Slot;\n',
+        'import { Dialog } from "@radix-ui/react-dialog";\n\nexport default Dialog;\n',
     },
     settings: { alias: {} },
   });
@@ -395,4 +448,97 @@ test("a report on the whole file sits on its first line under a leading comment"
   );
 
   expect(places).toStrictEqual(["1:1"]);
+});
+
+test("leaves out a setting its option can't take and says what to write", () => {
+  const result = withOutput("known-tokens", {
+    files: {
+      "src/app/globals.css": "@theme {\n  --color-fg: #111;\n}\n",
+      "src/app/page.tsx":
+        'export default function Page() {\n  return <p className="text-fg" />;\n}\n',
+    },
+    settings: { theme: "src/app/globals.css" },
+  });
+
+  expect(result).toStrictEqual({
+    messages: [],
+    status: 0,
+    stderr:
+      'outtrue: settings["design-system"].theme is "src/app/globals.css", which is not a list of strings, so it is left out. Write ["src/app/globals.css"].\n',
+  });
+});
+
+test("reads only the shared keys from settings and says so for any other", () => {
+  const result = both(
+    {
+      files: {
+        "src/app/page.tsx":
+          'import { m } from "motion/react";\n\n// Follows the pointer\nexport default function Page(props: { on: () => void }) {\n  return <m.div onPan={props.on} />;\n}\n',
+      },
+      rules: {
+        "outtrue/no-comments": undefined,
+        "outtrue/touch-action-on-drag": undefined,
+      },
+      settings: { allow: [".*"], elements: { button: "Button" } },
+    },
+    (_directory, diagnostics, { status, stderr }) => ({
+      codes: diagnostics.map(({ code }) => code).toSorted(),
+      status,
+      stderr,
+    }),
+  );
+
+  expect(result.codes).toStrictEqual([
+    "outtrue(no-comments)",
+    "outtrue(touch-action-on-drag)",
+  ]);
+
+  expect(result.stderr).toContain(
+    'outtrue: settings["design-system"].allow is not a shared setting, so it is left out. Set it in the options of the rule that takes it.',
+  );
+});
+
+test("reads no theme from a folder", () => {
+  const result = withOutput("known-tokens", {
+    files: {
+      "src/app/globals.css": "@theme {\n  --color-fg: #111;\n}\n",
+      "src/app/page.tsx":
+        'export default function Page() {\n  return <p className="text-fg" />;\n}\n',
+    },
+    options: { theme: ["src/app"] },
+  });
+
+  expect(result).toStrictEqual({ messages: [], status: 0, stderr: "" });
+});
+
+test("skips a file in a test folder", () => {
+  const slot =
+    'import { Dialog } from "@radix-ui/react-dialog";\n\nexport default Dialog;\n';
+  const result = lint("wrapped-libraries", {
+    "src/app/__tests__/page.tsx": slot,
+    "src/app/page.tsx": slot,
+    "src/components/fixture.test.mts": slot,
+  });
+
+  expect(result["src/app/page.tsx"]).toHaveLength(1);
+
+  expect(result["src/app/__tests__/page.tsx"]).toHaveLength(0);
+
+  expect(result["src/components/fixture.test.mts"]).toHaveLength(0);
+});
+
+test("skips a package of its own inside a test folder", () => {
+  const font =
+    'import localFont from "next/font/local";\n\nexport const inter = localFont({ src: "./Inter.ttf" });\n';
+  const result = lint("outtrue/woff2-fonts", {
+    "packages/registry/test/fixtures/app/package.json": "{}",
+    "packages/registry/test/fixtures/app/src/app/fonts.ts": font,
+    "src/app/fonts.ts": font,
+  });
+
+  expect(result["src/app/fonts.ts"]).toHaveLength(1);
+
+  expect(
+    result["packages/registry/test/fixtures/app/src/app/fonts.ts"],
+  ).toHaveLength(0);
 });

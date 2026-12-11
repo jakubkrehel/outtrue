@@ -20,6 +20,18 @@ test("reports a list split by a space, and fixes it", () => {
   );
 });
 
+test("leaves the fix out of a class string that holds an entity", () => {
+  const code = page("transition-[transform, opacity] &amp; [&>svg]:size-4");
+
+  expect(
+    lint(rule, { "src/app/page.tsx": code })["src/app/page.tsx"],
+  ).toHaveLength(1);
+  expect(fixed(rule, code)).toBe(code);
+  expect(
+    fixed(rule, page("transition-[transform, opacity] [&>svg]:size-4")),
+  ).toContain('className="transition-[transform,opacity] [&>svg]:size-4"');
+});
+
 test("reports a Tailwind name and a misspelt property", () => {
   const result = lint(rule, {
     "src/app/page.tsx": page(

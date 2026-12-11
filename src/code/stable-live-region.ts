@@ -1,31 +1,93 @@
-import { type Node, type Visitor } from "../lib/ast.ts";
-import { attributeOf, tagOf, textOf } from "../lib/elements.ts";
+import {
+  elementName,
+  elementOf,
+  type Node,
+  valueNode,
+  type Visitor,
+} from "../lib/ast.ts";
+import {
+  attributeOf,
+  holders,
+  isHost,
+  MOTION,
+  textOf,
+} from "../lib/elements.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
-export const stableLiveRegion = ratcheted({}, ({ report }): Visitor => ({
-  JSXElement(node: Node) {
-    const opening = node.openingElement;
-    const holder = node.parent;
-    const mounted =
-      (holder?.type === "LogicalExpression" &&
-        holder.operator === "&&" &&
-        holder.right === node) ||
-      (holder?.type === "ConditionalExpression" &&
-        (holder.consequent === node || holder.alternate === node));
-    if (!opening || !tagOf(opening) || !mounted) {
-      return;
-    }
-    let region = "";
-    if (textOf(attributeOf(opening, "role")) === "status") {
-      region = 'role="status"';
-    } else if (textOf(attributeOf(opening, "aria-live")) === "polite") {
-      region = 'aria-live="polite"';
-    }
-    if (region) {
-      report({
-        message: `This ${region} region is mounted together with its text, and a screen reader announces a polite region only when the text changes inside one that is already there. Render the region always and put the condition inside it.`,
-        node: opening,
-      });
-    }
-  },
-}));
+const ROLES = new Set(["alert", "log", "status"]);
+
+function politeRegion(opening: Node) {
+  const live = attributeOf(opening, "aria-live");
+  const role = textOf(attributeOf(opening, "role"));
+  if (
+    !isHost(opening, MOTION) ||
+    (live ? textOf(live) !== "polite" : role !== "status")
+  ) {
+    return "";
+  }
+  return role === "status" ? 'role="status"' : 'aria-live="polite"';
+}
+
+function isLive(opening: Node) {
+  const live = attributeOf(opening, "aria-live");
+  return live
+    ? textOf(live) !== "off"
+    : ROLES.has(textOf(attributeOf(opening, "role")) ?? "");
+}
+
+function isBranch(node: Node) {
+  const holder = node.parent;
+  return (
+    holder?.type === "ConditionalExpression" &&
+    (holder.consequent === node || holder.alternate === node)
+  );
+}
+
+function branchesOf(node: Node | undefined): (Node | undefined)[] {
+  return node?.type === "ConditionalExpression"
+    ? [...branchesOf(node.consequent), ...branchesOf(node.alternate)]
+    : [node];
+}
+
+export const stableLiveRegion = ratcheted({}, ({ report, source }): Visitor => {
+  const keyOf = (opening: Node) => {
+    const key = valueNode(attributeOf(opening, "key"));
+    return key ? source.getText(key) : "";
+  };
+  return {
+    JSXElement(node: Node) {
+      const opening = node.openingElement;
+      const region = opening ? politeRegion(opening) : "";
+      if (!opening || !region || holders(opening).some(isLive)) {
+        return;
+      }
+      let top = node;
+      while (isBranch(top) && top.parent) {
+        top = top.parent;
+      }
+      const kept =
+        top !== node &&
+        branchesOf(top).every((branch) => {
+          const twin = branch?.openingElement;
+          return (
+            twin !== undefined &&
+            elementName(elementOf(twin)) === elementName(elementOf(opening)) &&
+            politeRegion(twin) === region &&
+            keyOf(twin) === keyOf(opening)
+          );
+        });
+      const holder = top.parent;
+      const mounted =
+        (top !== node && !kept) ||
+        (holder?.type === "LogicalExpression" &&
+          holder.operator === "&&" &&
+          holder.right === top);
+      if (mounted) {
+        report({
+          message: `This ${region} region is mounted together with its text, and a polite region is announced reliably only when its text changes after it is already on the page. Render the region always and put the condition inside it.`,
+          node: opening,
+        });
+      }
+    },
+  };
+});

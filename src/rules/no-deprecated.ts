@@ -5,18 +5,17 @@ import {
   innerRange,
   type Node,
 } from "../lib/ast.ts";
-import { sourceOf } from "../lib/imports.ts";
+import { importSites } from "../lib/imports.ts";
 import { map } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 export const noDeprecated = ratcheted(
   { components: map({}), imports: map({}), props: map({}) },
   ({ options: { components, imports, props }, report }) => ({
-    ImportDeclaration(node: Node) {
+    ...importSites((from, node) => {
       const { source } = node;
-      const from = sourceOf(node);
-      const replacement = from === null ? null : imports[from];
-      if (!(source && from !== null && replacement)) {
+      const replacement = imports[from];
+      if (!(source && replacement)) {
         return;
       }
       const inner = innerRange(source, from);
@@ -27,7 +26,7 @@ export const noDeprecated = ratcheted(
         message: `${from} is deprecated. Import from ${replacement}.`,
         node: source,
       });
-    },
+    }),
     JSXOpeningElement(node: Node) {
       const name = elementName(elementOf(node));
       const component = components[name];

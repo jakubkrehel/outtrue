@@ -2,7 +2,14 @@ import type { Rule } from "eslint";
 
 import { type Node, type Report, type Visitor } from "./ast.ts";
 import { silencer, type Source } from "./directives.ts";
-import { type Options, type Shape } from "./options.ts";
+import {
+  described,
+  fits,
+  folders,
+  type Options,
+  type Schema,
+  type Shape,
+} from "./options.ts";
 import {
   ALIAS,
   type Alias,
@@ -13,6 +20,7 @@ import {
   pathFrom,
   type Project,
   sourceFolder,
+  TEST_FILE,
 } from "./paths.ts";
 import { primitivesWarning } from "./primitives-warning.ts";
 
@@ -42,12 +50,62 @@ function sayOnce(notice: string) {
   }
 }
 
+const SHARED: Record<string, Schema> = {
+  alias: { additionalProperties: { type: "string" }, type: "object" },
+  baseline: { additionalProperties: { type: "number" }, type: "object" },
+  primitives: folders(HOME).schema,
+};
+
+const SETTINGS = new Set([
+  "alias",
+  "functions",
+  "primitives",
+  "spacing",
+  "terms",
+  "theme",
+]);
+
+function settingsOf(context: Context, shape: Shape): Written {
+  const shared = context.settings?.["design-system"];
+  if (typeof shared !== "object" || shared === null) {
+    return {};
+  }
+  return Object.fromEntries(
+    Object.entries(shared).filter(([name, value]) => {
+      if (!SETTINGS.has(name)) {
+        sayOnce(
+          `settings["design-system"].${name} is not a shared setting, so it is left out. Set it in the options of the rule that takes it.`,
+        );
+        return false;
+      }
+      const schema = shape[name]?.schema ?? SHARED[name];
+      if (schema === undefined || fits(value, schema)) {
+        return true;
+      }
+      const wanted = described(schema);
+      const fix =
+        typeof value === "string" && fits([value], schema)
+          ? `Write [${JSON.stringify(value)}].`
+          : `Write ${wanted}.`;
+      sayOnce(
+        `settings["design-system"].${name} is ${JSON.stringify(value)}, which is not ${wanted}, so it is left out. ${fix}`,
+      );
+      return false;
+    }),
+  );
+}
+
 function resolve(context: Context, shape: Shape) {
   const given: Written = {
-    ...(context.settings?.["design-system"] as Written | undefined),
+    ...settingsOf(context, shape),
     ...(context.options[0] as Written | undefined),
   };
-  const alias = given.alias ?? ALIAS;
+  const alias = Object.fromEntries(
+    Object.entries(given.alias ?? ALIAS).map(([prefix, folder]) => [
+      prefix,
+      folder.replace(/^\.\//, ""),
+    ]),
+  );
   const source = (folder: string) => sourceFolder(folder, alias);
   const written = [given.primitives ?? []]
     .flat()
@@ -114,6 +172,7 @@ export function ratcheted<Given extends Shape>(
   shape: Given,
   create: (rule: {
     file: string;
+    isTest: boolean;
     options: Options<Given>;
     project: Project;
     report: (report: Report) => void;
@@ -134,6 +193,7 @@ export function ratcheted<Given extends Shape>(
 
       const visitor = create({
         file: pathFrom(project.root, context.filename),
+        isTest: TEST_FILE.test(counted),
         options: options as Options<Given>,
         project,
         report(report) {
@@ -187,11 +247,8 @@ export function ratcheted<Given extends Shape>(
         {
           additionalProperties: false,
           properties: {
-            alias: { additionalProperties: { type: "string" }, type: "object" },
-            baseline: {
-              additionalProperties: { type: "number" },
-              type: "object",
-            },
+            alias: SHARED["alias"],
+            baseline: SHARED["baseline"],
             ...Object.fromEntries(
               Object.entries(shape).map(([name, { schema }]) => [name, schema]),
             ),

@@ -5,6 +5,7 @@ import {
   type Node,
   rootOf,
 } from "../lib/ast.ts";
+import { attributeOf, expressionOf } from "../lib/elements.ts";
 import { importedFrom } from "../lib/imports.ts";
 import { folders, option } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
@@ -17,6 +18,7 @@ interface Composition {
   node: Node;
   opaque: boolean;
   opening: Node;
+  written: string;
 }
 
 function isChildrenExpression(node: Node | undefined) {
@@ -36,7 +38,15 @@ const WRAPPERS = new Set([
   "TSTypeAssertion",
 ]);
 
-const UNKNOWN = new Set(["CallExpression", "Identifier", "MemberExpression"]);
+const TEXT = new Set([
+  "BinaryExpression",
+  "JSXEmptyExpression",
+  "JSXText",
+  "Literal",
+  "TemplateLiteral",
+  "UnaryExpression",
+  "UpdateExpression",
+]);
 
 const EMPTY = new Set(["Infinity", "NaN", "undefined"]);
 
@@ -55,11 +65,8 @@ function couldRenderPart(node: Node | null | undefined): boolean {
   if (!node) {
     return false;
   }
-  if (node.type === "Identifier" && EMPTY.has(nameOf(node) ?? "")) {
-    return false;
-  }
-  if (UNKNOWN.has(node.type)) {
-    return true;
+  if (node.type === "Identifier") {
+    return !EMPTY.has(nameOf(node) ?? "");
   }
   if (WRAPPERS.has(node.type)) {
     return couldRenderPart(node.expression);
@@ -82,7 +89,7 @@ function couldRenderPart(node: Node | null | undefined): boolean {
   if (node.type === "ConditionalExpression") {
     return couldRenderPart(node.consequent) || couldRenderPart(node.alternate);
   }
-  return false;
+  return !TEXT.has(node.type);
 }
 
 export const completeComposition = ratcheted(
@@ -101,14 +108,38 @@ export const completeComposition = ratcheted(
     })({}),
     primitives: folders("design-system/components"),
   },
-  ({ file, options: { parts, primitives }, project: { alias }, report }) => {
+  ({
+    file,
+    isTest,
+    options: { parts, primitives },
+    project: { alias },
+    report,
+  }) => {
+    if (isTest) {
+      return {};
+    }
     const open: Composition[] = [];
     const { collect, sources } = importedFrom(primitives, file, alias);
+    const imported = new Map<string, string>();
+    const nameIn = (opening: Node | undefined) => {
+      const written = opening ? elementName(elementOf(opening)) : "";
+      const [root = "", ...rest] = written.split(".");
+      return [imported.get(root) ?? root, ...rest].join(".");
+    };
     return {
-      ImportDeclaration: collect,
+      ImportDeclaration(node: Node) {
+        collect(node);
+        for (const specifier of node.specifiers ?? []) {
+          const local = nameOf(specifier.local);
+          const name = nameOf(specifier.imported);
+          if (local && name && name !== "default" && sources.has(local)) {
+            imported.set(local, name);
+          }
+        }
+      },
       JSXElement(node: Node) {
         const opening = node.openingElement;
-        const name = opening ? elementName(elementOf(opening)) : "";
+        const name = nameIn(opening);
         for (const composition of open) {
           composition.missing = composition.missing.filter(
             (part) => !(Array.isArray(part) ? part : [part]).includes(name),
@@ -135,8 +166,11 @@ export const completeComposition = ratcheted(
             missing: [...required],
             name,
             node,
-            opaque: false,
+            opaque: couldRenderPart(
+              expressionOf(attributeOf(opening, "children")),
+            ),
             opening,
+            written: elementName(elementOf(opening)),
           });
         }
       },
@@ -153,7 +187,7 @@ export const completeComposition = ratcheted(
           .map((part) => (Array.isArray(part) ? part.join(" or ") : part))
           .join(", ");
         report({
-          message: `<${composition.name}> is missing ${listed}. Use every required part, as in the component's full example.`,
+          message: `<${composition.written}> is missing ${listed}. Use every required part, as in the component's full example.`,
           node: composition.opening,
         });
       },

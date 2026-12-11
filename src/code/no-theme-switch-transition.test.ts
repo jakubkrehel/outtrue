@@ -33,6 +33,20 @@ test("leaves a provider that turns them off", () => {
   expect(result["src/app/page.tsx"]).toHaveLength(0);
 });
 
+test("leaves a forced theme, which never switches, and tests", () => {
+  const result = lint(rule, {
+    "src/app/marketing/layout.tsx": page(
+      '<ThemeProvider attribute="class" forcedTheme="dark" />',
+    ),
+    "src/components/button.test.tsx": page(
+      '<ThemeProvider attribute="class" />',
+    ),
+  });
+
+  expect(result["src/app/marketing/layout.tsx"]).toHaveLength(0);
+  expect(result["src/components/button.test.tsx"]).toHaveLength(0);
+});
+
 test("leaves a ThemeProvider of another package", () => {
   const result = lint(rule, {
     "src/app/page.tsx":

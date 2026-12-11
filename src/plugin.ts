@@ -27,7 +27,7 @@ import { primitiveNaming } from "./rules/primitive-naming.ts";
 import { semanticTokensOnly } from "./rules/semantic-tokens-only.ts";
 import { wrappedLibraries } from "./rules/wrapped-libraries.ts";
 
-function rulesOf(config: { rules: Record<string, string> }) {
+function rulesOf(config: { rules: Record<string, unknown> }) {
   return { rules: config.rules as Linter.RulesRecord };
 }
 

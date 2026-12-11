@@ -1,15 +1,19 @@
 import {
+  attributeName,
   cookedOf,
   declarationsOf,
   type Fixer,
+  FUNCTIONS,
   innerRange,
   isClassAttribute,
   nameOf,
   type Node,
   programOf,
+  stringOf,
   valueNode,
   type Visitor,
 } from "./ast.ts";
+import { isShadowed } from "./bindings.ts";
 
 export interface ClassString {
   locked?: boolean;
@@ -64,7 +68,10 @@ const CONSTANT_TYPES = new Set([
 function moduleConstants(program: Node) {
   const constants = new Map<string, Node>();
   for (const declaration of declarationsOf(program)) {
-    for (const { id, init } of declaration?.declarations ?? []) {
+    if (declaration?.kind !== "const") {
+      continue;
+    }
+    for (const { id, init } of declaration.declarations ?? []) {
       const name = nameOf(id);
       if (name && init && CONSTANT_TYPES.has(init.type)) {
         constants.set(name, init);
@@ -83,24 +90,44 @@ export function constantsOf(node: Node) {
   return constants;
 }
 
+type Reading = "classes" | "props" | "variants";
+
+const CLASS_KEYS = new Set(["class", "className"]);
+
+const VARIANT_KEYS = new Map<string, Reading>([
+  ["compoundSlots", "props"],
+  ["compoundVariants", "props"],
+  ["variants", "variants"],
+]);
+
+function keyName({ computed, key }: Node) {
+  if (typeof key?.value === "string") {
+    return key.value;
+  }
+  return computed ? "" : (nameOf(key) ?? "");
+}
+
 export function classStrings(
   root: Node | null | undefined,
   constants = new Map<string, Node>(),
+  functions = CLASS_FUNCTIONS,
 ): ClassString[] {
+  const classFunctions = new Set(functions);
   const open = new Set<Node>();
   const read = (
     node: Node | null | undefined,
     calls: boolean,
+    reading: Reading = "classes",
   ): ClassString[] => {
-    const each = (child: Node | null | undefined) => read(child, calls);
+    const each = (child: Node | null | undefined) =>
+      read(child, calls, reading);
     if (!node) {
       return [];
     }
     switch (node.type) {
       case "Literal": {
-        return typeof node.value === "string"
-          ? [{ node, text: node.value }]
-          : [];
+        const text = stringOf(node);
+        return text === null ? [] : [{ node, text }];
       }
       case "TemplateLiteral": {
         return [
@@ -117,7 +144,15 @@ export function classStrings(
         return each(node.expression);
       }
       case "CallExpression": {
-        return calls ? (node.arguments ?? []).flatMap(each) : [];
+        if (!calls) {
+          return [];
+        }
+        const given = classFunctions.has(nameOf(node.callee) ?? "")
+          ? "classes"
+          : "props";
+        return (node.arguments ?? []).flatMap((argument) =>
+          read(argument, calls, given),
+        );
       }
       case "ConditionalExpression": {
         return [...each(node.consequent), ...each(node.alternate)];
@@ -129,20 +164,39 @@ export function classStrings(
         return (node.elements ?? []).flatMap(each);
       }
       case "ObjectExpression": {
-        return (node.properties ?? []).flatMap((property) =>
-          lock(each(property.key)).concat(each(valueNode(property))),
-        );
+        return (node.properties ?? []).flatMap((property) => {
+          const name = keyName(property);
+          const value = valueNode(property);
+          const key = () =>
+            property.computed || property.key?.type === "Literal"
+              ? lock(read(property.key, calls))
+              : [];
+          if (reading === "variants") {
+            return each(value);
+          }
+          if (reading === "props") {
+            // A call it does not know may be clsx under another name, such as cx, whose keys are classes.
+            return CLASS_KEYS.has(name) ? read(value, calls) : key();
+          }
+          if (name === "defaultVariants") {
+            return [];
+          }
+          const variants = VARIANT_KEYS.get(name);
+          return variants
+            ? read(value, calls, variants)
+            : key().concat(each(value));
+        });
       }
       case "MemberExpression": {
-        return each(node.object);
+        return read(node.object, calls);
       }
       case "Identifier": {
         const constant = constants.get(nameOf(node) ?? "");
-        if (!constant || open.has(constant)) {
+        if (!constant || open.has(constant) || isShadowed(node)) {
           return [];
         }
         open.add(constant);
-        const strings = lock(read(constant, false));
+        const strings = lock(read(constant, false, reading));
         open.delete(constant);
         return strings;
       }
@@ -219,7 +273,7 @@ export function tokenFix(
   const replaced = text
     .slice(from, to)
     .replaceAll(/(\s*)(\S+)/g, (kept: string, space: string, token: string) => {
-      const edit = edits[token];
+      const edit = Object.hasOwn(edits, token) ? edits[token] : undefined;
       if (edit === undefined) {
         return kept;
       }
@@ -233,6 +287,12 @@ export function tokenFix(
 
 export function classAttribute(opening: Node) {
   return (opening.attributes ?? []).find(isClassAttribute);
+}
+
+const SLOT = /^[a-z][A-Za-z0-9]*ClassName$/;
+
+export function isSlotAttribute(node: Node | undefined) {
+  return node?.type === "JSXAttribute" && SLOT.test(attributeName(node) ?? "");
 }
 
 export interface Site {
@@ -250,7 +310,7 @@ export function classSites(
     node?.type === "CallExpression" &&
     classFunctions.has(nameOf(node.callee) ?? "");
   const visit = (root: Node, attribute?: Node) => {
-    const strings = classStrings(root, constantsOf(root));
+    const strings = classStrings(root, constantsOf(root), functions);
     const fresh: ClassString[] = [];
     // A constant is written once, so it is reported at the first site that uses it and only read at the rest.
     for (const string of strings) {
@@ -269,18 +329,23 @@ export function classSites(
       if (!isClassCall(node)) {
         return;
       }
-      let current = node.parent;
-      while (current) {
-        if (isClassAttribute(current) || isClassCall(current)) {
+      let enclosed = false;
+      for (let current = node.parent; current; current = current.parent) {
+        // A slot prop such as getRowClassName can hold a function, which it does not read, so a call inside that function is a site of its own.
+        enclosed ||= FUNCTIONS.has(current.type);
+        if (
+          isClassAttribute(current) ||
+          isClassCall(current) ||
+          (isSlotAttribute(current) && !enclosed)
+        ) {
           return;
         }
-        current = current.parent;
       }
       visit(node);
     },
     JSXAttribute(node: Node) {
       const value = valueNode(node);
-      if (isClassAttribute(node) && value) {
+      if ((isClassAttribute(node) || isSlotAttribute(node)) && value) {
         visit(value, node);
       }
     },

@@ -1,0 +1,18 @@
+{
+  "jsPlugins": [
+    {
+      "name": "outtrue",
+      "specifier": "outtrue/code"
+    }
+  ],
+  "rules": {
+    "outtrue/cross-fade-will-change": "error",
+    "outtrue/logical-properties": "error",
+    "outtrue/no-comments": "error",
+    "outtrue/no-hand-built-plurals": "error",
+    "outtrue/no-please": "error",
+    "outtrue/no-spring-bounce": "error",
+    "outtrue/text-wrap": "error",
+    "outtrue/uppercase-tracking": "error"
+  }
+}

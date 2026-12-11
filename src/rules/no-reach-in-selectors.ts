@@ -20,7 +20,9 @@ const NESTED = /\[[^[\]]*\]|\([^()]*\)/g;
 const COMBINATOR = /[_>+~]/;
 
 function flattened(selector: string): string {
-  const flat = selector.replaceAll(NESTED, "");
+  const flat = selector.replaceAll(NESTED, (group) =>
+    group.includes("&") ? "&" : "",
+  );
   return flat === selector ? flat : flattened(flat);
 }
 
@@ -31,11 +33,10 @@ function reachesIn(variant: string) {
   if (!(variant.startsWith("[") && variant.endsWith("]"))) {
     return false;
   }
-  const selector = variant.slice(1, -1);
-  return (
-    selector.includes("&") &&
-    COMBINATOR.test(flattened(selector).replaceAll(/\\./g, ""))
-  );
+  const selector = flattened(variant.slice(1, -1)).replaceAll(/\\./g, "");
+  const self = selector.lastIndexOf("&");
+  const combinator = COMBINATOR.exec(selector.slice(self + 1))?.[0];
+  return self !== -1 && (combinator === "_" || combinator === ">");
 }
 
 export const noReachInSelectors = ratcheted(

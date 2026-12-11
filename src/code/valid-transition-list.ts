@@ -137,6 +137,8 @@ const LIST = /(?<![\w-])(?:transition|will-change)-\[/g;
 
 const ENTRY = /^[a-z-]+$/;
 
+const ENTITY = /&(?:#\d+|#x[\da-f]+|[a-z]+);/i;
+
 export const validTransitionList = ratcheted(
   { functions: list(CLASS_FUNCTIONS) },
   ({ options: { functions }, report }) =>
@@ -161,7 +163,13 @@ export const validTransitionList = ratcheted(
           const prefix = text.slice(from, open);
           if (/\s/.test(written)) {
             const joined = `${prefix}${entries.join(",")}]${tail}`;
-            const inner = locked ? undefined : innerRange(node, text);
+            // ESLint decodes entities in a JSX string and Oxlint does not, so their offsets into it differ.
+            const inner =
+              locked ||
+              (node.parent?.type === "JSXAttribute" &&
+                ENTITY.test(String(node.raw ?? "")))
+                ? undefined
+                : innerRange(node, text);
             report({
               fix: inner
                 ? (fixer: Fixer) =>

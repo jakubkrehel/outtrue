@@ -7,8 +7,20 @@ import {
   statementsOf,
   type Visitor,
 } from "../lib/ast.ts";
-import { expressionOf } from "../lib/elements.ts";
+import { attributeOf, expressionOf, holders } from "../lib/elements.ts";
 import { ratcheted } from "../lib/ratchet.ts";
+
+function handledElsewhere(opening: Node | undefined) {
+  return (
+    opening !== undefined &&
+    (attributeOf(opening, "onPasteCapture") !== undefined ||
+      holders(opening).some(
+        (holder) =>
+          attributeOf(holder, "onPaste") ||
+          attributeOf(holder, "onPasteCapture"),
+      ))
+  );
+}
 
 function called(statement: Node, event: string) {
   const call =
@@ -19,32 +31,39 @@ function called(statement: Node, event: string) {
     : null;
 }
 
-export const noPasteBlock = ratcheted({}, ({ report }): Visitor => ({
-  JSXAttribute(node: Node) {
-    const handler = expressionOf(node);
-    const event = nameOf(handler?.params?.[0]);
-    if (
-      attributeName(node) !== "onPaste" ||
-      !handler ||
-      !FUNCTIONS.has(handler.type) ||
-      !event
-    ) {
-      return;
-    }
-    const calls = statementsOf(handler).map((statement) =>
-      called(statement, event),
-    );
-    if (
-      calls.includes("preventDefault") &&
-      calls.every(
-        (name) => name === "preventDefault" || name === "stopPropagation",
-      )
-    ) {
-      report({
-        message:
-          "onPaste only calls preventDefault(), so nothing can be pasted here, which locks out password managers. Remove the handler.",
-        node,
-      });
-    }
-  },
-}));
+const LISTENED = /\(\s*(["'`])paste\1/;
+
+export const noPasteBlock = ratcheted({}, ({ report, source }): Visitor => {
+  let listened: boolean | undefined;
+  return {
+    JSXAttribute(node: Node) {
+      const handler = expressionOf(node);
+      const event = nameOf(handler?.params?.[0]);
+      if (
+        attributeName(node) !== "onPaste" ||
+        !handler ||
+        !FUNCTIONS.has(handler.type) ||
+        !event ||
+        handledElsewhere(node.parent) ||
+        (listened ??= LISTENED.test(source.getText()))
+      ) {
+        return;
+      }
+      const calls = statementsOf(handler).map((statement) =>
+        called(statement, event),
+      );
+      if (
+        calls.includes("preventDefault") &&
+        calls.every(
+          (name) => name === "preventDefault" || name === "stopPropagation",
+        )
+      ) {
+        report({
+          message:
+            "onPaste only calls preventDefault(), so nothing can be pasted here, which locks out password managers. Remove the handler.",
+          node,
+        });
+      }
+    },
+  };
+});

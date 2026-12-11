@@ -110,7 +110,8 @@ test("stays quiet in a package of a monorepo that has no primitives folder", () 
 const rootFiles = {
   "components/site-header.tsx":
     'import { Button } from "@/components/ui/button";\n\nexport function SiteHeader() {\n  return <Button className="mt-4" />;\n}\n',
-  "components/ui/button.tsx": "export function Button() {\n  return null;\n}\n",
+  "components/ui/button.tsx":
+    'export function Button() {\n  return <button className="rounded-md" />;\n}\n',
   "package.json": "{}",
 };
 

@@ -50,6 +50,48 @@ test("leaves the right spelling, code, other attributes and longer words", () =>
   expect(result["src/app/page.tsx"]).toHaveLength(0);
 });
 
+test("leaves a term inside a domain, path, handle, slug or call", () => {
+  const result = lint(
+    rule,
+    {
+      "src/app/page.tsx": page(
+        '<p>Star us on github.com or follow @planetscale</p>\n      <input placeholder="oklch(0.8 0.1 200)" />\n      <p>Thanks for using oklch.fyi!</p>\n      <h1>/oklch-skill</h1>\n      <img alt="A diff of articles.png" src="/a.png" />\n      <p>Read the Articles on oklch, or github.</p>',
+      ),
+    },
+    {
+      terms: {
+        articles: "issues",
+        github: "GitHub",
+        oklch: "OKLCH",
+        planetscale: "PlanetScale",
+      },
+    },
+  );
+
+  expect(result["src/app/page.tsx"]).toStrictEqual([
+    '"Articles" is written "issues" in this project\'s copy.',
+    '"github" is written "GitHub" in this project\'s copy.',
+    '"oklch" is written "OKLCH" in this project\'s copy.',
+  ]);
+});
+
+test("reads an entity as it is written, the same in both linters", () => {
+  const result = lint(
+    rule,
+    {
+      "src/app/page.tsx": page(
+        '<p>One &mdash; two, &copy; 2026</p>\n      <input placeholder="one &mdash; two" />',
+      ),
+    },
+    { terms: { "&mdash;": "", "—": "", copy: "duplicate" } },
+  );
+
+  expect(result["src/app/page.tsx"]).toStrictEqual([
+    '"&mdash;" is not used in this project\'s copy. Rewrite the sentence without it.',
+    '"&mdash;" is not used in this project\'s copy. Rewrite the sentence without it.',
+  ]);
+});
+
 test("reports nothing with no terms listed", () => {
   expect(
     lint(rule, { "src/app/page.tsx": page("<p>articles</p>") })[

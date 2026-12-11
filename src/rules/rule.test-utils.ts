@@ -152,6 +152,16 @@ interface Reported {
   message: string;
 }
 
+// Oxlint counts a column in UTF-8 bytes and ESLint in UTF-16 units, so they part after a character such as … on the same line.
+function unitColumn(file: string, line: number, column: number) {
+  const text = readFileSync(file, "utf8").split("\n")[line - 1] ?? "";
+  return (
+    Buffer.from(text)
+      .subarray(0, column - 1)
+      .toString("utf8").length + 1
+  );
+}
+
 export function oxlint<Result>(fixture: Fixture, read: Read<Result>) {
   return run(
     {
@@ -179,7 +189,7 @@ export function oxlint<Result>(fixture: Fixture, read: Read<Result>) {
         }),
       },
       linter: "Oxlint",
-      parse: (stdout) =>
+      parse: (stdout, directory) =>
         (JSON.parse(stdout) as { diagnostics: Reported[] }).diagnostics.map(
           ({ code, filename, labels, message }) => {
             const [label] = labels;
@@ -190,7 +200,13 @@ export function oxlint<Result>(fixture: Fixture, read: Read<Result>) {
 
             const { column, line } = label.span;
 
-            return { code, column, filename, line, message };
+            return {
+              code,
+              column: unitColumn(join(directory, filename), line, column),
+              filename,
+              line,
+              message,
+            };
           },
         ),
       project: fixture,
@@ -317,11 +333,16 @@ export function fixed(
   rule: string,
   code: string,
   options?: Record<string, unknown>,
+  files?: Record<string, string>,
 ) {
   const path = "src/app/page.tsx";
 
   return both(
-    { args: ["--fix"], files: { [path]: code }, rules: { [rule]: options } },
+    {
+      args: ["--fix"],
+      files: { ...files, [path]: code },
+      rules: { [rule]: options },
+    },
     (directory) => readFileSync(join(directory, path), "utf8"),
   );
 }

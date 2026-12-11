@@ -20,6 +20,8 @@ const PSEUDO = new Set(["after", "before"]);
 
 const STATES = new Set(["disabled", "enabled"]);
 
+const ELSEWHERE = /^\*{1,2}$|^\[.*&.*[\s_>+~]/;
+
 export const noDeadVariants = ratcheted(
   { functions: list(CLASS_FUNCTIONS) },
   ({ options: { functions }, report }): Visitor => ({
@@ -34,11 +36,14 @@ export const noDeadVariants = ratcheted(
       }
       for (const token of writtenClasses(node, functions) ?? []) {
         const variants = variantsOf(token);
+        if (variants.some((variant) => ELSEWHERE.test(variant))) {
+          continue;
+        }
         const pseudo = variants.find((variant) => PSEUDO.has(variant));
         const state = variants.find((variant) => STATES.has(variant));
         if (replaced && pseudo) {
           report({
-            message: `${token} does nothing on <${tag}>, which is a replaced element and has no ::${pseudo}. Put it on an element that wraps the <${tag}>.`,
+            message: `${token} does nothing on <${tag}>, which renders no ::${pseudo}. Put it on an element that wraps the <${tag}>.`,
             node,
           });
         } else if (tag === "a" && state) {

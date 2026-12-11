@@ -68,3 +68,62 @@ test("leaves a file the framework names", () => {
 
   expect(result["src/components/billing/icon.tsx"]).toHaveLength(1);
 });
+
+test("counts a module in the primitives folder only when it exports a component", () => {
+  const result = lint("no-duplicate-primitives", {
+    "src/design-system/components/charts/utils.ts":
+      "export const getFactors = (number: number) => [number];\nexport { type Factors } from './types';\n",
+    "src/design-system/components/dialog.ts":
+      'export { Dialog } from "@base-ui/react/dialog";\n',
+    "src/components/qr/utils.tsx": PRIMITIVE,
+    "src/components/billing/dialog.tsx": PRIMITIVE,
+  });
+
+  expect(result["src/components/qr/utils.tsx"]).toHaveLength(0);
+
+  expect(result["src/components/billing/dialog.tsx"]).toHaveLength(1);
+});
+
+test("matches an icon only with an icon", () => {
+  const result = lint("no-duplicate-primitives", {
+    "src/design-system/components/icons/gear.tsx": PRIMITIVE,
+    "src/design-system/components/icons/qrcode.tsx": PRIMITIVE,
+    "src/design-system/components/table.tsx": PRIMITIVE,
+    "src/components/shared/qr-code.tsx": PRIMITIVE,
+    "src/components/shared/icons/table.tsx": PRIMITIVE,
+    "src/components/sidebar/icons/gear.tsx": PRIMITIVE,
+  });
+
+  expect(result["src/components/shared/qr-code.tsx"]).toHaveLength(0);
+
+  expect(result["src/components/shared/icons/table.tsx"]).toHaveLength(0);
+
+  expect(result["src/components/sidebar/icons/gear.tsx"]).toHaveLength(1);
+});
+
+test("leaves a file that sits in a route beside its page or layout", () => {
+  const result = lint("no-duplicate-primitives", {
+    "src/design-system/components/card.tsx": PRIMITIVE,
+    "src/design-system/components/form.tsx": PRIMITIVE,
+    "src/design-system/components/sidebar.tsx": PRIMITIVE,
+    "src/app/layout.tsx": PRIMITIVE,
+    "src/app/password/[linkId]/page.tsx": PRIMITIVE,
+    "src/app/password/[linkId]/form.tsx": PRIMITIVE,
+    "src/app/(dashboard)/layout.tsx": PRIMITIVE,
+    "src/app/(dashboard)/sidebar.tsx": PRIMITIVE,
+    "src/app/blog/page.mdx": "# Blog\n",
+    "src/app/blog/_components/card.tsx": PRIMITIVE,
+    "src/app/ui/billing/form.tsx": PRIMITIVE,
+    "app/routes/card.tsx": PRIMITIVE,
+  });
+
+  expect(result["src/app/password/[linkId]/form.tsx"]).toHaveLength(0);
+
+  expect(result["src/app/(dashboard)/sidebar.tsx"]).toHaveLength(0);
+
+  expect(result["src/app/blog/_components/card.tsx"]).toHaveLength(0);
+
+  expect(result["src/app/ui/billing/form.tsx"]).toHaveLength(1);
+
+  expect(result["app/routes/card.tsx"]).toHaveLength(1);
+});

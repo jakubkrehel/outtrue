@@ -211,3 +211,181 @@ test("reports a shared constant once, however many sites use it", () => {
 
   expect(result["src/app/page.tsx"]).toHaveLength(1);
 });
+
+test("leaves a color function that reads a variable", () => {
+  const result = lint("no-raw-values", {
+    "src/app/page.tsx":
+      'export default function Fixture() {\n  return (\n    <svg fill="hsl(var(--background))">\n      <circle stroke="rgb(var(--ring) / 0.5)" style={{ color: "oklch(var(--l) 0.1 250)" }} />\n    </svg>\n  );\n}\n',
+  });
+
+  expect(result["src/app/page.tsx"]).toHaveLength(0);
+});
+
+test("leaves the colors of a mask or clip path, which only set coverage", () => {
+  const result = lint("no-raw-values", {
+    "src/app/page.tsx":
+      'export default function Fixture() {\n  return (\n    <svg fill="none" stroke="currentColor">\n      <mask id="fade" style={{ maskType: "alpha" }}>\n        <linearGradient id="ramp">\n          <stop stopColor="#fff" />\n        </linearGradient>\n        <ellipse fill="#D9D9D9" />\n      </mask>\n      <clipPath id="clip">\n        <path fill="#fff" />\n      </clipPath>\n      <rect fill="#2062af" mask="url(#fade)" />\n    </svg>\n  );\n}\n',
+  });
+
+  expect(result["src/app/page.tsx"]).toStrictEqual([
+    "#2062af is a hardcoded color. Use a color token: a class, currentColor or a CSS variable.",
+  ]);
+});
+
+test("leaves the colors of a CSS mask, which only set coverage", () => {
+  const result = lint("no-raw-values", {
+    "src/app/page.tsx":
+      'export default function Fixture() {\n  return (\n    <div className="[mask-image:linear-gradient(transparent,transparent),linear-gradient(#000,#000)] mask-[linear-gradient(to_bottom,#000,transparent)] mask-b-from-[#000] [mask:radial-gradient(#0006,transparent)] bg-[linear-gradient(#000,#fff)]" />\n  );\n}\n',
+  });
+
+  expect(result["src/app/page.tsx"]).toStrictEqual([
+    "bg-[linear-gradient(#000,#fff)] hardcodes a color. Use a color token, or add one to the theme.",
+  ]);
+});
+
+test("skips a file rendered outside the theme, such as an Open Graph image or an email", () => {
+  const image =
+    'import { ImageResponse } from "next/og";\n\nexport function GET() {\n  return new ImageResponse(<div style={{ color: "#202020", width: "1200px" }} />);\n}\n';
+  const email =
+    'import { Section, Text } from "@react-email/components";\n\nexport default function Email() {\n  return (\n    <Section className="max-w-[600px] text-[#636363]">\n      <Text style={{ color: "#a3a3a3" }}>Welcome</Text>\n    </Section>\n  );\n}\n';
+
+  expect(
+    lint("no-raw-values", {
+      "src/app/og/route.tsx": image,
+      "src/emails/welcome.tsx": email,
+    }),
+  ).toStrictEqual({ "src/app/og/route.tsx": [], "src/emails/welcome.tsx": [] });
+
+  expect(
+    lint("no-raw-values", { "src/emails/welcome.tsx": email }, { exempt: [] })[
+      "src/emails/welcome.tsx"
+    ],
+  ).toHaveLength(3);
+});
+
+test("skips a test or a story, which may render without the stylesheet", () => {
+  const result = lint("no-raw-values", {
+    "src/components/list.test.tsx":
+      'export function Harness() {\n  return <div className="w-[200px]" style={{ background: "#fafafa" }} />;\n}\n',
+    "src/components/card.stories.tsx":
+      'export function Tinted() {\n  return <div className="bg-[#ff0000]" />;\n}\n',
+  });
+
+  expect(result).toStrictEqual({
+    "src/components/card.stories.tsx": [],
+    "src/components/list.test.tsx": [],
+  });
+});
+
+const TAILWIND_4 = JSON.stringify({
+  devDependencies: { tailwindcss: "^4.2.0" },
+});
+
+const page = (classes: string) =>
+  `export default function Fixture() {\n  return <div className="${classes}" />;\n}\n`;
+
+test("names the fraction or viewport step for an exact percentage or a full dynamic viewport", () => {
+  const code = page(
+    "top-[50%] left-[50%] translate-x-[-50%] translate-y-[-50%] max-w-[60%] md:!w-[100%] -top-[25%] translate-[-50%] min-h-[100dvh] size-[100svh] inset-s-[20%]! basis-[80.0%]",
+  );
+
+  expect(
+    lint("no-raw-values", {
+      "package.json": TAILWIND_4,
+      "src/app/page.tsx": code,
+    })["src/app/page.tsx"],
+  ).toStrictEqual([
+    "top-[50%] hardcodes a length. 50% is top-1/2.",
+    "left-[50%] hardcodes a length. 50% is left-1/2.",
+    "translate-x-[-50%] hardcodes a length. -50% is -translate-x-1/2.",
+    "translate-y-[-50%] hardcodes a length. -50% is -translate-y-1/2.",
+    "max-w-[60%] hardcodes a length. 60% is max-w-3/5.",
+    "md:!w-[100%] hardcodes a length. 100% is md:!w-full.",
+    "-top-[25%] hardcodes a length. 25% is -top-1/4.",
+    "translate-[-50%] hardcodes a length. -50% is -translate-1/2.",
+    "min-h-[100dvh] hardcodes a length. 100dvh is min-h-dvh.",
+    "size-[100svh] hardcodes a length. 100svh is size-svh.",
+    "inset-s-[20%]! hardcodes a length. 20% is inset-s-1/5!.",
+    "basis-[80.0%] hardcodes a length. 80.0% is basis-4/5.",
+  ]);
+
+  expect(
+    fixed("no-raw-values", code, undefined, { "package.json": TAILWIND_4 }),
+  ).toContain(
+    'className="top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 max-w-3/5 md:!w-full -top-1/4 -translate-1/2 min-h-dvh size-svh inset-s-1/5! basis-4/5"',
+  );
+});
+
+test("leaves a percentage with no named step and the lengths other rules own", () => {
+  const result = lint("no-raw-values", {
+    "package.json": TAILWIND_4,
+    "src/app/page.tsx": page(
+      "top-[5%] right-[3%] w-[46%] inset-[13%] size-[200%] w-[33.33%] h-[0%] rounded-[50%] scale-[50%] from-[50%] text-[50%] w-[calc(50%-1rem)] h-[100vh] w-[100vw] min-w-[100dvw] -translate-x-[-50%] w-[-50%] -w-[50%] w-[50%]/50",
+    ),
+  });
+
+  expect(result["src/app/page.tsx"]).toHaveLength(0);
+});
+
+test("names only the steps Tailwind 3 has", () => {
+  const code = page(
+    "w-[80%] max-w-[80%] top-[20%] min-w-[100%] h-[100dvh] translate-[50%] top-[50%] size-[50%]",
+  );
+  const result = (version: string) =>
+    lint("no-raw-values", {
+      "package.json": JSON.stringify({
+        dependencies: { tailwindcss: version },
+      }),
+      "src/app/page.tsx": code,
+    })["src/app/page.tsx"];
+
+  expect(result("3.3.5")).toStrictEqual([
+    "w-[80%] hardcodes a length. 80% is w-4/5.",
+    "min-w-[100%] hardcodes a length. 100% is min-w-full.",
+    "top-[50%] hardcodes a length. 50% is top-1/2.",
+  ]);
+
+  expect(result("^3.4.1")).toStrictEqual([
+    "w-[80%] hardcodes a length. 80% is w-4/5.",
+    "min-w-[100%] hardcodes a length. 100% is min-w-full.",
+    "h-[100dvh] hardcodes a length. 100dvh is h-dvh.",
+    "top-[50%] hardcodes a length. 50% is top-1/2.",
+    "size-[50%] hardcodes a length. 50% is size-1/2.",
+  ]);
+});
+
+test("names the logical steps only from Tailwind 4.2, which adds them", () => {
+  const code = page(
+    "inset-s-[20%] -inset-be-[50%] inline-[50%] max-block-[100%] block-[100dvh] w-[50%]",
+  );
+  const result = (version: string) =>
+    lint("no-raw-values", {
+      "package.json": JSON.stringify({
+        dependencies: { tailwindcss: version },
+      }),
+      "src/app/page.tsx": code,
+    })["src/app/page.tsx"];
+
+  expect(result("4.1.18")).toStrictEqual([
+    "w-[50%] hardcodes a length. 50% is w-1/2.",
+  ]);
+
+  expect(result("^4.2.0")).toStrictEqual([
+    "inset-s-[20%] hardcodes a length. 20% is inset-s-1/5.",
+    "-inset-be-[50%] hardcodes a length. 50% is -inset-be-1/2.",
+    "inline-[50%] hardcodes a length. 50% is inline-1/2.",
+    "max-block-[100%] hardcodes a length. 100% is max-block-full.",
+    "block-[100dvh] hardcodes a length. 100dvh is block-dvh.",
+    "w-[50%] hardcodes a length. 50% is w-1/2.",
+  ]);
+});
+
+test("leaves a percentage when the Tailwind version is unknown", () => {
+  const result = lint("no-raw-values", {
+    "src/app/page.tsx": page("w-[50%] h-[100dvh] w-[16px]"),
+  });
+
+  expect(result["src/app/page.tsx"]).toStrictEqual([
+    "w-[16px] hardcodes a length. 16px is w-4 on the spacing scale.",
+  ]);
+});

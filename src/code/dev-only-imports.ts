@@ -9,9 +9,15 @@ import { ratcheted } from "../lib/ratchet.ts";
 
 const ROUTE = /^(?:page|route|default)\.[jt]sx?$/;
 
+const CONFIG_FILE = /(?:^|\/)[^/]*\.config\.[cm]?[jt]s$/;
+
 const LAYOUTS = ["layout.tsx", "layout.jsx", "layout.ts", "layout.js"];
 
-const GUARD = /NODE_ENV|import\.meta\.env\.(?:DEV|PROD|MODE)/;
+const FLAG =
+  /^(?:__DEV__|NODE_ENV|(?:is|in)_?(?:dev|prod)(?:elopment|uction)?)$/i;
+
+const GUARD =
+  /NODE_ENV|\benv\b|__DEV__|\b(?:is|in)_?(?:dev|prod)(?:elopment|uction)?\b/i;
 
 function guardedAbove(root: string, file: string, top: string) {
   let folder = posix.dirname(file);
@@ -31,6 +37,7 @@ export const devOnlyImports = ratcheted(
   { allowIn: list([]), packages: list([]), routes: list([]) },
   ({
     file,
+    isTest,
     options: { allowIn, packages, routes },
     project: { localFolder, root },
     report,
@@ -39,14 +46,19 @@ export const devOnlyImports = ratcheted(
       .map(localFolder)
       .find((candidate) => isUnder(file, [candidate]));
     const isRoute = folder !== undefined && ROUTE.test(posix.basename(file));
-    if (matchesAny(file, allowIn) || (packages.length === 0 && !isRoute)) {
+    if (
+      matchesAny(file, allowIn.map(localFolder)) ||
+      isTest ||
+      CONFIG_FILE.test(file) ||
+      (packages.length === 0 && !isRoute)
+    ) {
       return {};
     }
     const lazy: Node[] = [];
     let guarded = false;
     return {
       Identifier(node: Node) {
-        if (nameOf(node) === "__DEV__") {
+        if (FLAG.test(nameOf(node) ?? "")) {
           guarded = true;
         }
       },
@@ -65,11 +77,10 @@ export const devOnlyImports = ratcheted(
         }
       },
       MemberExpression(node: Node) {
-        const property = nameOf(node.property) ?? "";
         if (
-          property === "NODE_ENV" ||
-          (["DEV", "MODE", "PROD"].includes(property) &&
-            nameOf(node.object?.property) === "env")
+          nameOf(node.property) === "NODE_ENV" ||
+          nameOf(node.property) === "env" ||
+          nameOf(node.object) === "env"
         ) {
           guarded = true;
         }
