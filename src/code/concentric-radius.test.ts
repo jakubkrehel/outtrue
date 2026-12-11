@@ -238,3 +238,29 @@ test("leaves a radius or spacing step that a class redefines", () => {
 
   expect(result["src/app/page.tsx"]).toStrictEqual([]);
 });
+
+test("leaves an inset changed by an inline style or a nonuniform border", () => {
+  const result = lint(rule, {
+    "src/app/page.tsx": page(
+      [
+        '<div className="rounded-2xl p-1" style={{padding: 8}}><div className="rounded-lg" /></div>',
+        '<div className="rounded-2xl p-1"><div className="rounded-lg" style={{borderRadius: 12}} /></div>',
+        '<div className="rounded-2xl p-1 border-t-4"><div className="rounded-lg" /></div>',
+        '<div className="rounded-2xl p-1 border-[4px]"><div className="rounded-lg" /></div>',
+        '<div className="rounded-2xl p-1 md:border-4"><div className="rounded-lg" /></div>',
+      ].join("\n"),
+    ),
+  });
+  expect(result["src/app/page.tsx"]).toStrictEqual([]);
+});
+
+test("does not suggest a radius removed by a theme reset", () => {
+  const result = lint(rule, {
+    "src/app/globals.css":
+      "@theme { --radius-*: initial; --radius-card: 16px; }",
+    "src/app/page.tsx": page(
+      '<div className="rounded-card p-1"><div className="rounded-[8px]" /></div>',
+    ),
+  });
+  expect(result["src/app/page.tsx"]?.[0]).toContain("rounded-[12px]");
+});

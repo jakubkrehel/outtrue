@@ -230,3 +230,15 @@ test("reads a label in either branch of a condition as an attribute", () => {
     "This copy has keyboard punctuation. Write “ and ” for the quotes.",
   ]);
 });
+
+test("keeps literal addresses intact when fixing nearby punctuation", () => {
+  const addresses =
+    "https://example.com/a--b?q=2-5 or o'brien@example.com or xn--bcher-kva.example";
+  const code = page(`<p>Try ${addresses} today...</p>`);
+  expect(fixed(rule, code)).toBe(page(`<p>Try ${addresses} today…</p>`));
+  expect(
+    lint(rule, { "src/app/page.tsx": page(`<p>${addresses}</p>`) })[
+      "src/app/page.tsx"
+    ],
+  ).toStrictEqual([]);
+});

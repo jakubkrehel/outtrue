@@ -61,3 +61,12 @@ test("reads namespaced names, valueless attributes and an empty file", () => {
 
   expect(Object.values(result).flat()).toHaveLength(0);
 });
+
+test("leaves a local m component unrelated to Motion", () => {
+  expect(
+    lint("outtrue/while-drag-needs-drag", {
+      "src/app/page.tsx":
+        'import { m } from "./charts"; export const figure = <m.div whileDrag="hover" />;',
+    })["src/app/page.tsx"],
+  ).toStrictEqual([]);
+});

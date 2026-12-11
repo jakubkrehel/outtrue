@@ -1,5 +1,4 @@
 import {
-  cookedOf,
   elementName,
   elementOf,
   FUNCTIONS,
@@ -7,22 +6,17 @@ import {
   nameOf,
   type Node,
   some,
-  stringOf,
+  unwrapped,
   valueNode,
   type Visitor,
 } from "../lib/ast.ts";
-import { isShadowed } from "../lib/bindings.ts";
-import { constantsOf } from "../lib/classes.ts";
+import { constantOf } from "../lib/bindings.ts";
+import { literalText } from "../lib/motion-targets.ts";
 import { attributeOf, expressionOf, isOn } from "../lib/elements.ts";
+import { isMotionMember } from "../lib/motion.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 const LOOPS = new Set(["flatMap", "map"]);
-
-const WRAPPERS = new Set([
-  "TSAsExpression",
-  "TSNonNullExpression",
-  "TSSatisfiesExpression",
-]);
 
 function isOff(node: Node | null | undefined) {
   return (
@@ -50,12 +44,10 @@ function isSwitched(node: Node | null | undefined) {
   );
 }
 
-function choices(node: Node | null | undefined): Node[] {
+function choices(value: Node | null | undefined): Node[] {
+  const node = unwrapped(value);
   if (!node || isOff(node)) {
     return [];
-  }
-  if (WRAPPERS.has(node.type)) {
-    return choices(node.expression);
   }
   if (node.type === "ConditionalExpression") {
     return [...choices(node.consequent), ...choices(node.alternate)];
@@ -68,27 +60,14 @@ function choices(node: Node | null | undefined): Node[] {
   return [node];
 }
 
-function fixedOf(id: Node, seen = new Set<Node>()): string | null {
-  if (seen.has(id)) {
-    return null;
+function fixedOf(id: Node) {
+  const seen = new Set<Node>();
+  let node = unwrapped(id);
+  while (node?.type === "Identifier" && !seen.has(node)) {
+    seen.add(node);
+    node = unwrapped(constantOf(node));
   }
-  seen.add(id);
-  if (WRAPPERS.has(id.type) && id.expression) {
-    return fixedOf(id.expression, seen);
-  }
-  if (id.type === "Literal") {
-    return stringOf(id);
-  }
-  if (id.type === "TemplateLiteral" && !id.expressions?.length) {
-    const [quasi] = id.quasis ?? [];
-    const cooked = quasi ? cookedOf(quasi) : undefined;
-    return typeof cooked === "string" ? cooked : null;
-  }
-  const constant =
-    id.type === "Identifier" && !isShadowed(id)
-      ? constantsOf(id).get(nameOf(id) ?? "")
-      : undefined;
-  return constant ? fixedOf(constant, seen) : null;
+  return literalText(node) ?? null;
 }
 
 function namesOf(pattern: Node | null | undefined): string[] {
@@ -156,6 +135,7 @@ export const noLayoutIdEnterExit = ratcheted(
     };
     return {
       JSXOpeningElement(node: Node) {
+        if (!isMotionMember(node)) return;
         const ids = choices(expressionOf(attributeOf(node, "layoutId")));
         for (const key of new Set(ids.map(keyOf))) {
           written.set(key, (written.get(key) ?? 0) + 1);

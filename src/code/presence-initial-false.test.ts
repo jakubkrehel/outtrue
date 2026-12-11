@@ -111,3 +111,23 @@ test("reads a non-breaking space beside the keyed child the same in both linters
     "<AnimatePresence> swaps <motion.div key={step}> by its key without initial={false}, so the first one animates in every time this mounts. Add initial={false} to <AnimatePresence>.",
   ]);
 });
+
+test("does not suppress an entrance when the key stays the same", () => {
+  const result = lint(rule, {
+    "src/app/page.tsx": page(
+      [
+        '<AnimatePresence>{isOpen ? <m.span key="a" initial={{ opacity: 0 }} /> : <m.span key={"a"} />}</AnimatePresence>',
+        '<AnimatePresence mode="popLayout"><m.span key={fixedKey} initial={{ opacity: 0 }} /></AnimatePresence>',
+      ].join("\n"),
+      'const fixedKey = "label";',
+    ),
+  });
+  expect(result["src/app/page.tsx"]).toHaveLength(0);
+});
+
+test("keeps an intentional sibling entrance when another child swaps", () => {
+  const before = page(
+    '<AnimatePresence><m.h1 key="hero" initial={{ opacity: 0 }} animate={{ opacity: 1 }} />{isOpen ? <m.span key="a" initial={{ opacity: 0 }} /> : <m.span key="b" />}</AnimatePresence>',
+  );
+  expect(fixed(rule, before)).toBe(before);
+});

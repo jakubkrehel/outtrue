@@ -210,10 +210,10 @@ Each table gives a rule's smallest preset. `options` marks a rule that reports n
 | `consistent-button-case`    | A button label in title case among buttons in sentence case, or the reverse, such as `Edit Profile` beside `Save changes`.                   | strict      |
 | `explicit-locale`           | A date or number formatted in the locale of whatever runs it, such as `toLocaleDateString()` with no arguments or `new Intl.NumberFormat()`. | strict      |
 | `no-successfully`           | "successfully" in a message that already says what happened, such as `Folder created successfully`. `oxlint --fix` deletes it.               | strict      |
-| `placeholder-shows-example` | A placeholder that gives an instruction instead of an example value, such as `placeholder="Enter your email"`.                               | strict      |
-| `plain-error-copy`          | "Oops" in copy, and an error toast that ends in "!" or says only `Something went wrong`.                                                     | strict      |
 | `no-hand-built-plurals`     | A plural picked by comparing a count with 1 and shown as copy, such as `{count === 1 ? "file" : "files"}`.                                   | opinionated |
 | `no-please`                 | "Please" opening a routine instruction, such as `Please enter your email`. `oxlint --fix` drops it.                                          | opinionated |
+| `placeholder-shows-example` | A placeholder that gives an instruction instead of an example value, such as `placeholder="Enter your email"`.                               | opinionated |
+| `plain-error-copy`          | "Oops" in copy, and an error toast that ends in "!" or says only `Something went wrong`.                                                     | opinionated |
 | `copy-terms`                | A word or character the project's copy does not use, such as an em dash or a misspelt product name.                                          | options     |
 
 ### Typography
@@ -228,9 +228,9 @@ Each table gives a rule's smallest preset. `options` marks a rule that reports n
 | `no-light-small-text`        | A weight under 400 on text under 18px, such as `text-xs font-light`.                                                                                                       | strict      |
 | `no-low-level-font-settings` | `font-feature-settings` or `font-variation-settings` for a feature with its own property, such as `"tnum"` for `tabular-nums`.                                             | strict      |
 | `no-typed-uppercase`         | Copy typed in capitals, where the `uppercase` class belongs.                                                                                                               | strict      |
-| `smart-punctuation`          | `...`, straight quotes and apostrophes, a hyphen in a range such as `5-7` and `--` in copy. `oxlint --fix` writes `…`, `’`, `“ ”`, `–` and `—`.                            | strict      |
 | `tabular-numbers`            | A number from `toFixed()`, `toLocaleString()` or `padStart()` shown without `tabular-nums`.                                                                                | strict      |
 | `woff2-fonts`                | A `.ttf`, `.otf` or `.woff` file loaded with `next/font/local`.                                                                                                            | strict      |
+| `smart-punctuation`          | `...`, straight quotes and apostrophes, a hyphen in a range such as `5-7` and `--` in copy. `oxlint --fix` writes `…`, `’`, `“ ”`, `–` and `—`.                            | opinionated |
 | `text-wrap`                  | A heading without `text-balance` or a paragraph without `text-pretty`.                                                                                                     | opinionated |
 | `uppercase-tracking`         | `uppercase` on text of 14px or less with no letter spacing, such as `text-xs uppercase`.                                                                                   | opinionated |
 
@@ -269,11 +269,11 @@ Each table gives a rule's smallest preset. `options` marks a rule that reports n
 | `no-theme-switch-transition` | A next-themes `ThemeProvider` without `disableTransitionOnChange`.                                                                                                                                                      | strict      |
 | `no-transition-all`          | `transition-all` or a style `transition: "all …"`, with the class or property that covers what changes.                                                                                                                 | strict      |
 | `origin-from-trigger`        | A Base UI or Radix popup that scales in with no `origin-*` class, or with `origin-center`.                                                                                                                              | strict      |
-| `presence-initial-false`     | An `AnimatePresence` that swaps keyed Motion elements without `initial={false}`, so the first one animates in on every mount.                                                                                           | strict      |
 | `reduced-motion-guard`       | A Motion element that moves, scales, blurs or animates `layout` in a project with no `<MotionConfig reducedMotion="user">`, and a `transform` string that changes, which `MotionConfig` leaves running.                 | strict      |
 | `touch-action-on-drag`       | An element that follows a drag and sets no `touch-action`.                                                                                                                                                              | strict      |
 | `cross-fade-will-change`     | An icon swapped inside `AnimatePresence` without `will-change-transform`.                                                                                                                                               | opinionated |
 | `no-spring-bounce`           | A Motion spring that overshoots its target, such as `bounce: 0.3`, a bare `type: "spring"` or `{ stiffness: 400, damping: 10 }`.                                                                                        | opinionated |
+| `presence-initial-false`     | An `AnimatePresence` that swaps keyed Motion elements without `initial={false}`, so the first one animates in on every mount.                                                                                           | opinionated |
 | `spring-tokens`              | `type: "spring"` written inline instead of imported from the motion tokens.                                                                                                                                             | options     |
 
 ### Codebase

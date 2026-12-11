@@ -233,3 +233,19 @@ test("functions names the class helpers it reads", () => {
     "transition-[width] animates width, which runs layout on every frame. Animate scale or clip-path instead, or give the element Motion's layout prop.",
   ]);
 });
+
+test("follows a function variant by its decoded name and ignores shadowed motion", () => {
+  expect(
+    messages(
+      page(
+        [
+          'const variants = { "a&b": () => ({ left: 24 }) };',
+          'export const A = () => <motion.div variants={variants} animate="a&amp;b" />;',
+          "export const B = ({ motion }) => <motion.div animate={{ width: 42 }} />;",
+        ].join("\n"),
+      ),
+    ),
+  ).toStrictEqual([
+    "animate changes left on <motion.div>, which runs layout on every frame. Animate x instead.",
+  ]);
+});

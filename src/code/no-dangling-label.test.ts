@@ -218,3 +218,21 @@ test("reads the labels and fields options", () => {
     noId('<Field.Label htmlFor="email">', "email", "<Field.Control>"),
   ]);
 });
+
+test("never guesses a field id from an unrelated binding with the same name", () => {
+  const code =
+    'const id = "unrelated";\nexport function Fixture({id}) { return <div><label htmlFor="account">Account</label><input id={id} /></div>; }\n';
+  expect(lint(rule, { "src/page.tsx": code })["src/page.tsx"]).toStrictEqual(
+    [],
+  );
+});
+
+test("does not give a repeated field the same static id in every row", () => {
+  const code = page(
+    '{["a", "b"].map(key => <div key={key}><label htmlFor="name">Name</label><input /></div>)}',
+  );
+  expect(lint(rule, { "src/page.tsx": code })["src/page.tsx"]?.[0]).toContain(
+    "Give each <input> a unique id",
+  );
+  expect(fixed(rule, code)).toBe(code);
+});

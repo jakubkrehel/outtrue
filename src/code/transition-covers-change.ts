@@ -9,6 +9,7 @@ import {
 } from "../lib/classes.ts";
 import { attributeOf } from "../lib/elements.ts";
 import { list } from "../lib/options.ts";
+import { sentence } from "../lib/messages.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 import { tailwindMajor } from "../lib/tailwind.ts";
 
@@ -23,12 +24,6 @@ const OWN_PROPERTY: [RegExp, string][] = [
 const WRITES_TRANSFORM = /^(?:skew-|rotate-[xyz]-|transform-|\[transform:)/;
 
 const TRANSFORMS = new Set(["transform", "scale", "translate", "rotate"]);
-
-function sentence(items: string[], last: string) {
-  return items.length > 1
-    ? `${items.slice(0, -1).join(", ")} ${last} ${items.at(-1)}`
-    : items.join("");
-}
 
 export const transitionCoversChange = ratcheted(
   { functions: list(CLASS_FUNCTIONS) },

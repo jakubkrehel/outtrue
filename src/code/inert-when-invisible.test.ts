@@ -165,3 +165,28 @@ test("leaves a control another gesture reveals or that is meant to be focused un
 
   expect(result["src/app/page.tsx"]).toHaveLength(0);
 });
+
+test("leaves hidden fields, links without a destination and unrelated components", () => {
+  const result = lint(rule, {
+    "src/app/page.tsx": page(
+      [
+        '<motion.input type="hidden" animate={{ opacity: 0 }} />',
+        "<motion.a href={null} animate={{ opacity: 0 }} />",
+        "{items.map(m => <m.button animate={{ opacity: 0 }} />)}",
+      ].join("\n"),
+    ),
+    "src/app/other.tsx":
+      'import * as m from "./menu"; export const Item = () => <m.button animate={{ opacity: 0 }} />;',
+  });
+  expect(Object.values(result).flat()).toHaveLength(0);
+});
+
+test("never evaluates a condition twice when fixing a fade", () => {
+  const before = page(
+    [
+      "<m.button animate={{ opacity: next() ? 0 : 1 }} />",
+      "<motion.input animate={items[index++] ? { opacity: 1 } : { opacity: 0 }} />",
+    ].join("\n"),
+  );
+  expect(fixed(rule, before, undefined, react("19.2.3"))).toBe(before);
+});

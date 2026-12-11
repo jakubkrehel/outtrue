@@ -15,7 +15,7 @@ import {
   hasSpread,
   keyOf,
 } from "../lib/elements.ts";
-import { sourceOf } from "../lib/imports.ts";
+import { localsOf, sourceOf } from "../lib/imports.ts";
 import { boolean } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
@@ -104,21 +104,18 @@ function endOf(node: Node | undefined) {
 }
 
 function sonnerNames(program: Node, wanted: string) {
-  const names = new Set<string>();
-  for (const statement of program.body ?? []) {
-    if (sourceOf(statement) !== "sonner") {
-      continue;
-    }
-    for (const specifier of statement.specifiers ?? []) {
-      if (
-        specifier.type === "ImportSpecifier" &&
-        nameOf(specifier.imported) === wanted
-      ) {
-        names.add(nameOf(specifier.local) ?? "");
-      }
-    }
-  }
-  return names;
+  return new Set(
+    (program.body ?? []).flatMap((statement) =>
+      sourceOf(statement) === "sonner" && statement.importKind !== "type"
+        ? localsOf(
+            statement,
+            (specifier) =>
+              specifier.importKind !== "type" &&
+              nameOf(specifier.imported) === wanted,
+          )
+        : [],
+    ),
+  );
 }
 
 export const toastDuration = ratcheted(
@@ -246,6 +243,7 @@ export const toastDuration = ratcheted(
       if (
         name?.type !== "JSXIdentifier" ||
         !toasters.has(nameOf(name) ?? "") ||
+        isShadowed(name) ||
         hasSpread(node)
       ) {
         return;

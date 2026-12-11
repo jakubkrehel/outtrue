@@ -172,3 +172,11 @@ test("wraps the bare tracks in minmax", () => {
     ),
   );
 });
+
+test("leaves JavaScript inside template substitutions alone", () => {
+  const code = page(
+    '<div style={{ gridTemplateColumns: `${props.title === "} 1fr {" ? "auto" : "max-content"}` }} />',
+  );
+  expect(lint(rule, { [path]: code })[path]).toStrictEqual([]);
+  expect(fixed(rule, code)).toBe(code);
+});

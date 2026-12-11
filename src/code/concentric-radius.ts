@@ -1,14 +1,19 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { elementName, elementOf, type Node, type Visitor } from "../lib/ast.ts";
+import { type Node, type Visitor } from "../lib/ast.ts";
 import { CLASS_FUNCTIONS, utilityOf, variantsOf } from "../lib/classes.ts";
 import { themeOf } from "../lib/css.ts";
-import { certainClasses, childElements } from "../lib/elements.ts";
+import {
+  certainClasses,
+  childElements,
+  describe,
+  styleSets,
+} from "../lib/elements.ts";
 import { list, number } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 import { tailwindMajor } from "../lib/tailwind.ts";
-import { themed, uncommented } from "../lib/theme.ts";
+import { themed } from "../lib/theme.ts";
 import { pixels } from "../lib/values.ts";
 
 const RADII: Record<string, number> = {
@@ -28,13 +33,7 @@ const CONFIGS = ["js", "cjs", "mjs", "ts"].map(
   (extension) => `tailwind.config.${extension}`,
 );
 
-const LEGACY = /@(?:tailwind|config)\b/;
-
 const NAMED_RADIUS = /^--radius-([\w-]+)$/;
-
-const THEME_BLOCK = /@theme\b[^{;]*\{/g;
-
-const BARE_RADIUS = /--radius\s*:/;
 
 const BASE_STEPS =
   /^(?:var\(--radius\)|calc\(\s*var\(--radius\)\s*([-+*])\s*(\d*\.?\d+)(px)?\s*\))$/;
@@ -46,21 +45,9 @@ function round(value: number) {
   return Math.round(value * 1000) / 1000;
 }
 
-function themeBlocks(css: string) {
-  return [...css.matchAll(THEME_BLOCK)].map((match) => {
-    const start = match.index + match[0].length;
-    let depth = 1;
-    let end = start;
-    for (; end < css.length && depth > 0; end += 1) {
-      depth += css[end] === "{" ? 1 : css[end] === "}" ? -1 : 0;
-    }
-    return css.slice(start, end - 1);
-  });
-}
-
 // A value set inside a class, or set twice, differs from one element to another, so it reads as unknown.
 const scaleOf = themed((sheets, spacing: number) => {
-  const { declared, scoped } = themeOf(sheets);
+  const { config, declared, scoped } = themeOf(sheets);
   const single = (property: string) => {
     const values = new Set(
       (declared.get(property) ?? []).map(({ value }) => value),
@@ -68,13 +55,6 @@ const scaleOf = themed((sheets, spacing: number) => {
     const [value] = values;
     return scoped.has(property) || values.size > 1 ? null : value;
   };
-  const written: Record<string, string> = {};
-  for (const property of new Set([...declared.keys(), ...scoped])) {
-    const [, name] = NAMED_RADIUS.exec(property) ?? [];
-    if (name !== undefined) {
-      written[name] = single(property) ?? "";
-    }
-  }
   const themeStep = single("--spacing");
   const step =
     themeStep === undefined
@@ -100,22 +80,26 @@ const scaleOf = themed((sheets, spacing: number) => {
     }
     return operator === "+" ? base + Number(amount) : base - Number(amount);
   };
-  const radii = { ...RADII };
-  if (
-    sheets.some((css) =>
-      themeBlocks(uncommented(css)).some((block) => BARE_RADIUS.test(block)),
-    )
-  ) {
+  const reset = ["--*", "--radius-*"].some((key) =>
+    declared.get(key)?.some(({ theme, value }) => theme && value === "initial"),
+  );
+  const radii: Record<string, number> = reset ? { none: 0 } : { ...RADII };
+  if (declared.get("--radius")?.some(({ theme }) => theme)) {
     radii[""] = round(base);
   }
-  for (const [name, value] of Object.entries(written)) {
+  for (const property of new Set([...declared.keys(), ...scoped])) {
+    const [, name] = NAMED_RADIUS.exec(property) ?? [];
+    if (name === undefined) {
+      continue;
+    }
+    const value = single(property) ?? "";
     const [, called, multiplied] = SPACING_STEPS.exec(value) ?? [];
     const steps = called ?? multiplied;
     radii[name] = round(
       steps === undefined ? fromBase(value) : Number(steps) * step,
     );
   }
-  return { legacy: sheets.some((css) => LEGACY.test(css)), radii, step };
+  return { legacy: config, radii, step };
 });
 
 const ROUNDED = /^rounded(?:-(.+))?$/;
@@ -129,11 +113,31 @@ const SPREAD =
   /^(?:(?:items|justify|content|place-items|place-content)-(?!stretch$|start$|normal$).+)$/;
 
 const BORDER = /^border(?:-(\d+))?$/;
+const OTHER_BORDER = /^border-(?:[xytrblse](?:-|$)|\[|\(|none$|hidden$)/;
+const RADIUS = new Set([
+  "borderRadius",
+  "borderTopLeftRadius",
+  "borderTopRightRadius",
+  "borderBottomLeftRadius",
+  "borderBottomRightRadius",
+]);
+const INSET = new Set([
+  ...RADIUS,
+  "border",
+  "borderWidth",
+  "padding",
+  ...["Top", "Right", "Bottom", "Left", "Block", "Inline"].flatMap((side) => [
+    `padding${side}`,
+    `border${side}`,
+    `border${side}Width`,
+  ]),
+]);
 
 const WIDEST_PADDING = 8;
 
-function only(tokens: string[], pattern: RegExp) {
+function only(tokens: string[], pattern: RegExp, absent: string | null = null) {
   const matches = tokens.filter((token) => pattern.test(utilityOf(token)));
+  if (!matches.length) return absent;
   const [token] = matches;
   return matches.length === 1 && token && variantsOf(token).length === 0
     ? utilityOf(token)
@@ -200,19 +204,21 @@ export const concentricRadius = ratcheted(
         const rounded = only(outside, ROUNDED);
         const padded = only(outside, PADDING);
         const nested = only(inside, ROUNDED);
-        const border = outside
-          .map((token) => BORDER.exec(utilityOf(token)))
-          .find(Boolean);
-        const edge = border ? Number(border[1] ?? 1) : 0;
+        const border = only(outside, BORDER, "border-0");
         if (
           !rounded ||
           !padded?.startsWith("p-") ||
           !nested ||
+          !border ||
+          styleSets(opening, INSET) ||
+          styleSets(inner, RADIUS) ||
+          outside.some((token) => OTHER_BORDER.test(utilityOf(token))) ||
           outside.some((token) => SPREAD.test(utilityOf(token))) ||
           inside.some((token) => OFF_EDGE.test(utilityOf(token)))
         ) {
           return;
         }
+        const edge = Number(BORDER.exec(border)?.[1] ?? 1);
         const outer = round(radiusOf(rounded));
         const padding = round(paddingOf(padded));
         const written = round(radiusOf(nested));
@@ -229,7 +235,7 @@ export const concentricRadius = ratcheted(
           return;
         }
         report({
-          message: `${nested} on <${elementName(elementOf(inner))}> is not concentric with ${rounded} ${padded} around it. The outer radius is ${outer}px and the padding ${padding}px${edge ? `, with a ${edge}px border` : ""}, so the inner radius is ${expected}px: ${named(expected)}.`,
+          message: `${nested} on ${describe(inner)} is not concentric with ${rounded} ${padded} around it. The outer radius is ${outer}px and the padding ${padding}px${edge ? `, with a ${edge}px border` : ""}, so the inner radius is ${expected}px: ${named(expected)}.`,
           node: inner,
         });
       },

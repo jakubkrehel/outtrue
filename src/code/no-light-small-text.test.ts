@@ -156,3 +156,22 @@ test("leaves a default size the theme resets and a size it writes twice", () => 
     message("font-light", 300, 12, "text-caption"),
   ]);
 });
+
+test("keeps mutually exclusive classes and slot props separate", () => {
+  const result = lint(rule, {
+    [path]: page(
+      [
+        '<p className={props.bold ? "font-light" : "text-sm"}>Either</p>',
+        '<p className={cn(props.bold && "font-light", !props.bold && "text-sm")}>Either</p>',
+        '<Badge className="text-sm font-light" iconClassName="size-4" />',
+        '<Badge className="text-base" labelClassName="text-xs font-light" />',
+        '<span className={cn("text-xs", "font-light")}>Both</span>',
+      ].join("\n      "),
+    ),
+  });
+  expect(result[path]).toStrictEqual([
+    message("font-light", 300, 14, "text-sm"),
+    message("font-light", 300, 12, "text-xs"),
+    message("font-light", 300, 12, "text-xs"),
+  ]);
+});

@@ -10,16 +10,15 @@ import {
 import { CLASS_FUNCTIONS, utilityOf, variantsOf } from "../lib/classes.ts";
 import {
   attributeOf,
-  certainClasses,
   describe,
   expressionOf,
-  hasSpread,
   hostTag,
   isHost,
   isOn,
   MOTION,
   styleSets,
   textOf,
+  writtenClasses,
 } from "../lib/elements.ts";
 import { tabIndexOf } from "../lib/focus.ts";
 import { list } from "../lib/options.ts";
@@ -64,20 +63,20 @@ function isEditable(opening: Node) {
     attribute !== undefined &&
     (held === undefined ||
       (held.type === "Literal" &&
-        held.value !== false &&
-        held.value !== "false"))
+        (held.value === true ||
+          held.value === "" ||
+          held.value === "true" ||
+          held.value === "plaintext-only")))
   );
 }
 
-function isFocusable(opening: Node, focusables: string[], functions: string[]) {
+function isFocusable(opening: Node, focusables: string[]) {
   const index = tabIndexOf(opening);
   if (
-    hasSpread(opening) ||
     attributeOf(opening, "aria-hidden") ||
     isOn(attributeOf(opening, "disabled")) ||
     index === null ||
-    (index !== undefined && index < 0) ||
-    isUnrendered(opening, functions)
+    (index !== undefined && index < 0)
   ) {
     return false;
   }
@@ -88,16 +87,17 @@ function isFocusable(opening: Node, focusables: string[], functions: string[]) {
       textOf(attributeOf(opening, "type")) !== "hidden"
     );
   }
+  if (tag === "input") {
+    const type = attributeOf(opening, "type");
+    const value = textOf(type);
+    return !type || (value !== null && value.toLowerCase() !== "hidden");
+  }
   if (index !== undefined || ALWAYS_FOCUSABLE.has(tag) || isEditable(opening)) {
     return true;
   }
   switch (tag) {
     case "a": {
-      return attributeOf(opening, "href") !== undefined;
-    }
-    case "input": {
-      const type = attributeOf(opening, "type");
-      return type === undefined || !["hidden", null].includes(textOf(type));
+      return textOf(attributeOf(opening, "href")) !== null;
     }
     case "audio":
     case "video": {
@@ -122,12 +122,14 @@ function isHiding(opening: Node) {
 }
 
 function isUnrendered(opening: Node, functions: string[]) {
+  const tokens = writtenClasses(opening, functions);
   return (
+    tokens === null ||
     isOn(attributeOf(opening, "inert")) ||
     isOn(attributeOf(opening, "hidden")) ||
     styleSets(opening, DISPLAY) ||
     (hostTag(opening) === "dialog" && !isOn(attributeOf(opening, "open"))) ||
-    (certainClasses(opening, functions) ?? []).some(
+    tokens.some(
       (token) =>
         variantsOf(token).length === 0 &&
         (utilityOf(token) === "hidden" || utilityOf(token) === "invisible"),
@@ -170,9 +172,6 @@ function hiderOf(opening: Node, functions: string[]) {
       return undefined;
     }
     if (!hider && isHiding(element)) {
-      if (hasSpread(element)) {
-        return undefined;
-      }
       hider = element;
     }
   }
@@ -191,7 +190,7 @@ export const noHiddenFocusable = ratcheted(
     let inert: string | undefined;
     return {
       JSXOpeningElement(node: Node) {
-        if (!isFocusable(node, focusables, functions)) {
+        if (!isFocusable(node, focusables) || isUnrendered(node, functions)) {
           return;
         }
         const hider = hiderOf(node, functions);

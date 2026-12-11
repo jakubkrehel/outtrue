@@ -251,3 +251,12 @@ test("leaves a child whose AnimatePresence another one in the file can replace",
 
   expect(result["src/app/label.tsx"]).toHaveLength(0);
 });
+
+test("compares the decoded key under both linters", () => {
+  const result = lint(rule, {
+    "src/app/page.tsx": page(
+      '<AnimatePresence>{open ? <m.div key="a&amp;b" /> : <m.span key={"a&b"} />}</AnimatePresence>',
+    ),
+  });
+  expect(result["src/app/page.tsx"]).toHaveLength(2);
+});

@@ -1,4 +1,5 @@
 import { nameOf, type Node, type Visitor } from "../lib/ast.ts";
+import { bindingOf } from "../lib/bindings.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 const STYLES: Record<string, string> = {
@@ -22,11 +23,17 @@ function callOf(node: Node | undefined) {
   return node?.type === "ChainExpression" ? node.expression : node;
 }
 
+function globalName(node: Node | undefined, name: string) {
+  return (
+    node?.type === "Identifier" && nameOf(node) === name && !bindingOf(node)
+  );
+}
+
 function unsetLocale(locale: Node | undefined) {
   if (locale === undefined) {
     return "";
   }
-  if (locale.type === "Identifier" && nameOf(locale) === "undefined") {
+  if (globalName(locale, "undefined")) {
     return "undefined";
   }
   if (locale.type === "ArrayExpression" && locale.elements?.length === 0) {
@@ -45,13 +52,14 @@ function writtenCall(node: Node | undefined) {
   if (
     call?.type !== "CallExpression" ||
     callee?.type !== "MemberExpression" ||
+    callee.computed ||
     !Object.hasOwn(STYLES, method) ||
     unset === null ||
     (unset === "" &&
       method === "toLocaleString" &&
       !(
         callee.object?.type === "NewExpression" &&
-        nameOf(callee.object.callee) === "Date"
+        globalName(callee.object.callee, "Date")
       ))
   ) {
     return null;
@@ -91,7 +99,7 @@ function formatOf(node: Node) {
   const format = nameOf(callee?.property) ?? "";
   return callee?.type === "MemberExpression" &&
     !callee.computed &&
-    nameOf(callee.object) === "Intl" &&
+    globalName(callee.object, "Intl") &&
     FORMATS.has(format)
     ? format
     : null;

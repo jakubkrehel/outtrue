@@ -6,12 +6,16 @@ import {
   FUNCTIONS,
   nameOf,
   type Node,
+  nodesIn,
   stringOf,
+  unwrapped,
   valueNode,
   type Visitor,
 } from "../lib/ast.ts";
+import { bindingOf, constantOf } from "../lib/bindings.ts";
 import {
   attributeOf,
+  describe,
   expressionOf,
   FIELDS,
   hasSpread,
@@ -21,6 +25,7 @@ import {
   tagOf,
   textOf,
 } from "../lib/elements.ts";
+import { sentence } from "../lib/messages.ts";
 import { list } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
@@ -49,12 +54,8 @@ interface Label {
   target: string;
 }
 
-interface Field {
-  id: Node | undefined;
-  opening: Node;
-}
-
-function literalOf(node: Node | undefined): string | null {
+function literalOf(value: Node | undefined): string | null {
+  const node = unwrapped(value);
   if (node?.type === "Literal") {
     return stringOf(node);
   }
@@ -64,15 +65,32 @@ function literalOf(node: Node | undefined): string | null {
   return null;
 }
 
-function stringsIn(node: Node | undefined): string[] {
+function stringsIn(value: Node | undefined, seen = new Set<Node>()): string[] {
+  const node = unwrapped(value);
+  if (node?.type === "Identifier" && !seen.has(node)) {
+    seen.add(node);
+    const binding = bindingOf(node);
+    if (binding?.kind === "param" && binding.index !== undefined) {
+      const param = binding.scope.params?.[binding.index];
+      const match =
+        param &&
+        nodesIn(param).find(
+          (entry) =>
+            entry?.type === "AssignmentPattern" &&
+            nameOf(entry.left) === nameOf(node),
+        );
+      return stringsIn(match?.right, seen);
+    }
+    return stringsIn(binding?.init, seen);
+  }
   if (node?.type === "ConditionalExpression") {
-    return [...stringsIn(node.consequent), ...stringsIn(node.alternate)];
+    return [
+      ...stringsIn(node.consequent, seen),
+      ...stringsIn(node.alternate, seen),
+    ];
   }
   if (node?.type === "LogicalExpression") {
-    return [...stringsIn(node.left), ...stringsIn(node.right)];
-  }
-  if (/^TS(?:As|NonNull|Satisfies)Expression$/.test(node?.type ?? "")) {
-    return stringsIn(node?.expression);
+    return [...stringsIn(node.left, seen), ...stringsIn(node.right, seen)];
   }
   const literal = literalOf(node);
   return literal === null ? [] : [literal];
@@ -98,14 +116,28 @@ function pathTo(opening: Node, container: Node) {
   return holder ? path : null;
 }
 
-function written(opening: Node) {
-  return `<${elementName(elementOf(opening))}>`;
+function inCallback(opening: Node) {
+  for (let node = opening.parent; node; node = node.parent) {
+    if (FUNCTIONS.has(node.type) && node.parent?.type === "CallExpression") {
+      return true;
+    }
+  }
+  return false;
 }
 
-function listed(names: string[]) {
-  return names.length > 1
-    ? `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`
-    : (names[0] ?? "");
+function idOf(opening: Node) {
+  const id = attributeOf(opening, "id");
+  if (hasSpread(opening)) {
+    return undefined;
+  }
+  if (!id) {
+    return null;
+  }
+  const held = unwrapped(expressionOf(id));
+  return (
+    literalOf(held?.type === "Identifier" ? constantOf(held) : held) ??
+    undefined
+  );
 }
 
 export const noDanglingLabel = ratcheted(
@@ -125,48 +157,14 @@ export const noDanglingLabel = ratcheted(
   },
   ({ options: { fields, labels }, report }): Visitor => {
     const ids = new Set<string>();
-    const references: string[] = [];
-    const declared = new Map<string, Set<string>>();
-    const reassigned = new Set<string>();
     const candidates: Label[] = [];
     const labelOpenings = new Set<Node>();
     const targets: string[] = [];
-    const found: Field[] = [];
+    const found = new Set<Node>();
     const fieldLike: Node[] = [];
     const unread: Node[] = [];
 
-    const declare = (
-      name: string | null,
-      value: string | null,
-      constant: boolean,
-    ) => {
-      if (name && value !== null) {
-        declared.set(name, (declared.get(name) ?? new Set()).add(value));
-      }
-      if (name && !constant) {
-        reassigned.add(name);
-      }
-    };
-
-    const constantOf = (node: Node | undefined) => {
-      const name = node?.type === "Identifier" ? (nameOf(node) ?? "") : "";
-      const values = [...(declared.get(name) ?? [])];
-      return values.length === 1 && !reassigned.has(name) ? values[0] : null;
-    };
-
-    const idOf = ({ id, opening }: Field) => {
-      if (hasSpread(opening)) {
-        return undefined;
-      }
-      if (!id) {
-        return null;
-      }
-      const held = expressionOf(id);
-      return literalOf(held) ?? constantOf(held) ?? undefined;
-    };
-
     const mayRenderTarget = (container: Node) => {
-      const fieldOpenings = new Set(found.map(({ opening }) => opening));
       return fieldLike.some((candidate) => {
         const path = pathTo(candidate, container);
         return (
@@ -174,13 +172,12 @@ export const noDanglingLabel = ratcheted(
           !path.some(
             ({ openingElement }) =>
               openingElement !== undefined &&
-              (labelOpenings.has(openingElement) ||
-                fieldOpenings.has(openingElement)),
+              (labelOpenings.has(openingElement) || found.has(openingElement)),
           ) &&
-          !found.some(
+          ![...found].some(
             (field) =>
               candidate.parent !== undefined &&
-              pathTo(field.opening, candidate.parent) !== null,
+              pathTo(field, candidate.parent) !== null,
           )
         );
       });
@@ -192,9 +189,9 @@ export const noDanglingLabel = ratcheted(
       if (!container || target.trim() === "" || ids.has(target)) {
         return;
       }
-      const around = found.flatMap((field) => {
-        const path = pathTo(field.opening, container);
-        return path ? [{ ...field, id: idOf(field), path }] : [];
+      const around = [...found].flatMap((field) => {
+        const path = pathTo(field, container);
+        return path ? [{ opening: field, id: idOf(field), path }] : [];
       });
       if (
         around.length === 0 ||
@@ -222,11 +219,11 @@ export const noDanglingLabel = ratcheted(
       const shown = `<${elementName(elementOf(opening))} ${name}="${target}">`;
       const lost =
         "so the label doesn't name it and clicking the label does nothing";
-      const field = written(only.opening);
+      const field = describe(only.opening);
       if (open.length > 1) {
-        const names = [...new Set(open.map((each) => written(each.opening)))];
+        const names = [...new Set(open.map((each) => describe(each.opening)))];
         report({
-          message: `${shown} points at nothing, since no ${listed(names)} beside it has id="${target}", so the label names none of them and clicking it does nothing. Add id="${target}" to the field it is for.`,
+          message: `${shown} points at nothing, since no ${sentence(names, "or")} beside it has id="${target}", so the label names none of them and clicking it does nothing. Add id="${target}" to the field it is for.`,
           node: attribute,
         });
         return;
@@ -239,11 +236,14 @@ export const noDanglingLabel = ratcheted(
         return;
       }
       const end = elementOf(only.opening)?.range?.[1];
+      const repeated =
+        inCallback(only.opening) ||
+        only.path.some((holder) => FUNCTIONS.has(holder.type));
       const exact =
         end !== undefined &&
         FIELDS.has(tagOf(only.opening) ?? "") &&
         !attributeOf(only.opening, "id") &&
-        !only.path.some((holder) => FUNCTIONS.has(holder.type)) &&
+        !repeated &&
         targets.filter((each) => each === target).length === 1 &&
         /^[^\s"&{}]+$/.test(target) &&
         !unread.some((component) => {
@@ -253,19 +253,19 @@ export const noDanglingLabel = ratcheted(
             path.every(({ openingElement }) => openingElement !== opening)
           );
         });
+      const advice = repeated
+        ? `Give each ${field} a unique id and use it for ${name} on its label.`
+        : `Add id="${target}" to the ${field}.`;
       report({
         fix: exact
           ? (fixer) => fixer.replaceTextRange([end, end], ` id="${target}"`)
           : undefined,
-        message: `${shown} points at nothing, since the ${field} beside it has no id, ${lost}. Add id="${target}" to the ${field}.`,
+        message: `${shown} points at nothing, since the ${field} beside it has no id, ${lost}. ${advice}`,
         node: attribute,
       });
     };
 
     return {
-      AssignmentPattern(node: Node) {
-        declare(nameOf(node.left), literalOf(node.right), false);
-      },
       JSXOpeningElement(node: Node) {
         const tag = tagOf(node);
         const name = elementName(elementOf(node));
@@ -275,9 +275,6 @@ export const noDanglingLabel = ratcheted(
           if (key === "id" || (!tag && ID_LIKE.test(key))) {
             for (const id of stringsIn(held)) {
               ids.add(id);
-            }
-            if (held?.type === "Identifier") {
-              references.push(nameOf(held) ?? "");
             }
           }
         }
@@ -300,7 +297,7 @@ export const noDanglingLabel = ratcheted(
           tag === "textarea" ||
           fields.includes(name)
         ) {
-          found.push({ id: attributeOf(node, "id"), opening: node });
+          found.add(node);
         } else if (hostTag(node) === null && !labels.includes(name)) {
           unread.push(node);
           if (FIELD_LIKE.test(name)) {
@@ -309,11 +306,6 @@ export const noDanglingLabel = ratcheted(
         }
       },
       "Program:exit"() {
-        for (const reference of references) {
-          for (const value of declared.get(reference) ?? []) {
-            ids.add(value);
-          }
-        }
         for (const label of candidates) {
           check(label);
         }
@@ -324,13 +316,6 @@ export const noDanglingLabel = ratcheted(
             ids.add(id);
           }
         }
-      },
-      VariableDeclarator(node: Node) {
-        declare(
-          nameOf(node.id),
-          literalOf(node.init),
-          node.parent?.kind === "const",
-        );
       },
     };
   },

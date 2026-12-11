@@ -610,3 +610,78 @@ test("leaves tokens that a section class redefines", () => {
     ),
   ).toStrictEqual([]);
 });
+
+test("checks only the selected CVA defaults and their compound variants", () => {
+  expect(
+    contrast(
+      lines(
+        "<button className={button()}>Default</button>",
+        "<button className={button({ intent: undefined })}>Default</button>",
+        '<button className={button({ intent: "danger" })}>Delete</button>',
+      ),
+      STYLES,
+      `import { cva } from "class-variance-authority";
+const button = cva("text-white", {
+  variants: { intent: { safe: "bg-black", danger: "bg-red-500", unused: "" } },
+  defaultVariants: { intent: "safe" },
+  compoundVariants: [{ intent: "unused", class: "bg-blue-500" }],
+});`,
+    ),
+  ).toStrictEqual([
+    "text-white on bg-red-500 measures 3.82:1, under the 4.5:1 that text needs. bg-red-600 measures 4.76:1.",
+  ]);
+});
+
+test("respects inline type sizes and classes behind literal conditions", () => {
+  expect(
+    contrast(
+      lines(
+        '<p style={{ fontSize: 32 }} className="text-white bg-blue-500">Large</p>',
+        '<div style={{ fontSize: 32 }}><p className="text-white bg-blue-500">Large</p></div>',
+        '<p className={cn("text-white", false && "bg-red-500")}>Quiet</p>',
+        '<p className={true ? "text-white bg-black" : "text-white bg-blue-500"}>Quiet</p>',
+      ),
+    ),
+  ).toStrictEqual([]);
+});
+
+test("decodes JSX entities in class strings under both linters", () => {
+  expect(
+    contrast('<p className="text-white&#32;bg-red-500">Delete</p>'),
+  ).toHaveLength(1);
+});
+
+test("leaves hidden text, dead children and children with their own inline paint", () => {
+  expect(
+    contrast(
+      lines(
+        '<p className="hidden text-white bg-red-500">Hidden</p>',
+        '<p hidden className="text-white bg-red-500">Hidden</p>',
+        '<p className="text-white bg-red-500">{false && "Hidden"}</p>',
+        '<p className="text-white bg-red-500"><span style={{color:"black"}}>Visible</span></p>',
+        '<p className="text-white bg-red-500"><span className="text-3xl">Large</span></p>',
+        '<p className={cn("text-white", title && (!title && "bg-red-500"))}>Never</p>',
+      ),
+    ),
+  ).toStrictEqual([]);
+});
+
+test("does not follow a cycle in stylesheet utilities", () => {
+  expect(
+    contrast(
+      '<p className="loop bg-red-500 text-white">Save</p>',
+      STYLES + ".loop { @apply other; } .other { @apply loop; }",
+    ),
+  ).toStrictEqual([]);
+});
+
+test("keeps small inherited text and responsive content in scope", () => {
+  expect(
+    contrast(
+      lines(
+        '<p className="text-white bg-red-500"><span className="text-sm">Small</span></p>',
+        '<p className="hidden sm:flex text-white bg-red-500"><span className="font-medium">Visible</span></p>',
+      ),
+    ),
+  ).toHaveLength(2);
+});

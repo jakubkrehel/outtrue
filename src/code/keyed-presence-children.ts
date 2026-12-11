@@ -2,18 +2,11 @@ import {
   elementName,
   elementOf,
   type Node,
-  rootOf,
   valueNode,
   type Visitor,
 } from "../lib/ast.ts";
-import { propBinding } from "../lib/bindings.ts";
-import {
-  attributeOf,
-  describe,
-  expressionOf,
-  hasSpread,
-  MOTION,
-} from "../lib/elements.ts";
+import { attributeOf, describe, hasSpread } from "../lib/elements.ts";
+import { isMotionMember, presenceKey } from "../lib/motion.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 function branchesOf(node: Node | undefined): (Node | undefined)[] {
@@ -26,42 +19,10 @@ function branchesOf(node: Node | undefined): (Node | undefined)[] {
   return [node];
 }
 
-// React never passes key inside props, so a spread of the component's own
-// props can't supply one.
-function spreadsKey(opening: Node) {
-  return (opening.attributes ?? []).some(
-    (attribute) =>
-      attribute.type === "JSXSpreadAttribute" &&
-      propBinding(attribute.argument) !== "props",
-  );
-}
-
-function presenceKey(opening: Node) {
-  if (spreadsKey(opening)) {
-    return null;
-  }
-  const held = expressionOf(attributeOf(opening, "key"));
-  if (!held) {
-    return "";
-  }
-  return held.type === "Literal" &&
-    (typeof held.value === "string" || typeof held.value === "number")
-    ? String(held.value)
-    : null;
-}
-
 function isPresence(opening: Node | undefined): opening is Node {
   return (
     opening !== undefined &&
     elementName(elementOf(opening)) === "AnimatePresence"
-  );
-}
-
-function isMotion(opening: Node) {
-  const element = elementOf(opening);
-  return (
-    element?.type === "JSXMemberExpression" &&
-    MOTION.includes(rootOf(element) ?? "")
   );
 }
 
@@ -115,7 +76,7 @@ export const keyedPresenceChildren = ratcheted(
             child.type === "JSXElement" ? child.openingElement : undefined;
           if (
             opening &&
-            isMotion(opening) &&
+            isMotionMember(opening) &&
             attributeOf(opening, "exit") &&
             presenceKey(opening) !== null
           ) {

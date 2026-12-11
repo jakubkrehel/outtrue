@@ -2,6 +2,7 @@ import {
   nameOf,
   type Node,
   stringOf,
+  unwrapped,
   valueNode,
   type Visitor,
 } from "../lib/ast.ts";
@@ -15,6 +16,7 @@ import {
   variantsOf,
 } from "../lib/classes.ts";
 import {
+  certainClasses,
   holders,
   styleSets,
   tagOf,
@@ -24,22 +26,16 @@ import {
 import { fontSizeOf, fontSizes } from "../lib/font-size.ts";
 import { list, number } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
-import { themed } from "../lib/theme.ts";
+import { themed, uncommented } from "../lib/theme.ts";
 
 const SPACED =
   /^(?:tracking-.+|\[letter-spacing:.+\]|(?:font-|\[font-family:).*mono.*)$/;
 
-const RESET =
-  /^(?:tracking-.+|\[letter-spacing:.+\]|(?:font-|\[font-family:).*mono.*|normal-case|lowercase|capitalize)$/;
-
-const WRAPPERS = new Set([
-  "ChainExpression",
-  "TSAsExpression",
-  "TSNonNullExpression",
-  "TSSatisfiesExpression",
-]);
+const RESET = new Set(["normal-case", "lowercase", "capitalize"]);
 
 const CASED = /[\p{Lu}\p{Ll}\p{Lt}]/u;
+
+const SIZE_OR_CASE = new Set(["fontSize", "textTransform"]);
 
 const LETTER_STYLES = new Set(["font", "fontFamily", "letterSpacing"]);
 
@@ -49,20 +45,20 @@ const spacedSizes = themed(
   (sheets) =>
     new Set(
       sheets.flatMap((css) =>
-        [...css.matchAll(SPACED_SIZE)].map(([, name]) => `text-${name}`),
+        [...uncommented(css).matchAll(SPACED_SIZE)].map(
+          ([, name]) => `text-${name}`,
+        ),
       ),
     ),
 );
 
 const FIRST_CHARACTER = new Set(["at", "charAt"]);
 
-function unwrapped(node: Node | undefined): Node | undefined {
-  return node && WRAPPERS.has(node.type) ? unwrapped(node.expression) : node;
-}
-
 function oneCharacter(element: Node) {
   return (element.children ?? []).some((child) => {
-    const expression = unwrapped(child.expression);
+    const value = unwrapped(child.expression);
+    const expression =
+      value?.type === "ChainExpression" ? value.expression : value;
     const callee =
       expression?.type === "CallExpression" ? expression.callee : undefined;
     return (
@@ -116,7 +112,6 @@ export const uppercaseTracking = ratcheted(
     const scale = fontSizes(project, theme, file);
     const spacedScale = spacedSizes(project, theme, false, file);
     const sizeOf = (token: string) => fontSizeOf(utilityOf(token), scale);
-    const found: { node: Node; px: number; size: string }[] = [];
     const settled = new Set<Node>();
     const spaced = (opening: Node) => {
       const classes = writtenClasses(opening, functions);
@@ -127,56 +122,73 @@ export const uppercaseTracking = ratcheted(
       );
     };
     return {
-      JSXElement(node: Node) {
+      "JSXElement:exit"(node: Node) {
         const opening = node.openingElement;
         if (!opening) {
           return;
         }
+        const groups = classStrings(
+          valueNode(classAttribute(opening)),
+          constantsOf(opening),
+          functions,
+        ).map(({ text }) => tokensOf(text));
         if (
-          classStrings(valueNode(classAttribute(opening)), constantsOf(opening))
-            .flatMap(({ text }) => tokensOf(text))
-            .some((token) => RESET.test(utilityOf(token)))
+          groups
+            .flat()
+            .map(utilityOf)
+            .some((utility) => SPACED.test(utility) || RESET.has(utility))
         ) {
           for (let holder = node.parent; holder; holder = holder.parent) {
             settled.add(holder);
           }
         }
-        const classes = tagOf(opening) && writtenClasses(opening, functions);
-        if (!classes || !showsText(node)) {
+        if (settled.has(node) || !tagOf(opening)) {
           return;
         }
-        const base = new Set(
-          classes
-            .filter((token) => variantsOf(token).length === 0)
-            .map(utilityOf),
+        const base = writtenClasses(opening, functions)?.filter(
+          (token) => !variantsOf(token).length,
         );
-        const [size, ...others] = classes.filter(
-          (token) =>
-            variantsOf(token).length === 0 && Number.isFinite(sizeOf(token)),
+        const uppercase = base?.find(
+          (token) => utilityOf(token) === "uppercase",
         );
-        const px = size ? sizeOf(size) : Number.NaN;
         if (
-          size &&
-          others.length === 0 &&
-          px <= maximum &&
-          !spacedScale.has(utilityOf(size).split("/")[0] ?? "") &&
-          base.has("uppercase") &&
-          !base.has("sr-only") &&
-          !fewCasedLetters(node) &&
-          !oneCharacter(node) &&
-          ![opening, ...holders(opening)].some(spaced)
+          !base ||
+          !uppercase ||
+          base.some((token) => utilityOf(token) === "sr-only")
         ) {
-          found.push({ node, px, size });
+          return;
         }
-      },
-      "Program:exit"() {
-        for (const { node, px, size } of found) {
-          if (!settled.has(node)) {
-            report({
-              message: `uppercase on ${px}px text (${size}) keeps the letter spacing drawn for lowercase, so the capitals crowd. Add tracking-wider (0.05em).`,
-              node: node.openingElement ?? node,
-            });
-          }
+        const [size, ...others] = base.filter((token) =>
+          Number.isFinite(sizeOf(token)),
+        );
+        if (
+          !size ||
+          others.length ||
+          spacedScale.has(utilityOf(size).split("/")[0] ?? "")
+        ) {
+          return;
+        }
+        const px = sizeOf(size);
+        if (
+          px > maximum ||
+          styleSets(opening, SIZE_OR_CASE) ||
+          !showsText(node) ||
+          fewCasedLetters(node) ||
+          oneCharacter(node) ||
+          [opening, ...holders(opening)].some(spaced)
+        ) {
+          return;
+        }
+        if (
+          groups.some(
+            (tokens) => tokens.includes(size) && tokens.includes(uppercase),
+          ) ||
+          certainClasses(opening, functions)
+        ) {
+          report({
+            message: `uppercase on ${px}px text (${size}) keeps the letter spacing drawn for lowercase, so the capitals crowd. Add tracking-wider (0.05em).`,
+            node: opening,
+          });
         }
       },
     };

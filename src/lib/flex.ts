@@ -59,6 +59,24 @@ export function unvaried(tokens: string[]) {
 const DISPLAY =
   /^(?:block|inline|inline-block|flex|inline-flex|grid|inline-grid|table|inline-table|table-[a-z-]+|contents|hidden|flow-root|list-item)$/;
 
+const DISPLAYED =
+  /^(?:block|contents|flow-root|list-item|(?:inline-)?(?:flex|grid|table)|inline(?:-block)?|table-(?:caption|cell|column(?:-group)?|row(?:-group)?|(?:footer|header)-group)|\[display:.+\])$/;
+
+const VISIBLE = /^(?:visible|\[visibility:.+\])$/;
+
+export function revealsHidden(
+  tokens: string[],
+  hidden: "hidden" | "invisible",
+  attribute = false,
+) {
+  const shows = hidden === "invisible" ? VISIBLE : DISPLAYED;
+  return tokens.some(
+    (token) =>
+      (attribute || variantsOf(token).length > 0) &&
+      shows.test(utilityOf(token)),
+  );
+}
+
 const INLINE = new Set([
   "a",
   "abbr",

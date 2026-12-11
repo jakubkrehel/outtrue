@@ -121,3 +121,16 @@ test("leaves a call that names the locale, a number's toLocaleString() and sorti
 
   expect(result["src/app/page.tsx"]).toHaveLength(0);
 });
+
+test("leaves local formatters and dynamic method names", () => {
+  const result = lint(rule, {
+    "src/app/page.tsx": [
+      'import { Intl } from "./localized";',
+      "export const total = new Intl.NumberFormat();",
+      "export const local = (Date: LocalDate) => new Date().toLocaleString();",
+      "export const custom = (date: Date, toLocaleDateString: string) => date[toLocaleDateString]();",
+      "export const format = (date: Date, undefined: string) => date.toLocaleDateString(undefined);",
+    ].join("\n"),
+  });
+  expect(result["src/app/page.tsx"]).toHaveLength(0);
+});

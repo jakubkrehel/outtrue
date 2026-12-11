@@ -108,3 +108,15 @@ test("reads namespaced names, valueless attributes and an empty file", () => {
 
   expect(Object.values(result).flat()).toHaveLength(0);
 });
+
+test("leaves unrelated components with similarly named props", () => {
+  expect(
+    lint(rule, {
+      "src/app/page.tsx": page(
+        '<Chart layoutId="overview" initial="loading" exit="close" />',
+      ),
+      "src/app/other.tsx":
+        'import { m } from "./charts"; export const figure = <m.div layoutId="figure" initial="empty" />;',
+    }),
+  ).toMatchObject({ "src/app/page.tsx": [], "src/app/other.tsx": [] });
+});

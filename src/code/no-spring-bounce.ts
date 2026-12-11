@@ -15,6 +15,7 @@ import { constantOf, objectOf } from "../lib/bindings.ts";
 import { keyOf } from "../lib/elements.ts";
 import { readFresh } from "../lib/files.ts";
 import { isFrom, sourceOf } from "../lib/imports.ts";
+import { sentence } from "../lib/messages.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 const PACKAGES = ["motion", "framer-motion", "motion-dom"];
@@ -165,12 +166,6 @@ function numericLiteral(node: Node | null | undefined) {
   return held?.type === "Literal" && typeof held.value === "number"
     ? held
     : undefined;
-}
-
-function sentence(items: string[]) {
-  return items.length > 1
-    ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`
-    : items.join("");
 }
 
 function overshootOf(ratio: number) {

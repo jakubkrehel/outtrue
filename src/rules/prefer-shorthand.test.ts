@@ -228,3 +228,26 @@ test("turns the viewport height checks off with dvh", () => {
 
   expect(result["src/app/page.tsx"]).toHaveLength(0);
 });
+
+test("only suggests square and z-index utilities available in Tailwind 3", () => {
+  const code =
+    'export const icon = <span className="w-4 h-4 z-[999] md:z-[-1] hover:z-[20]" />;\n';
+  for (const [version, expected] of [
+    ["3.3.5", "w-4 h-4"],
+    ["3.4.17", "size-4"],
+  ] as const) {
+    const files = {
+      "package.json": JSON.stringify({
+        dependencies: { tailwindcss: version },
+      }),
+    };
+    expect(fixed("prefer-shorthand", code, undefined, files)).toBe(
+      code.replace("w-4 h-4", expected).replace("hover:z-[20]", "hover:z-20"),
+    );
+    expect(
+      lint("prefer-shorthand", { ...files, "src/app/page.tsx": code })[
+        "src/app/page.tsx"
+      ],
+    ).toHaveLength(expected === "size-4" ? 2 : 1);
+  }
+});

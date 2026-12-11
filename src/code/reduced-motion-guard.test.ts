@@ -518,3 +518,11 @@ test("reports blur where nothing guards it, and under MotionConfig with the filt
     blurred("motion.span"),
   ]);
 });
+
+test("ignores a local component shadowing the Motion import", () => {
+  const result = lint(rule, {
+    "src/app/page.tsx":
+      'import { motion } from "motion/react"; export const Item = ({motion}) => <motion.div initial={{ x: 4 }} animate={{ x: 0 }} />;',
+  });
+  expect(result["src/app/page.tsx"]).toHaveLength(0);
+});

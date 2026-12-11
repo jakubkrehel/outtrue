@@ -2,7 +2,6 @@ import {
   elementName,
   elementOf,
   type Node,
-  rootOf,
   stringOf,
   unwrapped,
   type Visitor,
@@ -13,18 +12,11 @@ import {
   describe,
   expressionOf,
   hasSpread,
-  MOTION,
   textOf,
 } from "../lib/elements.ts";
+import { sentence } from "../lib/messages.ts";
+import { isMotionMember, presenceKey } from "../lib/motion.ts";
 import { ratcheted } from "../lib/ratchet.ts";
-
-function isMotion(opening: Node | undefined): opening is Node {
-  const element = opening && elementOf(opening);
-  return (
-    element?.type === "JSXMemberExpression" &&
-    MOTION.includes(rootOf(element) ?? "")
-  );
-}
 
 function leavesOf(node: Node | undefined): (Node | undefined)[] {
   return node?.type === "ConditionalExpression"
@@ -36,14 +28,22 @@ function swapped(node: Node | undefined) {
   if (node?.type !== "ConditionalExpression") {
     return [];
   }
-  const openings = leavesOf(node).map((leaf) =>
-    leaf?.type === "JSXElement" ? leaf.openingElement : undefined,
-  );
-  return openings.every(
-    (opening) => isMotion(opening) && attributeOf(opening, "key"),
-  )
-    ? (openings as Node[])
-    : [];
+  const openings: Node[] = [];
+  const keys = new Set<string>();
+  for (const leaf of leavesOf(node)) {
+    const opening =
+      leaf?.type === "JSXElement" ? leaf.openingElement : undefined;
+    if (!isMotionMember(opening) || !attributeOf(opening, "key")) {
+      return [];
+    }
+    const key = presenceKey(opening);
+    if (key === null || keys.has(key)) {
+      return [];
+    }
+    keys.add(key);
+    openings.push(opening);
+  }
+  return openings;
 }
 
 function entrance(opening: Node): boolean | null {
@@ -72,24 +72,29 @@ function contentOf(element: Node) {
   );
 }
 
-function swapsOf(presence: Node, opening: Node): Node[][] {
+function swapsOf(presence: Node, opening: Node): Node[] {
   const content = contentOf(presence);
   const [only] = content;
-  const single = content.length === 1 ? only?.openingElement : undefined;
+  // initial={false} would suppress the entrance of every sibling too.
+  if (content.length !== 1 || !only) {
+    return [];
+  }
+  if (only.type === "JSXExpressionContainer") {
+    return swapped(only.expression);
+  }
+  const single = only.openingElement;
   const key = expressionOf(single && attributeOf(single, "key"));
   if (
-    isMotion(single) &&
+    isMotionMember(single) &&
+    !hasSpread(single) &&
+    presenceKey(single) === null &&
     key &&
     key.type !== "Literal" &&
     textOf(attributeOf(opening, "mode")) === "popLayout"
   ) {
-    return [[single]];
+    return [single];
   }
-  return content
-    .map((child) =>
-      child.type === "JSXExpressionContainer" ? swapped(child.expression) : [],
-    )
-    .filter((swaps) => swaps.length > 0);
+  return [];
 }
 
 export const presenceInitialFalse = ratcheted(
@@ -106,11 +111,9 @@ export const presenceInitialFalse = ratcheted(
       ) {
         return;
       }
-      const swaps = swapsOf(node, opening).find((each) => {
-        const entrances = new Set(each.map(entrance));
-        return !entrances.has(null) && entrances.has(true);
-      });
-      if (!swaps) {
+      const swaps = swapsOf(node, opening);
+      const entrances = new Set(swaps.map(entrance));
+      if (entrances.has(null) || !entrances.has(true)) {
         return;
       }
       const written = swaps.map(
@@ -119,7 +122,7 @@ export const presenceInitialFalse = ratcheted(
       );
       const listed =
         written.length > 1
-          ? `${written.slice(0, -1).join(", ")} and ${written.at(-1)}`
+          ? sentence(written)
           : `${written.join("")} by its key`;
       const end = name?.range?.[1];
       report({

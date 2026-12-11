@@ -253,3 +253,12 @@ test("writes the duration it asks for", () => {
     ]),
   );
 });
+
+test("leaves a local component shadowing the imported Toaster", () => {
+  const code =
+    'import { Toaster } from "sonner";\nexport function Page({ Toaster }) { return <Toaster />; }\n';
+  expect(lint(rule, { "src/page.tsx": code })["src/page.tsx"]).toStrictEqual(
+    [],
+  );
+  expect(fixed(rule, code)).toBe(code);
+});

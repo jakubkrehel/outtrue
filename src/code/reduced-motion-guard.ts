@@ -3,16 +3,13 @@ import { dirname, join } from "node:path";
 
 import {
   cookedOf,
-  elementOf,
   nameOf,
   type Node,
-  rootOf,
-  statementsOf,
   unwrapped,
   valueNode,
   type Visitor,
 } from "../lib/ast.ts";
-import { constantOf } from "../lib/bindings.ts";
+import { objectOf } from "../lib/bindings.ts";
 import {
   attributeOf,
   describe,
@@ -22,9 +19,15 @@ import {
   keyOf,
 } from "../lib/elements.ts";
 import { readFresh } from "../lib/files.ts";
-import { isFrom, sourceOf } from "../lib/imports.ts";
+import {
+  literalText,
+  motionTargets,
+  variantNamed,
+} from "../lib/motion-targets.ts";
+import { isImportedMotion } from "../lib/motion.ts";
 import { boolean } from "../lib/options.ts";
 import { pathFrom, SOURCE_FILE, TEST_FILE } from "../lib/paths.ts";
+import { sentence } from "../lib/messages.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 const REDUCED_MOTION =
@@ -80,8 +83,6 @@ const TARGETS = [
   "whileFocus",
 ];
 
-const NAMESPACE = /\/(?:react-)?(?:client|m)$/;
-
 const TRANSFORM = /([a-zA-Z0-9]+)\(([^)]*)\)/g;
 
 const AXES: Record<string, string[]> = {
@@ -113,8 +114,6 @@ const PAIRS: Record<string, string[]> = {
 const UNMOVED = new Set(["rotate", "rotateZ"]);
 
 const BLUR = /blur\(\s*(-?[\d.]+)/g;
-
-const UNKNOWN: Node = { type: "Unknown" };
 
 interface Seen {
   animate: (Node | undefined)[];
@@ -245,22 +244,6 @@ function isSet(opening: Node, name: string) {
   );
 }
 
-function listed(items: string[]) {
-  return items.length > 1
-    ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`
-    : (items[0] ?? "");
-}
-
-function literalText(node: Node | undefined) {
-  if (node?.type === "Literal" && typeof node.value === "string") {
-    return node.value;
-  }
-  const [quasi, ...rest] = node?.quasis ?? [];
-  return node?.type === "TemplateLiteral" && quasi && rest.length === 0
-    ? (cookedOf(quasi) ?? undefined)
-    : undefined;
-}
-
 function stringsOf(node: Node | null | undefined): string[] {
   const held = unwrapped(node);
   const label = literalText(held);
@@ -281,87 +264,6 @@ function stringsOf(node: Node | null | undefined): string[] {
       return [];
     }
   }
-}
-
-function returned(body: Node | undefined): Node[] {
-  if (body?.type !== "BlockStatement") {
-    return body ? [body] : [];
-  }
-  return statementsOf(body).flatMap((statement) =>
-    statement.type === "ReturnStatement" && statement.argument
-      ? [statement.argument]
-      : [],
-  );
-}
-
-function variantNamed(
-  variants: Node | undefined,
-  label: string,
-  open = new Set<Node>(),
-): Node[] {
-  if (!variants) {
-    return [UNKNOWN];
-  }
-  const variant = variants.properties?.find(
-    (property) => keyOf(property) === label,
-  );
-  return variant ? objectsOf(valueNode(variant), undefined, open) : [];
-}
-
-function objectsOf(
-  node: Node | null | undefined,
-  variants: Node | undefined,
-  open = new Set<Node>(),
-): Node[] {
-  const held = unwrapped(node);
-  if (!held || open.has(held)) {
-    return [];
-  }
-  open.add(held);
-  const each = (child: Node | null | undefined) =>
-    objectsOf(child, variants, open);
-  const label = literalText(held);
-  if (label !== undefined) {
-    return variantNamed(variants, label, open);
-  }
-  switch (held.type) {
-    case "ObjectExpression": {
-      return [held];
-    }
-    case "ConditionalExpression": {
-      return [...each(held.consequent), ...each(held.alternate)];
-    }
-    case "LogicalExpression": {
-      return held.operator === "&&"
-        ? each(held.right)
-        : [...each(held.left), ...each(held.right)];
-    }
-    case "ArrayExpression": {
-      return (held.elements ?? []).flatMap(each);
-    }
-    case "Identifier": {
-      const constant = constantOf(held);
-      if (constant) {
-        return each(constant);
-      }
-      return nameOf(held) === "undefined" ? [] : [UNKNOWN];
-    }
-    case "ArrowFunctionExpression":
-    case "FunctionExpression": {
-      const body = held.body as Node | undefined;
-      return returned(body).flatMap(each);
-    }
-    default: {
-      return [UNKNOWN];
-    }
-  }
-}
-
-function variantsOf(opening: Node) {
-  const written = unwrapped(expressionOf(attributeOf(opening, "variants")));
-  const variants =
-    written?.type === "Identifier" ? unwrapped(constantOf(written)) : written;
-  return variants?.type === "ObjectExpression" ? variants : undefined;
 }
 
 function writtenTargets(opening: Node) {
@@ -392,7 +294,7 @@ function styleOf(opening: Node) {
 
 function valuesOf(opening: Node, inherited: () => Node | undefined): Targets {
   const values = new Map<string, Seen>();
-  const variants = variantsOf(opening);
+  const variants = objectOf(expressionOf(attributeOf(opening, "variants")));
   const own = writtenTargets(opening);
   const inherit = attributeOf(opening, "inherit");
   const holder =
@@ -426,14 +328,16 @@ function valuesOf(opening: Node, inherited: () => Node | undefined): Targets {
             target,
             target === "initial" && initialOff
               ? []
-              : objectsOf(written, variants),
+              : motionTargets(written, variants),
           ] as const,
       );
   for (const [target, objects] of targets) {
     for (const object of objects) {
-      for (const property of object === UNKNOWN
-        ? [object]
-        : (object.properties ?? [])) {
+      if (!object) {
+        initialKnown &&= target !== "initial";
+        continue;
+      }
+      for (const property of object.properties ?? []) {
         const key = keyOf(property);
         if (key === null) {
           initialKnown &&= target !== "initial";
@@ -617,35 +521,11 @@ function blurs(targets: Targets) {
 export const reducedMotionGuard = ratcheted(
   { filter: boolean(false) },
   ({ isTest, options: { filter }, project, report, source }): Visitor => {
-    const roots = new Set<string>();
-    const created = new Set<string>();
     const openings: Node[] = [];
-    const isMotion = (opening: Node) => {
-      const element = elementOf(opening);
-      return element?.type === "JSXMemberExpression"
-        ? roots.has(rootOf(element) ?? "")
-        : created.has(nameOf(element) ?? "");
-    };
     if (isTest) {
       return {};
     }
     return {
-      ImportDeclaration(node: Node) {
-        const from = sourceOf(node) ?? "";
-        if (!isFrom(from, ["motion", "framer-motion"])) {
-          return;
-        }
-        for (const specifier of node.specifiers ?? []) {
-          const local = nameOf(specifier.local);
-          const imported =
-            specifier.type === "ImportNamespaceSpecifier"
-              ? NAMESPACE.test(from)
-              : ["motion", "m"].includes(nameOf(specifier.imported) ?? "");
-          if (local && imported) {
-            roots.add(local);
-          }
-        }
-      },
       JSXOpeningElement(node: Node) {
         openings.push(node);
       },
@@ -658,13 +538,16 @@ export const reducedMotionGuard = ratcheted(
         const isGuarded = () =>
           (guarded ??= hasMotionGuard(text) || motionGuarded(project.root));
         for (const opening of openings) {
-          if (!isMotion(opening) || isOn(attributeOf(opening, "drag"))) {
+          if (
+            !isImportedMotion(opening) ||
+            isOn(attributeOf(opening, "drag"))
+          ) {
             continue;
           }
           const values = valuesOf(opening, () =>
             holders(opening).find(
               (above) =>
-                isMotion(above) &&
+                isImportedMotion(above) &&
                 writtenTargets(above).some(
                   ([, written]) => stringsOf(written).length > 0,
                 ),
@@ -677,19 +560,19 @@ export const reducedMotionGuard = ratcheted(
           const keys = transformed(values);
           if (names.length > 0 && !isGuarded()) {
             report({
-              message: `${describe(opening)} animates ${listed(names)}, and nothing in this project turns Motion down for reduced motion, so it still moves when the system asks for less. Wrap the app in <MotionConfig reducedMotion="user">, or branch on useReducedMotion() here.`,
+              message: `${describe(opening)} animates ${sentence(names)}, and nothing in this project turns Motion down for reduced motion, so it still moves when the system asks for less. Wrap the app in <MotionConfig reducedMotion="user">, or branch on useReducedMotion() here.`,
               node: opening,
             });
           } else if (keys) {
             const cause = isGuarded()
               ? 'which <MotionConfig reducedMotion="user"> leaves running'
               : "and nothing in this project turns Motion down for reduced motion";
-            let fix = `Write ${listed(keys)} in its place and wrap the app in <MotionConfig reducedMotion="user">, or branch on useReducedMotion() here.`;
+            let fix = `Write ${sentence(keys)} in its place and wrap the app in <MotionConfig reducedMotion="user">, or branch on useReducedMotion() here.`;
             if (keys.length === 0) {
               fix =
                 "Branch on useReducedMotion() here and keep only opacity when it returns true.";
             } else if (isGuarded()) {
-              fix = `Write ${listed(keys)} in its place, which MotionConfig turns off, or branch on useReducedMotion() here.`;
+              fix = `Write ${sentence(keys)} in its place, which MotionConfig turns off, or branch on useReducedMotion() here.`;
             }
             report({
               message: `${describe(opening)} animates transform, ${cause}, so it still moves when the system asks for less. ${fix}`,
@@ -701,23 +584,6 @@ export const reducedMotionGuard = ratcheted(
               node: opening,
             });
           }
-        }
-      },
-      VariableDeclarator(node: Node) {
-        const init = unwrapped(node.init);
-        const callee = unwrapped(init?.callee);
-        const maker =
-          callee?.type === "MemberExpression" &&
-          nameOf(callee.property) === "create"
-            ? callee.object
-            : callee;
-        const name = nameOf(node.id);
-        if (
-          init?.type === "CallExpression" &&
-          name &&
-          roots.has(nameOf(maker) ?? "")
-        ) {
-          created.add(name);
         }
       },
     };

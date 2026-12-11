@@ -1,5 +1,5 @@
 import { type Node, type Visitor } from "../lib/ast.ts";
-import { CLASS_FUNCTIONS, utilityOf, variantsOf } from "../lib/classes.ts";
+import { CLASS_FUNCTIONS } from "../lib/classes.ts";
 import {
   attributeOf,
   certainClasses,
@@ -8,17 +8,13 @@ import {
   tagOf,
   textOf,
 } from "../lib/elements.ts";
+import { revealsHidden } from "../lib/flex.ts";
 import { list } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 const LIVE = new Set(["assertive", "polite"]);
 
 const ROLES = new Set(["alert", "log", "status"]);
-
-const DISPLAYED =
-  /^(?:block|contents|flow-root|list-item|(?:inline-)?(?:flex|grid|table)|inline(?:-block)?|table-(?:caption|cell|column(?:-group)?|row(?:-group)?|(?:footer|header)-group)|\[display:.+\])$/;
-
-const VISIBLE = /^(?:visible|\[visibility:.+\])$/;
 
 const SHOWING = new Set(["display", "visibility"]);
 
@@ -46,12 +42,7 @@ export const noHiddenLiveRegion = ratcheted(
       const hidden = held
         ? "hidden"
         : classes.find((token) => token === "hidden" || token === "invisible");
-      const shows = hidden === "invisible" ? VISIBLE : DISPLAYED;
-      const shown = classes.some(
-        (token) =>
-          (held || variantsOf(token).length > 0) &&
-          shows.test(utilityOf(token)),
-      );
+      const shown = hidden && revealsHidden(classes, hidden, held);
       if (!hidden || shown) {
         return;
       }

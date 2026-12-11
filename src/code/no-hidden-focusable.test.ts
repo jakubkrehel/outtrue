@@ -129,3 +129,19 @@ test("writes inert as a string before React 19", () => {
     hides("<div>", "<button>"),
   ]);
 });
+
+test("requires evidence the control can actually receive focus", () => {
+  const result = lint(rule, {
+    [path]: page(
+      [
+        '<div aria-hidden><input type="hidden" tabIndex={0} /></div>',
+        "<div aria-hidden><a href={undefined}>No link</a></div>",
+        "<div aria-hidden><a href={null}>No link</a></div>",
+        '<div aria-hidden><button className={props.open ? "hidden" : "invisible"}>Save</button></div>',
+        "<div aria-hidden><video controls={false} /></div>",
+        "<div aria-hidden><div contentEditable={null} /></div>",
+      ].join("\n"),
+    ),
+  });
+  expect(result[path]).toStrictEqual([]);
+});

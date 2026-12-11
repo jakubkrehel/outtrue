@@ -124,3 +124,17 @@ test("leaves a theme size that sets its own letter spacing", () => {
 
   expect(result[path]).toStrictEqual([message(14, "text-sm")]);
 });
+
+test("leaves mutually exclusive classes and inline overrides", () => {
+  const result = lint(rule, {
+    [path]: page(
+      [
+        '<span className={props.label ? "uppercase" : "text-xs"}>Either</span>',
+        '<span className="text-xs uppercase" style={{ fontSize: 24 }}>Large</span>',
+        '<span className="text-xs uppercase" style={{ textTransform: "none" }}>Mixed case</span>',
+        '<span className={cn("uppercase", "text-xs")}>Both</span>',
+      ].join("\n      "),
+    ),
+  });
+  expect(result[path]).toStrictEqual([message(12, "text-xs")]);
+});

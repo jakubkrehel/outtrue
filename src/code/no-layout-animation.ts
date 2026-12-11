@@ -1,11 +1,9 @@
 import {
   attributeName,
-  cookedOf,
   elementName,
   elementOf,
   nameOf,
   type Node,
-  rootOf,
   unwrapped,
   valueNode,
   type Visitor,
@@ -20,14 +18,11 @@ import {
   utilityOf,
   variantsOf,
 } from "../lib/classes.ts";
-import {
-  attributeOf,
-  describe,
-  expressionOf,
-  keyOf,
-  MOTION,
-} from "../lib/elements.ts";
+import { attributeOf, describe, expressionOf, keyOf } from "../lib/elements.ts";
 import { list } from "../lib/options.ts";
+import { isMotionMember } from "../lib/motion.ts";
+import { literalText, motionTargets } from "../lib/motion-targets.ts";
+import { sentence } from "../lib/messages.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 const MEASURED = [
@@ -297,12 +292,6 @@ interface Setter {
   value: string;
 }
 
-function sentence(items: string[]) {
-  return items.length > 1
-    ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`
-    : items.join("");
-}
-
 function boxOf(token: string) {
   return variantsOf(token)
     .filter((variant) => ELSEWHERE.test(variant))
@@ -465,14 +454,6 @@ function styleChanges(style: Node | null | undefined) {
   return { atoms, variables };
 }
 
-function stringOf(node: Node | undefined) {
-  if (node?.type === "Literal") {
-    return typeof node.value === "string" ? node.value : undefined;
-  }
-  const [quasi] = node?.type === "TemplateLiteral" ? (node.quasis ?? []) : [];
-  return quasi && !node?.expressions?.length ? cookedOf(quasi) : undefined;
-}
-
 function variablesIn(value: string) {
   return [...value.matchAll(/--[\w-]+/g)].map(([name]) => name);
 }
@@ -522,7 +503,7 @@ function settled(
         : undefined;
     }
     case "TemplateLiteral": {
-      return stringOf(held) ?? undefined;
+      return literalText(held) ?? undefined;
     }
     case "UnaryExpression": {
       const inner = settled(held.argument, seen);
@@ -585,53 +566,6 @@ function isSteady(values: Node[]) {
   );
 }
 
-function targetsOf(
-  node: Node | null | undefined,
-  found: { names: string[]; objects: Node[] },
-) {
-  const held = unwrapped(node);
-  switch (held?.type) {
-    case "ObjectExpression": {
-      found.objects.push(held);
-      break;
-    }
-    case "Literal":
-    case "TemplateLiteral": {
-      const name = stringOf(held);
-      if (name) {
-        found.names.push(name);
-      }
-      break;
-    }
-    case "ArrayExpression": {
-      for (const element of held.elements ?? []) {
-        targetsOf(element, found);
-      }
-      break;
-    }
-    case "ConditionalExpression": {
-      targetsOf(held.consequent, found);
-      targetsOf(held.alternate, found);
-      break;
-    }
-    case "LogicalExpression": {
-      if (held.operator !== "&&") {
-        targetsOf(held.left, found);
-      }
-      targetsOf(held.right, found);
-      break;
-    }
-    case "Identifier": {
-      targetsOf(constantOf(held), found);
-      break;
-    }
-    default: {
-      break;
-    }
-  }
-  return found;
-}
-
 export const noLayoutAnimation = ratcheted(
   { functions: list(CLASS_FUNCTIONS), measured: list(MEASURED) },
   ({ options: { functions, measured }, report, source }): Visitor => {
@@ -664,9 +598,7 @@ export const noLayoutAnimation = ratcheted(
       const flipped = new Set(toggled(site));
       const name = opening ? elementName(elementOf(opening)) : "";
       const style =
-        opening &&
-        box === "" &&
-        !MOTION.includes(rootOf(elementOf(opening)) ?? "")
+        opening && box === "" && !isMotionMember(opening)
           ? styleChanges(expressionOf(attributeOf(opening, "style")))
           : { atoms: new Set<string>(), variables: new Set<string>() };
       const setters = tokens.flatMap((candidate) => {
@@ -771,9 +703,8 @@ export const noLayoutAnimation = ratcheted(
     const animates = (opening: Node) => {
       const element = elementOf(opening);
       if (
-        element?.type !== "JSXMemberExpression" ||
-        !MOTION.includes(rootOf(element) ?? "") ||
-        SVG_PARTS.test(nameOf(element.property) ?? "")
+        !isMotionMember(opening) ||
+        SVG_PARTS.test(nameOf(element?.property) ?? "")
       ) {
         return;
       }
@@ -786,24 +717,9 @@ export const noLayoutAnimation = ratcheted(
       >();
       let collapses = false;
       for (const name of TARGETS) {
-        const { names, objects } = targetsOf(
-          expressionOf(attributeOf(opening, name)),
-          { names: [], objects: [] },
-        );
-        for (const variant of names) {
-          const held = objectOf(
-            valueNode(
-              (variants?.properties ?? []).find(
-                (property) => keyOf(property) === variant,
-              ),
-            ),
-          );
-          if (held) {
-            objects.push(held);
-          }
-        }
-        for (const object of objects) {
-          for (const property of object.properties ?? []) {
+        const written = expressionOf(attributeOf(opening, name));
+        for (const object of motionTargets(written, variants)) {
+          for (const property of object?.properties ?? []) {
             const key = keyOf(property);
             const value = valueNode(property);
             collapses ||= key === "height" || key === "blockSize";
@@ -854,7 +770,7 @@ export const noLayoutAnimation = ratcheted(
     const willChange = (attribute: Node) => {
       const style = objectOf(expressionOf(attribute));
       for (const property of style?.properties ?? []) {
-        const written = stringOf(unwrapped(valueNode(property)));
+        const written = literalText(unwrapped(valueNode(property)));
         if (
           keyOf(property) !== "willChange" ||
           typeof written !== "string" ||

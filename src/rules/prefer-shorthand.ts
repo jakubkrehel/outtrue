@@ -161,7 +161,7 @@ function fullHeights(
   });
 }
 
-function shorthands(text: string, checks: Checks) {
+function shorthands(text: string, checks: Checks, version: () => Version) {
   const found: Shorthand[] = [];
   const widths = new Map<string, { token: string; variant: string }>();
   const heights = new Map<string, string>();
@@ -173,7 +173,11 @@ function shorthands(text: string, checks: Checks) {
       sized.set(variant, (sized.get(variant) ?? 0) + 1);
     }
     const z = ARBITRARY_Z.exec(utility);
-    if (z && checks.zIndex) {
+    if (
+      z &&
+      checks.zIndex &&
+      ((version()?.[0] ?? 4) >= 4 || /^(?:0|[1-5]0)$/.test(z[2] ?? ""))
+    ) {
       const bare = `${variant}${z[1]}z-${z[2]}`;
       found.push({
         edits: { [token]: bare },
@@ -189,7 +193,7 @@ function shorthands(text: string, checks: Checks) {
   for (const [key, { token, variant }] of checks.square ? widths : []) {
     const value = key.slice(variant.length);
     const height = heights.get(key);
-    if (height && value !== "screen") {
+    if (height && value !== "screen" && hasSize(version())) {
       const safe = SIZE_VALUE.test(value) && sized.get(variant) === 2;
       found.push({
         ...(safe && {
@@ -243,7 +247,7 @@ export const preferShorthand = ratcheted(
       for (const string of strings) {
         for (const { edits, message } of [
           ...(dvh ? fullHeights(string.text, site, versionOf) : []),
-          ...shorthands(string.text, { square, zIndex }),
+          ...shorthands(string.text, { square, zIndex }, versionOf),
         ]) {
           report({
             fix: edits ? tokenFix(string, edits) : undefined,

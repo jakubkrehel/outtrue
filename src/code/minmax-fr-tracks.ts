@@ -20,6 +20,7 @@ import {
 } from "../lib/classes.ts";
 import { holders, keyOf, writtenClasses } from "../lib/elements.ts";
 import { unvaried } from "../lib/flex.ts";
+import { sentence } from "../lib/messages.ts";
 import { list } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 import { tailwindMajor } from "../lib/tailwind.ts";
@@ -78,18 +79,27 @@ function tracksOf(value: string, separators: RegExp) {
 }
 
 function commaOf(value: string) {
-  let depth = 0;
-  for (let index = 0; index < value.length; index++) {
-    const character = value[index] ?? "";
-    if ("([{".includes(character)) {
-      depth++;
-    } else if (")]}".includes(character)) {
-      depth--;
-    } else if (character === "," && depth === 0) {
-      return index;
-    }
+  const first = tracksOf(value, /,/)[0];
+  return first && first[1] < value.length ? first[1] : -1;
+}
+
+// Hide JavaScript syntax without moving the CSS ranges the fixer edits.
+function staticTracks(node: Node, inner: string) {
+  const quasis = node.quasis ?? [];
+  if (quasis.length < 2) {
+    return inner;
   }
-  return -1;
+  const offset = node.range?.[0];
+  const tracks = inner.split("");
+  for (let index = 1; index < quasis.length; index++) {
+    const start = quasis[index - 1]?.range?.[1];
+    const end = quasis[index]?.range?.[0];
+    if (start === undefined || end === undefined || offset === undefined) {
+      return "";
+    }
+    tracks.fill("x", start - offset - 1, end - offset - 1);
+  }
+  return tracks.join("");
 }
 
 function scan(
@@ -145,7 +155,7 @@ function named(bare: Bare[]) {
   if (names.length === 1) {
     return `each ${names[0] ?? ""} track grow to fit its content`;
   }
-  return `the ${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""} tracks grow to fit their content`;
+  return `the ${sentence(names)} tracks grow to fit their content`;
 }
 
 function itemsOf(nodes: (Node | undefined)[]): Node[] {
@@ -303,7 +313,7 @@ export const minmaxFrTracks = ratcheted(
         }
         const raw = source.getText(value);
         const inner = raw.slice(1, -1);
-        const { bare } = scan(inner, 0, /\s/);
+        const { bare } = scan(staticTracks(value, inner), 0, /\s/);
         const opening = styled(node);
         const own =
           opening === undefined

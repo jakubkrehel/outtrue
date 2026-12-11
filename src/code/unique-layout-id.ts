@@ -11,6 +11,7 @@ import {
   type Visitor,
 } from "../lib/ast.ts";
 import { attributeOf, expressionOf, textOf } from "../lib/elements.ts";
+import { isMotionMember } from "../lib/motion.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 const CONDITIONS = new Set([
@@ -91,7 +92,9 @@ export const uniqueLayoutId = ratcheted({}, ({ report, source }): Visitor => ({
   JSXAttribute(node: Node) {
     const id = textOf(node);
     const item =
-      attributeName(node) === "layoutId" && id !== null
+      attributeName(node) === "layoutId" &&
+      id !== null &&
+      isMotionMember(node.parent)
         ? itemOf(node, (held) => source.getText(held))
         : null;
     if (id !== null && item !== null) {

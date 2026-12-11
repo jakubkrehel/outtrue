@@ -1,15 +1,14 @@
-import { elementOf, type Node, rootOf, type Visitor } from "../lib/ast.ts";
-import { attributeOf, describe, hasSpread, MOTION } from "../lib/elements.ts";
+import { type Node, type Visitor } from "../lib/ast.ts";
+import { attributeOf, describe, hasSpread } from "../lib/elements.ts";
+import { isMotionMember } from "../lib/motion.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 export const whileDragNeedsDrag = ratcheted({}, ({ report }): Visitor => ({
   JSXOpeningElement(node: Node) {
-    const element = elementOf(node);
     const whileDrag = attributeOf(node, "whileDrag");
     if (
       whileDrag &&
-      element?.type === "JSXMemberExpression" &&
-      MOTION.includes(rootOf(element) ?? "") &&
+      isMotionMember(node) &&
       !attributeOf(node, "drag") &&
       !attributeOf(node, "dragControls") &&
       !hasSpread(node)

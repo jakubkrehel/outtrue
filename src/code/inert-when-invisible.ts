@@ -4,7 +4,6 @@ import {
   elementOf,
   nameOf,
   type Node,
-  rootOf,
   unwrapped,
   valueNode,
   type Visitor,
@@ -23,10 +22,11 @@ import {
   hasSpread,
   holders,
   keyOf,
-  MOTION,
+  textOf,
   styleSets,
   tagOf,
 } from "../lib/elements.ts";
+import { isMotionMember } from "../lib/motion.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 import { packageVersion } from "../lib/tailwind.ts";
 
@@ -187,6 +187,33 @@ function isHoverReveal(opening: Node, test: string) {
   );
 }
 
+function reusable(test: Node | undefined): boolean {
+  switch (test?.type) {
+    case "Identifier":
+    case "Literal":
+    case undefined:
+      return true;
+    case "UnaryExpression":
+      return test.operator === "!" && reusable(test.argument);
+    case "LogicalExpression":
+      return reusable(test.left) && reusable(test.right);
+    default:
+      return false;
+  }
+}
+
+function focusAttribute(
+  tag: string | null,
+  modern: boolean,
+  condition: string | null,
+) {
+  if (!modern && tag === "a") {
+    return `inert={${condition === null ? '""' : `${condition} ? "" : undefined`}}`;
+  }
+  const name = modern ? "inert" : "disabled";
+  return condition === null ? name : `${name}={${condition}}`;
+}
+
 function negated(test: Node, text: (node: Node) => string) {
   if (test.type === "UnaryExpression" && test.operator === "!") {
     return test.argument ? text(test.argument) : `!(${text(test)})`;
@@ -207,12 +234,13 @@ export const inertWhenInvisible = ratcheted(
         const tag = nameOf(element?.property);
         const animate = attributeOf(node, "animate");
         const noun = NOUNS.get(tag ?? "");
+        const type = tag === "input" && attributeOf(node, "type");
         if (
-          element?.type !== "JSXMemberExpression" ||
-          !MOTION.includes(rootOf(element) ?? "") ||
+          !isMotionMember(node) ||
           !noun ||
           !animate ||
-          (tag === "a" && !attributeOf(node, "href"))
+          (tag === "a" && textOf(attributeOf(node, "href")) === null) ||
+          (type && [undefined, "hidden"].includes(textOf(type)?.toLowerCase()))
         ) {
           return;
         }
@@ -220,6 +248,7 @@ export const inertWhenInvisible = ratcheted(
         if (!fade || isHandled(node)) {
           return;
         }
+        const safe = reusable(fade.test);
         const condition =
           fade.test === undefined
             ? null
@@ -228,15 +257,7 @@ export const inertWhenInvisible = ratcheted(
               : negated(fade.test, text);
         major ??= [packageVersion(join(root, file), "react")?.[0]];
         const modern = (major[0] ?? 19) >= 19;
-        const attribute = modern
-          ? condition === null
-            ? "inert"
-            : `inert={${condition}}`
-          : tag === "a"
-            ? `inert={${condition === null ? '""' : `${condition} ? "" : undefined`}}`
-            : condition === null
-              ? "disabled"
-              : `disabled={${condition}}`;
+        const attribute = focusAttribute(tag, modern, condition);
         const when =
           fade.test === undefined
             ? "sits at opacity 0"
@@ -248,10 +269,12 @@ export const inertWhenInvisible = ratcheted(
         );
         const remedy = hover
           ? "Show it on focus as well, with whileFocus={{ opacity: 1 }}"
-          : `Add ${attribute}`;
+          : safe
+            ? `Add ${attribute}`
+            : `Store the condition in a boolean and use it for both opacity and ${modern || tag === "a" ? "inert" : "disabled"}`;
         report({
           fix:
-            hover || end === undefined || major[0] === undefined
+            !safe || hover || end === undefined || major[0] === undefined
               ? undefined
               : (fixer) => fixer.replaceTextRange([end, end], ` ${attribute}`),
           message: `${describe(node)} ${when} but stays in the tab order, so keyboard focus can land on ${noun} nobody sees. ${remedy}.`,

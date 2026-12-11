@@ -26,12 +26,12 @@ import {
   hasSpread,
   isOn,
   keyOf,
-  MOTION,
-  tagOf,
+  hostTag,
 } from "../lib/elements.ts";
 import { isShadowed, propBinding } from "../lib/bindings.ts";
 import { isFrom, sourceOf } from "../lib/imports.ts";
 import { list } from "../lib/options.ts";
+import { sentence } from "../lib/messages.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 import { tailwindMajor } from "../lib/tailwind.ts";
 
@@ -297,12 +297,6 @@ function isSeen(
   }
 }
 
-function sentence(items: string[]) {
-  return items.length > 1
-    ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`
-    : items.join("");
-}
-
 function guarded(token: string, guard: string) {
   const variants = variantsOf(token);
   const before = variants
@@ -332,9 +326,7 @@ function targetOf(
 ): Target | null {
   const element = elementOf(opening);
   const name = rootOf(element) ?? "";
-  const motion =
-    element?.type === "JSXMemberExpression" && MOTION.includes(name);
-  const tag = tagOf(opening) ?? (motion ? nameOf(element.property) : null);
+  const tag = hostTag(opening);
   const [mirrored] = hasSpread(opening) ? kinds : [];
   if (tag === "button" || tag === "input") {
     const subject = `this ${describe(opening)}`;

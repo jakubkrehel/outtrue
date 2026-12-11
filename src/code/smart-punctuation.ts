@@ -117,12 +117,9 @@ function isMonospaced(node: Node) {
   return false;
 }
 
-function outsideCode(text: string, change: (part: string) => string) {
-  return text
-    .split("`")
-    .map((part, index) => (index % 2 === 0 ? change(part) : part))
-    .join("`");
-}
+// split retains code and addresses in odd slots so only prose is rewritten.
+const VERBATIM =
+  /(`[^`]*(?:`|$)|(?:https?:\/\/|www\.|xn--)[^\s`]+|(?<!\S)[^\s`@]+@[^\s`@]+)/i;
 
 export const smartPunctuation = ratcheted(
   {
@@ -144,7 +141,8 @@ export const smartPunctuation = ratcheted(
         return;
       }
       const { range, text } = site;
-      const prose = text.split("`").filter((_part, index) => index % 2 === 0);
+      const parts = text.split(VERBATIM);
+      const prose = parts.filter((_part, index) => index % 2 === 0);
       const found = MARKS.filter(({ pattern }) =>
         prose.some((part) => part.search(pattern) >= 0),
       );
@@ -154,7 +152,6 @@ export const smartPunctuation = ratcheted(
       const monospaced = !toast && !inAttribute(node) && isMonospaced(node);
       const advice = new Set<string>();
       let unwritten = false;
-      let rewritten = text;
       for (const mark of found) {
         const typed = mark.typed.map(spell);
         if (monospaced && !mark.monospaced) {
@@ -169,16 +166,20 @@ export const smartPunctuation = ratcheted(
           mark.spaced && typed.some((form) => form !== form.trim())
             ? mark.spaced
             : mark.pattern;
-        rewritten = outsideCode(rewritten, (part) =>
-          part.replaceAll(pattern, (match, ...groups) => {
-            const replaced = write(match, ...groups.map(String));
-            if (replaced !== match) {
-              advice.add(mark.said(match, replaced, typed));
-            }
-            return replaced;
-          }),
-        );
+        for (let index = 0; index < parts.length; index += 2) {
+          parts[index] = (parts[index] ?? "").replaceAll(
+            pattern,
+            (match, ...groups) => {
+              const replaced = write(match, ...groups.map(String));
+              if (replaced !== match) {
+                advice.add(mark.said(match, replaced, typed));
+              }
+              return replaced;
+            },
+          );
+        }
       }
+      const rewritten = parts.join("");
       const sentences = [
         advice.size > 0 && `Write ${[...advice].join(", ")}.`,
         unwritten &&

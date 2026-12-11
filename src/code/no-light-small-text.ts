@@ -2,12 +2,13 @@ import { type Node, type Visitor } from "../lib/ast.ts";
 import {
   CLASS_FUNCTIONS,
   classSites,
+  isSlotAttribute,
   tokensOf,
   utilityOf,
   variantOf,
   variantsOf,
 } from "../lib/classes.ts";
-import { styleSets, writtenClasses } from "../lib/elements.ts";
+import { certainClasses, styleSets } from "../lib/elements.ts";
 import { fontSizeOf, fontSizes } from "../lib/font-size.ts";
 import { list, number } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
@@ -107,14 +108,16 @@ export const noLightSmallText = ratcheted(
       }
     };
     return classSites(functions, (strings, { attribute, tokens }) => {
-      const opening = attribute?.parent;
+      const opening = isSlotAttribute(attribute)
+        ? undefined
+        : attribute?.parent;
       if (
         tokens.some((token) => ICON_FONT.test(token)) ||
         (opening && styleSets(opening, FONT_STYLES))
       ) {
         return;
       }
-      const classes = opening ? writtenClasses(opening, functions) : null;
+      const classes = opening ? certainClasses(opening, functions) : null;
       if (attribute && classes) {
         check(classes, classes, attribute);
         return;

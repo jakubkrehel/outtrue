@@ -117,3 +117,13 @@ test("reads namespaced names, valueless attributes and an empty file", () => {
 
   expect(Object.values(result).flat()).toHaveLength(0);
 });
+
+test("leaves a layoutId prop unrelated to Motion", () => {
+  expect(
+    lint(rule, {
+      "src/app/page.tsx": page(
+        '{rows.map(row => <Grid key={row.id} layoutId="compact" />)}',
+      ),
+    })["src/app/page.tsx"],
+  ).toStrictEqual([]);
+});

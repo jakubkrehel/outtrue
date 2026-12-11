@@ -23,6 +23,7 @@ import {
 } from "../lib/classes.ts";
 import { attributeOf, expressionOf, keyOf, MOTION } from "../lib/elements.ts";
 import { list } from "../lib/options.ts";
+import { sentence } from "../lib/messages.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 import { tailwindMajor } from "../lib/tailwind.ts";
 
@@ -320,12 +321,6 @@ function styleOf(style: Node | undefined): string[] | null {
     }
   }
   return properties;
-}
-
-function sentence(items: string[]) {
-  return items.length > 1
-    ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`
-    : items.join("");
 }
 
 function changedBy(
