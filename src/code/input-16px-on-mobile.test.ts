@@ -245,3 +245,13 @@ test("leaves a size that a comment in the theme writes", () => {
     })[path],
   ).toStrictEqual([]);
 });
+
+test("avoids recommending text-base when the root makes it too small", () => {
+  const result = lint(rule, {
+    "src/app/globals.css": '@import "tailwindcss"; html { font-size: 14px }',
+    [path]: page('<input className="text-base" />'),
+  });
+  expect(result[path]).toStrictEqual([
+    "text-base makes this <input> 14px, and iOS Safari zooms the page when a focused field is under 16px. Write text-[16px] sm:text-base, which keeps 16px on small screens.",
+  ]);
+});

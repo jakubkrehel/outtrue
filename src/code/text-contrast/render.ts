@@ -20,6 +20,7 @@ import {
   tagOf,
   writtenClasses,
 } from "../../lib/elements.ts";
+import { pixels } from "../../lib/font-size.ts";
 import { partsOf, walkOf } from "./classes.ts";
 import {
   type Facts,
@@ -30,13 +31,7 @@ import {
   truthOf,
   type Written,
 } from "./conditions.ts";
-import {
-  isPainting,
-  type Model,
-  pixels,
-  placedRoles,
-  type Side,
-} from "./theme.ts";
+import { isPainting, type Model, placedRoles, type Side } from "./theme.ts";
 
 const STYLE_PAINTS = new Set([
   "background",

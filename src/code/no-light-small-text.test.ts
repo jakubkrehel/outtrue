@@ -175,3 +175,23 @@ test("keeps mutually exclusive classes and slot props separate", () => {
     message("font-light", 300, 12, "text-xs"),
   ]);
 });
+
+test("uses the root size for default, theme and arbitrary rem sizes", () => {
+  const result = lint(rule, {
+    "src/app/globals.css":
+      '@import "tailwindcss"; html { font-size: 20px; } @theme { --text-label: 0.9rem; }',
+    [path]: page(
+      [
+        '<p className="text-base font-light">Body</p>',
+        '<p className="text-label font-light">Label</p>',
+        '<p className="text-[1rem] font-light">Body</p>',
+        '<p className="text-sm font-light">Small</p>',
+        '<p className="text-[16px] font-light">Fixed</p>',
+      ].join("\n"),
+    ),
+  });
+  expect(result[path]).toStrictEqual([
+    message("font-light", 300, 17.5, "text-sm"),
+    message("font-light", 300, 16, "text-[16px]"),
+  ]);
+});

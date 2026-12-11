@@ -54,7 +54,7 @@ function always(attribute: Node | undefined) {
 }
 
 function sixteen(sizes: Map<string, number>) {
-  if ((sizes.get("base") ?? 0) >= 16) {
+  if (sizes.get("base") === 16) {
     return "text-base";
   }
   const [name] = [...sizes].find(([, size]) => size === 16) ?? [];
@@ -64,7 +64,7 @@ function sixteen(sizes: Map<string, number>) {
 export const input16pxOnMobile = ratcheted(
   { functions: list(CLASS_FUNCTIONS), theme: list() },
   ({ file, options: { functions, theme }, project, report }): Visitor => {
-    const sizes = fontSizes(project, theme, file);
+    const scale = fontSizes(project, theme, file);
     return {
       JSXOpeningElement(node: Node) {
         const tag = tagOf(node) ?? "";
@@ -83,12 +83,12 @@ export const input16pxOnMobile = ratcheted(
           return;
         }
         const written = classes.filter((token) =>
-          Number.isFinite(fontSizeOf(utilityOf(token), sizes)),
+          Number.isFinite(fontSizeOf(utilityOf(token), scale)),
         );
         const [token, ...others] = written.filter(
           (candidate) => variantsOf(candidate).length === 0,
         );
-        const size = token ? fontSizeOf(utilityOf(token), sizes) : Number.NaN;
+        const size = token ? fontSizeOf(utilityOf(token), scale) : Number.NaN;
         if (
           !token ||
           others.length > 0 ||
@@ -101,7 +101,7 @@ export const input16pxOnMobile = ratcheted(
         ) {
           return;
         }
-        const base = token.replace(SIZE_NAME, sixteen(sizes));
+        const base = token.replace(SIZE_NAME, sixteen(scale.sizes));
         const fix = written.some(
           (candidate) => variantsOf(candidate).join(":") === "sm",
         )

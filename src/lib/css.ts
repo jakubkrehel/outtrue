@@ -316,7 +316,7 @@ export interface Theme {
   config: boolean;
   declared: Map<string, Placed[]>;
   packages: Set<string>;
-  rootFontSizes: string[];
+  rootFontSizes: (string | null)[];
   scoped: Set<string>;
   sheets: number;
   tailwind: boolean;
@@ -386,7 +386,10 @@ function note(theme: Theme, { context, name, prelude }: Statement) {
 function place(theme: Theme, { context, property, value }: Declaration) {
   record(theme, context, property, value);
   if (property === "font-size" && ROOT.test(context.at(-1) ?? "")) {
-    theme.rootFontSizes.push(value);
+    const conditional = context
+      .slice(0, -1)
+      .some((entry) => !/^@layer\b/.test(entry));
+    theme.rootFontSizes.push(conditional ? null : value);
   }
   const placement = property.startsWith("--")
     ? placementOf(context, theme.variant)

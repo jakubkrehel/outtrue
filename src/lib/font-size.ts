@@ -1,69 +1,74 @@
+import { themeOf } from "./css.ts";
 import { type Project } from "./paths.ts";
-import { themed, uncommented } from "./theme.ts";
-import { pixels } from "./values.ts";
+import { themed } from "./theme.ts";
 
-const SCALE: Record<string, number> = {
-  "2xl": 24,
-  "3xl": 30,
-  "4xl": 36,
-  "5xl": 48,
-  "6xl": 60,
-  "7xl": 72,
-  "8xl": 96,
-  "9xl": 128,
-  base: 16,
-  lg: 18,
-  sm: 14,
-  xl: 20,
-  xs: 12,
+export const SIZES: Record<string, string> = {
+  "2xl": "1.5rem",
+  "3xl": "1.875rem",
+  "4xl": "2.25rem",
+  "5xl": "3rem",
+  "6xl": "3.75rem",
+  "7xl": "4.5rem",
+  "8xl": "6rem",
+  "9xl": "8rem",
+  base: "1rem",
+  lg: "1.125rem",
+  sm: "0.875rem",
+  xl: "1.25rem",
+  xs: "0.75rem",
 };
 
-const THEME_BLOCK = /@theme\b[^{;]*\{/g;
+export function pixels(value: string | null, rem: number | null) {
+  const [, amount = "", unit] = /^(\d*\.?\d+)(px|rem)$/.exec(value ?? "") ?? [];
+  if (unit === "px") {
+    return Number(amount);
+  }
+  return unit === "rem" && rem !== null ? Number(amount) * rem : null;
+}
 
-const THEME_SIZE = /--text-([\w-]+)\s*:\s*([^;]+);/g;
-
-const RESET = /--(?:text-)?\*\s*:\s*initial/;
+export function remOf(sizes: readonly (string | null)[]) {
+  const [only, ...rest] = [...new Set(sizes)];
+  if (only === undefined) {
+    return 16;
+  }
+  const [, amount = "", unit] =
+    /^(\d*\.?\d+)(px|%|r?em)$/.exec(only ?? "") ?? [];
+  if (rest.length > 0 || !unit) {
+    return null;
+  }
+  return Number(amount) * (unit === "px" ? 1 : unit === "%" ? 0.16 : 16);
+}
 
 const SIZE = /^text-(?:\[(?:length:)?([^\]]+)\]|([\w.-]+))(?:\/.+)?$/;
 
-function themeBlocks(css: string) {
-  return [...css.matchAll(THEME_BLOCK)].map(({ 0: opening, index }) => {
-    const start = index + opening.length;
-    let depth = 1;
-    let end = start;
-    for (; end < css.length && depth > 0; end++) {
-      if (css[end] === "{") {
-        depth++;
-      } else if (css[end] === "}") {
-        depth--;
-      }
-    }
-    return css.slice(start, end);
-  });
-}
-
-// A --text-* set inside a selector, as shadcn's theme classes do, sizes that selector alone, so only @theme counts.
 const scaleOf = themed((sheets) => {
-  const blocks = sheets.map(uncommented).flatMap(themeBlocks);
-  const written = new Map<string, Set<number>>();
-  for (const block of blocks) {
-    for (const [, name = "", value = ""] of block.matchAll(THEME_SIZE)) {
-      if (!name.includes("--")) {
-        written.set(
-          name,
-          (written.get(name) ?? new Set()).add(pixels(value.trim())),
-        );
-      }
+  const { declared, rootFontSizes } = themeOf(sheets);
+  const rem = remOf(rootFontSizes);
+  const reset = ["--*", "--text-*"].some((key) =>
+    declared
+      .get(key)
+      ?.some(({ theme, value }) => theme !== null && value === "initial"),
+  );
+  const sizes = new Map<string, number>();
+  if (!reset) {
+    for (const [name, value] of Object.entries(SIZES)) {
+      sizes.set(name, pixels(value, rem) ?? Number.NaN);
     }
   }
-  const sizes = new Map(
-    blocks.some((block) => RESET.test(block)) ? [] : Object.entries(SCALE),
-  );
-  for (const [name, values] of written) {
-    const [value = Number.NaN] = values;
-    sizes.set(name, values.size === 1 ? value : Number.NaN);
+  for (const [key, entries] of declared) {
+    const name = /^--text-([\w-]+)$/.exec(key)?.[1];
+    if (!name || name.includes("--")) continue;
+    const values = new Set(
+      entries
+        .filter((entry) => entry.theme !== null)
+        .map((entry) => pixels(entry.value, rem)),
+    );
+    if (values.size) {
+      const [only] = values;
+      sizes.set(name, values.size === 1 && only != null ? only : Number.NaN);
+    }
   }
-  return sizes;
+  return { rem, sizes };
 });
 
 export function fontSizes(
@@ -76,10 +81,10 @@ export function fontSizes(
 
 export function fontSizeOf(
   utility: string,
-  sizes: ReadonlyMap<string, number>,
+  { rem, sizes }: ReturnType<typeof fontSizes>,
 ) {
   const [, arbitrary, named = ""] = SIZE.exec(utility) ?? [];
   return arbitrary === undefined
     ? (sizes.get(named) ?? Number.NaN)
-    : pixels(arbitrary);
+    : (pixels(arbitrary, rem) ?? Number.NaN);
 }

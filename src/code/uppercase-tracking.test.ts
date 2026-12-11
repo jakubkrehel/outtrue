@@ -138,3 +138,21 @@ test("leaves mutually exclusive classes and inline overrides", () => {
   });
   expect(result[path]).toStrictEqual([message(12, "text-xs")]);
 });
+
+test("uses the root percentage and leaves unresolved rem sizes alone", () => {
+  const body = page(
+    '<span className="uppercase text-sm">Label</span><span className="uppercase text-[0.75rem]">Menu</span><span className="uppercase text-[12px]">Fixed</span>',
+  );
+  for (const css of [
+    ":root { font-size: 125% }",
+    "html { font-size: var(--user-size) }",
+    "html { font-size: 16px } @media (min-width: 40rem) { html { font-size: 20px } }",
+    "@media (max-width: 40rem) { html { font-size: 12px } }",
+  ]) {
+    const result = lint(rule, {
+      "src/app/globals.css": `@import "tailwindcss"; ${css}`,
+      [path]: body,
+    });
+    expect(result[path]).toStrictEqual([message(12, "text-[12px]")]);
+  }
+});
