@@ -156,7 +156,7 @@ test("writes the dashes", () => {
   ).toContain('<p title="Ages 18–24">Ships in 5–7 days — or 2–3…</p>');
 });
 
-test("writes each mark the way the copy-terms terms do", () => {
+test("writes each mark according to the terms option", () => {
   const result = lint(
     rule,
     {

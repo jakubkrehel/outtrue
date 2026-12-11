@@ -132,7 +132,7 @@ Every rule has options for your folders, names and exceptions. They are in [OPTI
 
 ## Rules outside the design system
 
-A second plugin, `outtrue`, holds eighty-five rules for accessibility, layout, copy, type, color, UI, motion and the codebase itself. It is loaded from `outtrue/code` and its rules are `outtrue/<rule>`, so you turn it on separately from the design-system rules, or on its own:
+A second plugin, `outtrue`, holds seventy-two rules for accessibility, layout, type, color, UI, motion and the codebase itself. It is loaded from `outtrue/code` and its rules are `outtrue/<rule>`, so you turn it on separately from the design-system rules, or on its own:
 
 ```json
 {
@@ -159,7 +159,7 @@ To pick single rules, register the plugin and name them:
 }
 ```
 
-Each table gives a rule's smallest preset. `options` marks a rule that reports nothing until it is given the project's names, which go in [OPTIONS.md](OPTIONS.md#the-outtrue-plugin).
+Each table gives a rule's smallest preset. `text-contrast` is a warning in every preset that includes it. `options` marks a rule that reports nothing until it is given the project's names, which go in [OPTIONS.md](OPTIONS.md#the-outtrue-plugin).
 
 ### Accessibility
 
@@ -182,7 +182,6 @@ Each table gives a rule's smallest preset. `options` marks a rule that reports n
 | `reveal-on-focus`           | A control, or an element holding one, hidden with `opacity-0` until hover, such as `group-hover:opacity-100`, with no class that shows it on focus.                               | recommended |
 | `visible-focus`             | `outline-none` on a control Tab reaches with no other focus style in its place. On Tailwind 4 an outline width alone, such as `focus-visible:outline-2`, draws nothing beside it. | recommended |
 | `descriptive-link-text`     | A link whose whole text is `Click here`, `here`, `Learn more`, `Read more` or `More`.                                                                                             | strict      |
-| `forced-colors-focus`       | `outline-none` beside a focus style that forced-colors mode erases, such as `focus-visible:ring-2`, where `outline-hidden` keeps a ring in a Windows contrast theme.              | strict      |
 | `input-autocomplete`        | An email, password or phone `input` with no `autoComplete`.                                                                                                                       | strict      |
 | `link-for-navigation`       | A button whose `onClick` only navigates, such as `() => router.push("/settings")`, where a link belongs.                                                                          | strict      |
 | `min-hit-area`              | A button or link sized under 24px, such as `size-4`, with no padding and no `after:` hit area.                                                                                    | strict      |
@@ -190,7 +189,6 @@ Each table gives a rule's smallest preset. `options` marks a rule that reports n
 | `no-redundant-aria-label`   | An `aria-label` that repeats the text its button, link or tab already shows, such as `<button aria-label="Save">Save</button>`.                                                   | strict      |
 | `reduced-motion-scroll`     | `behavior: "smooth"` in `scrollTo` or `scrollIntoView` with no reduced-motion check around it, and `scroll-smooth` without `motion-safe:`.                                        | strict      |
 | `stable-live-region`        | A `role="status"` or `aria-live="polite"` region rendered by a condition, such as `{message && <div role="status">}`.                                                             | strict      |
-| `toast-duration`            | A sonner toast that closes on a timer while it holds an action, such as an Undo, or that shows for under 5 seconds.                                                               | strict      |
 
 ### Layout
 
@@ -201,20 +199,6 @@ Each table gives a rule's smallest preset. `options` marks a rule that reports n
 | `no-w-screen`           | `w-screen` on an element that is not fixed, capped or clipped.                                                                                           | strict      |
 | `overlay-fits-viewport` | A `fixed` panel centered with `top-1/2 -translate-y-1/2` or by a `fixed inset-0` wrapper, with no height cap and no scroll, so a tall dialog is cut off. | strict      |
 | `logical-properties`    | A class that names a physical side, such as `ml-4` or `text-left`. `oxlint --fix` writes `ms-4` and `text-start`.                                        | opinionated |
-
-### Writing
-
-| Rule                        | Reports                                                                                                                                      | Preset      |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| `confirmation-names-action` | A bare "Are you sure?" and an alert dialog button labelled `Continue`, `OK`, `Yes` or `No`.                                                  | strict      |
-| `consistent-button-case`    | A button label in title case among buttons in sentence case, or the reverse, such as `Edit Profile` beside `Save changes`.                   | strict      |
-| `explicit-locale`           | A date or number formatted in the locale of whatever runs it, such as `toLocaleDateString()` with no arguments or `new Intl.NumberFormat()`. | strict      |
-| `no-successfully`           | "successfully" in a message that already says what happened, such as `Folder created successfully`. `oxlint --fix` deletes it.               | strict      |
-| `no-hand-built-plurals`     | A plural picked by comparing a count with 1 and shown as copy, such as `{count === 1 ? "file" : "files"}`.                                   | opinionated |
-| `no-please`                 | "Please" opening a routine instruction, such as `Please enter your email`. `oxlint --fix` drops it.                                          | opinionated |
-| `placeholder-shows-example` | A placeholder that gives an instruction instead of an example value, such as `placeholder="Enter your email"`.                               | opinionated |
-| `plain-error-copy`          | "Oops" in copy, and an error toast that ends in "!" or says only `Something went wrong`.                                                     | opinionated |
-| `copy-terms`                | A word or character the project's copy does not use, such as an em dash or a misspelt product name.                                          | options     |
 
 ### Typography
 
@@ -272,8 +256,6 @@ Each table gives a rule's smallest preset. `options` marks a rule that reports n
 | `reduced-motion-guard`       | A Motion element that moves, scales, blurs or animates `layout` in a project with no `<MotionConfig reducedMotion="user">`, and a `transform` string that changes, which `MotionConfig` leaves running.                 | strict      |
 | `touch-action-on-drag`       | An element that follows a drag and sets no `touch-action`.                                                                                                                                                              | strict      |
 | `cross-fade-will-change`     | An icon swapped inside `AnimatePresence` without `will-change-transform`.                                                                                                                                               | opinionated |
-| `no-spring-bounce`           | A Motion spring that overshoots its target, such as `bounce: 0.3`, a bare `type: "spring"` or `{ stiffness: 400, damping: 10 }`.                                                                                        | opinionated |
-| `presence-initial-false`     | An `AnimatePresence` that swaps keyed Motion elements without `initial={false}`, so the first one animates in on every mount.                                                                                           | opinionated |
 | `spring-tokens`              | `type: "spring"` written inline instead of imported from the motion tokens.                                                                                                                                             | options     |
 
 ### Codebase

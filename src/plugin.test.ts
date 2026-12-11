@@ -57,6 +57,13 @@ test("every JSON config is one of a plugin's configs", () => {
   ).toStrictEqual(files);
 });
 
+test.each(["code-recommended", "code-strict", "code-all"])(
+  "%s reports text contrast as a warning",
+  (preset) => {
+    expect(jsonConfig(preset).rules["outtrue/text-contrast"]).toBe("warn");
+  },
+);
+
 test("code-strict turns on every rule of code-recommended", () => {
   const strict = Object.keys(jsonConfig("code-strict").rules);
 

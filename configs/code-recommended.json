@@ -31,7 +31,7 @@
     "outtrue/no-zoom-lock": "error",
     "outtrue/pausable-video": "error",
     "outtrue/reveal-on-focus": "error",
-    "outtrue/text-contrast": "error",
+    "outtrue/text-contrast": "warn",
     "outtrue/transition-covers-change": "error",
     "outtrue/unique-layout-id": "error",
     "outtrue/valid-transition-list": "error",

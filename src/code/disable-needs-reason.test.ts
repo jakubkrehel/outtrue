@@ -8,7 +8,7 @@ function lint(code: string) {
       files: { "src/app/page.tsx": code },
       rules: {
         "outtrue/disable-needs-reason": undefined,
-        "outtrue/explicit-locale": undefined,
+        "outtrue/no-transition-all": undefined,
       },
     },
     (_directory, diagnostics) =>
@@ -21,18 +21,18 @@ function lint(code: string) {
 test("reports a disable comment with no reason", () => {
   expect(
     lint(
-      "// eslint-disable-next-line outtrue/explicit-locale\nexport const day = new Date().toLocaleDateString();\n\nexport const time = new Date().toLocaleTimeString(); // eslint-disable-line outtrue/explicit-locale\n",
+      '// eslint-disable-next-line outtrue/no-transition-all\nexport const panel = <div className="transition-all" />;\n\nexport const label = <span className="transition-all" />; // eslint-disable-line outtrue/no-transition-all\n',
     ),
   ).toStrictEqual([
-    "eslint-disable-next-line outtrue/explicit-locale has no reason. Say why this is the exception after two dashes: eslint-disable-next-line outtrue/explicit-locale -- the reason.",
-    "eslint-disable-line outtrue/explicit-locale has no reason. Say why this is the exception after two dashes: eslint-disable-line outtrue/explicit-locale -- the reason.",
+    "eslint-disable-next-line outtrue/no-transition-all has no reason. Say why this is the exception after two dashes: eslint-disable-next-line outtrue/no-transition-all -- the reason.",
+    "eslint-disable-line outtrue/no-transition-all has no reason. Say why this is the exception after two dashes: eslint-disable-line outtrue/no-transition-all -- the reason.",
   ]);
 });
 
 test("reads a reason after more than two dashes, as both linters do", () => {
   expect(
     lint(
-      "// eslint-disable-next-line outtrue/explicit-locale --- the CLI prints in the machine's locale\nexport const day = new Date().toLocaleDateString();\n\n/* eslint-disable outtrue/explicit-locale ---- the CLI prints in the machine's locale */\nexport const time = new Date().toLocaleTimeString();\n",
+      '// eslint-disable-next-line outtrue/no-transition-all --- the demo shows every transition\nexport const panel = <div className="transition-all" />;\n\n/* eslint-disable outtrue/no-transition-all ---- the demo shows every transition */\nexport const label = <span className="transition-all" />;\n',
     ),
   ).toHaveLength(0);
 });
@@ -59,7 +59,7 @@ test("moves a reason written where the rule names go", () => {
 test("leaves a disable comment that says why, and other comments", () => {
   expect(
     lint(
-      "// eslint-disable-next-line outtrue/explicit-locale -- the CLI prints in the machine's locale\nexport const day = new Date().toLocaleDateString();\n\n// disabled for now\nexport const a = 1;\n",
+      '// eslint-disable-next-line outtrue/no-transition-all -- the demo shows every transition\nexport const panel = <div className="transition-all" />;\n\n// disabled for now\nexport const a = 1;\n',
     ),
   ).toHaveLength(0);
 });
