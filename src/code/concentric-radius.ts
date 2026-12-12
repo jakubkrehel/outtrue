@@ -9,12 +9,13 @@ import {
   childElements,
   describe,
   styleSets,
+  writtenClasses,
 } from "../lib/elements.ts";
 import { list, number } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 import { tailwindMajor } from "../lib/tailwind.ts";
 import { themed } from "../lib/theme.ts";
-import { pixels } from "../lib/values.ts";
+import { pixels, sizePixels } from "../lib/values.ts";
 
 const RADII: Record<string, number> = {
   "": 4,
@@ -135,6 +136,74 @@ const INSET = new Set([
 
 const WIDEST_PADDING = 8;
 
+const GRID = /^(?:inline-)?grid$/;
+
+const FLEX = /^(?:inline-)?flex$/;
+
+const REVERSED = /^(?:flex-(?:row|col|wrap)-reverse|grid-flow-.+)$/;
+
+const OFF_CORNER =
+  /^(?:m[xytrblse]?-.+|absolute|fixed|sticky|self-.+|justify-self-.+|place-self-.+|order-.+|(?:col|row)-(?:start|end|span)-.+)$/;
+
+const PLACED = /^(?:order-.+|(?:col|row)-(?:start|end|span)-.+)$/;
+
+const ORDER = new Set([
+  "order",
+  "gridArea",
+  "gridColumn",
+  "gridRow",
+  "gridColumnStart",
+  "gridRowStart",
+]);
+const POSITION = new Set([
+  ...ORDER,
+  "position",
+  "alignSelf",
+  "justifySelf",
+  "placeSelf",
+  "transform",
+  "translate",
+  "margin",
+  "marginLeft",
+  "marginTop",
+  "marginInline",
+  "marginBlock",
+  "marginInlineStart",
+  "marginBlockStart",
+]);
+const LAYOUT = new Set([
+  "display",
+  "flexDirection",
+  "flexWrap",
+  "justifyContent",
+  "alignItems",
+  "placeItems",
+  "gridAutoFlow",
+  "direction",
+]);
+const HEIGHT = new Set(["height", "maxHeight", "minHeight", "blockSize"]);
+const BOUNDED = /^(?:min|max)-h-.+$/;
+
+const SIDES: Record<string, ("bottom" | "left" | "top")[]> = {
+  p: ["top", "bottom", "left"],
+  pb: ["bottom"],
+  pl: ["left"],
+  ps: ["left"],
+  pt: ["top"],
+  px: ["left"],
+  py: ["top", "bottom"],
+};
+
+const NARROWEST_FIRST = ["p", "px", "py", "pt", "pb", "pl", "ps"];
+
+const plain = (tokens: string[], pattern: RegExp) =>
+  tokens.some(
+    (token) => variantsOf(token).length === 0 && pattern.test(utilityOf(token)),
+  );
+
+const any = (tokens: string[], pattern: RegExp) =>
+  tokens.some((token) => pattern.test(utilityOf(token)));
+
 function only(tokens: string[], pattern: RegExp, absent: string | null = null) {
   const matches = tokens.filter((token) => pattern.test(utilityOf(token)));
   if (!matches.length) return absent;
@@ -171,7 +240,7 @@ export const concentricRadius = ratcheted(
         : (radii[name] ?? Number.NaN);
     };
     const paddingOf = (utility: string | null) => {
-      const value = utility?.slice(2) ?? "";
+      const value = utility?.slice(utility.indexOf("-") + 1) ?? "";
       if (value === "px") {
         return 1;
       }
@@ -188,12 +257,145 @@ export const concentricRadius = ratcheted(
       }
       return name ? `rounded-${name}` : "rounded";
     };
+    const sidesOf = (tokens: string[]) => {
+      const padding = tokens.filter((token) => PADDING.test(utilityOf(token)));
+      if (padding.some((token) => variantsOf(token).length > 0)) {
+        return null;
+      }
+      const written = padding.map((token) => utilityOf(token));
+      if (
+        written.filter((utility) => /^p[ls]-/.test(utility)).length > 1 ||
+        new Set(written.map((utility) => utility.split("-")[0])).size !==
+          written.length
+      ) {
+        return null;
+      }
+      const sides = { bottom: 0, left: 0, top: 0 };
+      const from = { bottom: "", left: "", top: "" };
+      for (const root of NARROWEST_FIRST) {
+        const utility = written.find((candidate) =>
+          candidate.startsWith(`${root}-`),
+        );
+        for (const side of utility ? (SIDES[root] ?? []) : []) {
+          sides[side] = paddingOf(utility ?? null);
+          from[side] = utility ?? "";
+        }
+      }
+      return { ...sides, from };
+    };
+    const lengthOf = (tokens: string[], axis: "h" | "w") => {
+      const utility = only(tokens, new RegExp(`^(?:size|${axis})-`));
+      return utility
+        ? sizePixels(utility.slice(utility.indexOf("-") + 1), step)
+        : Number.NaN;
+    };
+    const stepped = (length: number) =>
+      Number.isInteger((length / step) * 2)
+        ? String(length / step)
+        : `[${length}px]`;
+    const corner = (
+      opening: Node,
+      inner: Node,
+      siblings: Node[],
+      outside: string[],
+      inside: string[],
+      rounded: string,
+      nested: string,
+      edge: number,
+    ) => {
+      const flex = plain(outside, FLEX);
+      const sides = sidesOf(outside);
+      const spread = outside.filter((token) => SPREAD.test(utilityOf(token)));
+      if (
+        !(flex || plain(outside, GRID)) ||
+        !sides ||
+        any(outside, REVERSED) ||
+        styleSets(opening, LAYOUT) ||
+        any(inside, OFF_CORNER) ||
+        siblings.some((sibling) => {
+          const written = sibling.openingElement
+            ? writtenClasses(sibling.openingElement, functions)
+            : [];
+          return (
+            !written ||
+            any(written, PLACED) ||
+            (!!sibling.openingElement &&
+              styleSets(sibling.openingElement, ORDER))
+          );
+        })
+      ) {
+        return;
+      }
+      let { top } = sides;
+      if (spread.length > 0) {
+        if (
+          !flex ||
+          spread.length > 1 ||
+          spread[0] !== "items-center" ||
+          any(outside, /^flex-col$/) ||
+          any(outside, BOUNDED) ||
+          any(inside, BOUNDED) ||
+          styleSets(opening, HEIGHT) ||
+          styleSets(inner, HEIGHT)
+        ) {
+          return;
+        }
+        const free =
+          lengthOf(outside, "h") -
+          2 * edge -
+          sides.top -
+          sides.bottom -
+          lengthOf(inside, "h");
+        if (!(free >= 0)) {
+          return;
+        }
+        top += free / 2;
+      }
+      const { left } = sides;
+      const outer = round(radiusOf(rounded));
+      const written = round(radiusOf(nested));
+      if (
+        !Number.isFinite(outer) ||
+        !Number.isFinite(written) ||
+        !(top > 0 && top <= WIDEST_PADDING) ||
+        !(left > 0 && left <= WIDEST_PADDING)
+      ) {
+        return;
+      }
+      if (top !== left) {
+        if (
+          Number.isFinite(lengthOf(inside, "h")) &&
+          Number.isFinite(lengthOf(inside, "w"))
+        ) {
+          report({
+            message: `${describe(inner)} sits ${left}px from the left edge of ${rounded} around it and ${top}px from the top, so no radius on it is concentric. Give it the same space on both sides: ${sides.from.left.startsWith("ps-") ? "ps" : "pl"}-${stepped(top)}.`,
+            node: inner,
+          });
+        }
+        return;
+      }
+      const expected = round(outer - left - edge);
+      if (
+        expected <= 0 ||
+        written === expected ||
+        written === round(outer - left)
+      ) {
+        return;
+      }
+      const padded = [...new Set([sides.from.top, sides.from.left])]
+        .filter(Boolean)
+        .join(" ");
+      report({
+        message: `${nested} on ${describe(inner)} is not concentric with ${rounded} ${padded} around it. The outer radius is ${outer}px and the space to its corner ${left}px${edge ? `, with a ${edge}px border` : ""}, so the inner radius is ${expected}px: ${named(expected)}.`,
+        node: inner,
+      });
+    };
     return {
       JSXElement(node: Node) {
         const children = childElements(node);
         const opening = node.openingElement;
         const inner = children?.[0]?.openingElement;
-        if (!opening || !inner || children?.length !== 1) {
+        if (!opening || !inner || !children) {
           return;
         }
         const outside = certainClasses(opening, functions);
@@ -207,18 +409,35 @@ export const concentricRadius = ratcheted(
         const border = only(outside, BORDER, "border-0");
         if (
           !rounded ||
-          !padded?.startsWith("p-") ||
           !nested ||
           !border ||
           styleSets(opening, INSET) ||
           styleSets(inner, RADIUS) ||
-          outside.some((token) => OTHER_BORDER.test(utilityOf(token))) ||
-          outside.some((token) => SPREAD.test(utilityOf(token))) ||
-          inside.some((token) => OFF_EDGE.test(utilityOf(token)))
+          styleSets(inner, POSITION) ||
+          any(inside, /^(?:hidden|contents|translate-.+)$/) ||
+          any(outside, OTHER_BORDER)
         ) {
           return;
         }
         const edge = Number(BORDER.exec(border)?.[1] ?? 1);
+        if (
+          children.length !== 1 ||
+          !padded?.startsWith("p-") ||
+          any(outside, SPREAD) ||
+          any(inside, OFF_EDGE)
+        ) {
+          corner(
+            opening,
+            inner,
+            children.slice(1),
+            outside,
+            inside,
+            rounded,
+            nested,
+            edge,
+          );
+          return;
+        }
         const outer = round(radiusOf(rounded));
         const padding = round(paddingOf(padded));
         const written = round(radiusOf(nested));

@@ -145,7 +145,7 @@ The tables list the smallest preset that enables each rule. `text-contrast` is a
 | Rule                     | Reports                                                                                                                                        | Preset      |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
 | `no-dead-variants`       | A variant the element can never match, such as `before:` on an `input` or `disabled:` on a link.                                               | recommended |
-| `concentric-radius`      | A rounded element inside a padded, rounded one whose radius is not the outer radius less the padding, when the padding is 8px or less.         | strict      |
+| `concentric-radius`      | Mismatched radii within 8px of a rounded corner, or uneven insets on a sized first child in a flex or grid layout.                             | strict      |
 | `contain-overlay-scroll` | A menu, select, popover or fixed panel that scrolls with no `overscroll-contain`, such as `<Menu.Popup className="max-h-80 overflow-y-auto">`. | strict      |
 | `no-sticky-hover`        | A state set to `true` in `onMouseEnter` and `false` in `onMouseLeave`, such as `setIsHovered(true)`, which a tap on a touch screen leaves on.  | strict      |
 | `sized-next-image`       | A `next/image` with `fill` and no `sizes`, or a `width` far above the size it renders at.                                                      | strict      |
