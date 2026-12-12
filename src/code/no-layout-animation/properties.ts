@@ -81,8 +81,6 @@ export const PROPERTIES: Record<string, string[]> = {
   right: ["right"],
   "row-gap": ["row-gap"],
   top: ["top"],
-  "inline-size": ["width"],
-  width: ["width"],
 };
 
 export const ROOTS: Record<string, string[]> = {
@@ -103,11 +101,10 @@ export const ROOTS: Record<string, string[]> = {
   "min-h": ["min-height"],
   "min-w": ["min-width"],
   right: ["right"],
-  size: ["width", "height"],
+  size: ["height"],
   start: ["inset-inline-start"],
   top: ["top"],
-  w: ["width"],
 };
 
 export const ROOT =
-  /^(size|min-w|max-w|min-h|max-h|w|h|inset-x|inset-y|inset|top|right|bottom|left|start|end|gap-x|gap-y|gap|m[xytrblse]?|p[xytrblse]?)-(.+)$/;
+  /^(size|min-w|max-w|min-h|max-h|h|inset-x|inset-y|inset|top|right|bottom|left|start|end|gap-x|gap-y|gap|m[xytrblse]?|p[xytrblse]?)-(.+)$/;

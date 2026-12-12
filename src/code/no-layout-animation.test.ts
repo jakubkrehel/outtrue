@@ -10,19 +10,17 @@ const page = (body: string) =>
 const messages = (code: string, options?: Record<string, unknown>) =>
   lint(rule, { "src/app/page.tsx": code }, options)["src/app/page.tsx"];
 
-test("reports a transition list on a size that a state changes", () => {
+test("allows a sidebar to animate its width", () => {
   expect(
     messages(
       page(
         'export const Gap = () => <div className="relative w-(--sidebar-width) transition-[width] duration-200 ease-linear group-data-[collapsible=offcanvas]:w-0" />;\n',
       ),
     ),
-  ).toStrictEqual([
-    "transition-[width] animates width, which runs layout on every frame. Animate scale or clip-path instead, or give the element Motion's layout prop.",
-  ]);
+  ).toStrictEqual([]);
 });
 
-test("reports a position and a size changed through a condition", () => {
+test("only reports positions in a mixed transition list", () => {
   expect(
     messages(
       page(
@@ -30,7 +28,7 @@ test("reports a position and a size changed through a condition", () => {
       ),
     ),
   ).toStrictEqual([
-    "transition-[left,right,width] animates left, right and width, which run layout on every frame. Move the element with translate and resize it with scale or clip-path instead, or give it Motion's layout prop.",
+    "transition-[left,right,width] animates left and right, which run layout on every frame. Move the element with translate instead.",
   ]);
 });
 
@@ -48,17 +46,14 @@ test("reports a margin, a max-height and a padding by what each needs", () => {
   ]);
 });
 
-test("reports a size that its style changes", () => {
+test("allows width changes through inline styles and custom properties", () => {
   expect(
     messages(
       page(
         'export const Progress = ({ value }) => <div className="h-1 transition-[width]" style={{ width: `${value}%` }} />;\nexport const Fill = ({ value }) => <div className="h-1 w-(--fill) transition-[width]" style={{ "--fill": `${value}%` }} />;\n',
       ),
     ),
-  ).toStrictEqual([
-    "transition-[width] animates width, which runs layout on every frame. Animate scale or clip-path instead, or give the element Motion's layout prop.",
-    "transition-[width] animates width, which runs layout on every frame. Animate scale or clip-path instead, or give the element Motion's layout prop.",
-  ]);
+  ).toStrictEqual([]);
 });
 
 test("reads sizes toggled through objects, templates and the class attribute", () => {
@@ -69,21 +64,34 @@ test("reads sizes toggled through objects, templates and the class attribute", (
       ),
     ),
   ).toStrictEqual([
-    "transition-[width] animates width, which runs layout on every frame. Animate scale or clip-path instead, or give the element Motion's layout prop.",
     "transition-[margin-left] animates margin-left, which runs layout on every frame. Move the element with translate instead.",
     "transition-[left] animates left, which runs layout on every frame. Move the element with translate instead.",
   ]);
 });
 
-test("reports a pseudo-element underline that grows its width", () => {
+test("allows a pseudo-element underline to grow in width", () => {
   expect(
     messages(
       page(
         'export const Link = () => <a className="relative after:absolute after:w-0 after:transition-[width] hover:after:w-full" />;\n',
       ),
     ),
+  ).toStrictEqual([]);
+});
+
+test("allows width and inline size in CSS and Motion without hiding other changes", () => {
+  expect(
+    messages(
+      page(
+        [
+          'export const Sheet = () => <div className="transition-[inline-size] hover:[inline-size:20rem]" />;',
+          "export const Field = () => <motion.div initial={{ width: 96 }} whileFocus={{ width: 280, inlineSize: 280 }} />;",
+          "export const Panel = () => <motion.div animate={{ width: 240, minWidth: 120 }} />;",
+        ].join("\n"),
+      ),
+    ),
   ).toStrictEqual([
-    "after:transition-[width] animates width, which runs layout on every frame. Animate scale or clip-path instead, or give the element Motion's layout prop.",
+    "animate changes minWidth on <motion.div>, which runs layout on every frame. Animate scaleX or clipPath instead, or set the size in className and add the layout prop.",
   ]);
 });
 
@@ -96,8 +104,6 @@ test("reports Motion targets that change a layout property", () => {
     ),
   ).toStrictEqual([
     "animate changes left on <motion.aside>, which runs layout on every frame. Animate x instead.",
-    "animate changes width on <motion.div>, which runs layout on every frame. Animate scaleX or clipPath instead, or set the size in className and add the layout prop.",
-    "animate and exit change width on <motion.div>, which runs layout on every frame. Animate scaleX or clipPath instead, or set the size in className and add the layout prop.",
     "whileHover changes marginTop on <motion.div>, which runs layout on every frame. Animate y instead.",
     "whileHover changes paddingLeft on <motion.div>, which runs layout on every frame. Set the padding in className and add the layout prop instead.",
   ]);
@@ -111,7 +117,6 @@ test("reports Motion keyframes that change a layout property", () => {
       ),
     ),
   ).toStrictEqual([
-    "animate changes width on <motion.div>, which runs layout on every frame. Animate scaleX or clipPath instead, or set the size in className and add the layout prop.",
     "whileInView changes marginTop on <motion.div>, which runs layout on every frame. Animate y instead.",
   ]);
 });
@@ -199,7 +204,7 @@ test("leaves Motion values it cannot read and keys that do not run layout", () =
   expect(
     messages(
       page(
-        'export const A = ({ step, bounds }) => <motion.div animate={{ height: step === "default" ? 388 : bounds.height }} />;\nexport const B = ({ bounds }) => <motion.div animate={{ width: bounds.width }} />;\nexport const C = () => <motion.div initial={{ width: 0 }} animate={{ x: 0, opacity: 1 }} />;\nexport const D = () => <motion.rect animate={{ width: 40 }} />;\nexport const E = ({ width }) => <motion.div animate={{ width }} />;\nexport const F = () => <div animate={{ width: 40 }} />;\n',
+        'export const A = ({ step, bounds }) => <motion.div animate={{ height: step === "default" ? 388 : bounds.height }} />;\nexport const B = ({ bounds }) => <motion.div animate={{ maxWidth: bounds.width }} />;\nexport const C = () => <motion.div initial={{ maxWidth: 0 }} animate={{ x: 0, opacity: 1 }} />;\nexport const D = () => <motion.rect animate={{ maxWidth: 40 }} />;\nexport const E = ({ maxWidth }) => <motion.div animate={{ maxWidth }} />;\nexport const F = () => <div animate={{ maxWidth: 40 }} />;\n',
       ),
     ),
   ).toStrictEqual([]);
@@ -209,7 +214,7 @@ test("leaves Motion values that never change and sizes measured by a library", (
   expect(
     messages(
       page(
-        'const variants = { open: { width: 240, opacity: 1 }, closed: { width: 240, opacity: 0 } };\n\nexport const A = ({ open }) => <motion.div initial={false} animate={{ width: "100%", opacity: open ? 1 : 0 }} />;\nexport const B = ({ open }) => <motion.div initial={false} variants={variants} animate={open ? "open" : "closed"} />;\nexport const C = ({ open }) => <motion.div animate={{ width: open ? "var(--radix-popover-trigger-width)" : 0 }} />;\n',
+        'const variants = { open: { maxWidth: 240, opacity: 1 }, closed: { maxWidth: 240, opacity: 0 } };\n\nexport const A = ({ open }) => <motion.div initial={false} animate={{ maxWidth: "100%", opacity: open ? 1 : 0 }} />;\nexport const B = ({ open }) => <motion.div initial={false} variants={variants} animate={open ? "open" : "closed"} />;\nexport const C = ({ open }) => <motion.div animate={{ maxWidth: open ? "var(--radix-popover-trigger-width)" : 0 }} />;\n',
       ),
     ),
   ).toStrictEqual([]);
@@ -217,7 +222,7 @@ test("leaves Motion values that never change and sizes measured by a library", (
 
 test("measured adds variable prefixes that hold a measured size", () => {
   const code = page(
-    'export const Panel = () => <div className="w-(--panel-width) transition-[width] data-open:w-(--panel-width)" />;\n',
+    'export const Panel = () => <div className="max-w-(--panel-width) transition-[max-width] data-open:max-w-(--panel-width)" />;\n',
   );
 
   expect(messages(code)).toHaveLength(1);
@@ -226,11 +231,11 @@ test("measured adds variable prefixes that hold a measured size", () => {
 
 test("functions names the class helpers it reads", () => {
   const code =
-    'import { tw } from "@/lib/tw";\n\nexport const panel = tw("w-60 transition-[width] data-closed:w-0");\n';
+    'import { tw } from "@/lib/tw";\n\nexport const panel = tw("max-w-60 transition-[max-width] data-closed:max-w-0");\n';
 
   expect(messages(code)).toStrictEqual([]);
   expect(messages(code, { functions: ["tw"] })).toStrictEqual([
-    "transition-[width] animates width, which runs layout on every frame. Animate scale or clip-path instead, or give the element Motion's layout prop.",
+    "transition-[max-width] animates max-width, which runs layout on every frame. Animate scale or clip-path instead, or give the element Motion's layout prop.",
   ]);
 });
 
@@ -241,7 +246,7 @@ test("follows a function variant by its decoded name and ignores shadowed motion
         [
           'const variants = { "a&b": () => ({ left: 24 }) };',
           'export const A = () => <motion.div variants={variants} animate="a&amp;b" />;',
-          "export const B = ({ motion }) => <motion.div animate={{ width: 42 }} />;",
+          "export const B = ({ motion }) => <motion.div animate={{ left: 42 }} />;",
         ].join("\n"),
       ),
     ),
@@ -252,7 +257,7 @@ test("follows a function variant by its decoded name and ignores shadowed motion
 
 const panel = (value: string) =>
   page(
-    `export const Panel = ({active}: {active: boolean}) => <div className={cn("transition-[width,opacity]", {"w-12": ${value}, "opacity-50": active})} />;`,
+    `export const Panel = ({active}: {active: boolean}) => <div className={cn("transition-[padding,opacity]", {"p-12": ${value}, "opacity-50": active})} />;`,
   );
 
 test("only treats conditional object keys as changing layout", () => {

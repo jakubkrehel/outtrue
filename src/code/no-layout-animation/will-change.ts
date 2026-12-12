@@ -30,6 +30,7 @@ const NEVER_COMPOSITED = new Set([
   "grid-template-columns",
   "grid-template-rows",
   "height",
+  "inline-size",
   "letter-spacing",
   "line-height",
   "outline",
@@ -41,6 +42,7 @@ const NEVER_COMPOSITED = new Set([
   "stroke-dashoffset",
   "text-decoration-color",
   "text-shadow",
+  "width",
 ]);
 
 export function willChangeCheck(
