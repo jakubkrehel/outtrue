@@ -98,3 +98,73 @@ test("counts those steps in the theme's own spacing", () => {
     "rounded-xl on <div> is not concentric with rounded-xl p-1 around it. The outer radius is 16px and the padding 8px, so the inner radius is 8px: rounded-lg.",
   ]);
 });
+
+test("reports a first child in the corner of a flex or grid parent", () => {
+  const result = lint(rule, {
+    "src/app/page.tsx": page(
+      [
+        '<div className="flex gap-2 rounded-2xl p-1"><img className="size-10 rounded-md" alt="" /><span>Name</span></div>',
+        '<div className="flex h-10 items-center gap-2 rounded-2xl py-1 pr-2.5 pl-1"><div className="size-8 rounded-md" /><span>Name</span></div>',
+        '<div className="grid rounded-2xl border px-1 pt-1 pb-3"><div className="h-8 rounded-lg" /><span>Name</span></div>',
+      ].join("\n      "),
+    ),
+  });
+
+  expect(result["src/app/page.tsx"]).toStrictEqual([
+    "rounded-md on <img> is not concentric with rounded-2xl p-1 around it. The outer radius is 16px and the space to its corner 4px, so the inner radius is 12px: rounded-xl.",
+    "rounded-md on <div> is not concentric with rounded-2xl py-1 pl-1 around it. The outer radius is 16px and the space to its corner 4px, so the inner radius is 12px: rounded-xl.",
+    "rounded-lg on <div> is not concentric with rounded-2xl pt-1 px-1 around it. The outer radius is 16px and the space to its corner 4px, with a 1px border, so the inner radius is 11px: rounded-[11px].",
+  ]);
+});
+
+test("reports a sized child that sits unevenly in its corner", () => {
+  const result = lint(rule, {
+    "src/app/page.tsx": page(
+      [
+        '<div className="flex h-10 items-center gap-2 rounded-lg py-1 pr-2.5 pl-1.5"><div className="size-8 rounded-md" /><span>Name</span></div>',
+        '<div className="flex rounded-lg px-2 py-1"><div className="h-6 w-6 rounded-sm" /></div>',
+        '<div className="flex h-12 items-center rounded-2xl p-1"><div className="size-8 rounded-xl" /><span>Name</span></div>',
+      ].join("\n      "),
+    ),
+  });
+
+  expect(result["src/app/page.tsx"]).toStrictEqual([
+    "<div> sits 6px from the left edge of rounded-lg around it and 4px from the top, so no radius on it is concentric. Give it the same space on both sides: pl-1.",
+    "<div> sits 8px from the left edge of rounded-lg around it and 4px from the top, so no radius on it is concentric. Give it the same space on both sides: pl-1.",
+    "<div> sits 4px from the left edge of rounded-2xl around it and 8px from the top, so no radius on it is concentric. Give it the same space on both sides: pl-2.",
+  ]);
+});
+
+test("stays quiet when it cannot place the first child in the corner", () => {
+  const result = lint(rule, {
+    "src/app/page.tsx": page(
+      [
+        '<div className="flex gap-2 rounded-2xl p-1"><img className="size-10 rounded-xl" alt="" /><span>Name</span></div>',
+        '<div className="rounded-2xl p-1"><div className="size-8 rounded-md" /><span>Name</span></div>',
+        '<div className="flex items-center rounded-2xl p-1"><div className="size-8 rounded-md" /><span>Name</span></div>',
+        '<div className="flex min-h-10 items-center rounded-lg py-1 pl-1.5"><div className="size-8 rounded-md" /><span>Name</span></div>',
+        '<div className="flex h-6 items-center rounded-lg py-1 pl-1.5"><div className="size-8 rounded-md" /><span>Name</span></div>',
+        '<div className="flex h-10 flex-col items-center rounded-lg py-1 pl-1.5"><div className="size-8 rounded-md" /><span>Name</span></div>',
+        '<div className="grid h-10 items-center rounded-lg py-1 pl-1.5"><div className="size-8 rounded-md" /><span>Name</span></div>',
+        '<div className="flex flex-row-reverse rounded-2xl p-1"><div className="size-8 rounded-md" /><span>Name</span></div>',
+        '<div className="flex justify-end rounded-2xl p-1"><div className="size-8 rounded-md" /><span>Name</span></div>',
+        '<div className="flex rounded-2xl p-1"><div className="order-2 size-8 rounded-md" /><span>Name</span></div>',
+        '<div className="flex rounded-2xl p-1"><div className="ml-1 size-8 rounded-md" /><span>Name</span></div>',
+        '<div className="flex rounded-2xl p-1 md:pl-2"><div className="size-8 rounded-md" /><span>Name</span></div>',
+        '<div className="flex rounded-lg px-2 py-1"><div className="size-6 rounded-sm md:size-8" /><span>Name</span></div>',
+        '<div className="flex rounded-lg px-2 py-1"><span className="rounded-sm">Name</span></div>',
+        '<div className="flex h-12 items-center rounded-xl px-4"><div className="size-8 rounded-md" /><span>Name</span></div>',
+        '<div className="flex rounded-2xl p-1">Name<div className="size-8 rounded-md" /></div>',
+        '<div className="flex rounded-full p-1"><div className="size-8 rounded-full" /><span>Name</span></div>',
+        '<div className="flex rounded-2xl p-2"><div className="-mt-1 -ml-1 size-8 rounded-xl" /><span>Name</span></div>',
+        '<div className="flex h-10 min-h-12 items-center rounded-2xl py-1 pl-2"><div className="size-8 rounded-lg" /><span>Name</span></div>',
+        '<div className="flex h-10 items-center rounded-2xl py-1 pl-2"><div className="size-8 max-h-6 rounded-lg" /><span>Name</span></div>',
+        '<div className="flex rounded-2xl p-1"><div className="size-8 rounded-md" /><span className="order-first">Name</span></div>',
+        '<div className="flex rounded-2xl p-1"><div className="size-8 rounded-md" /><span className={cn("-order-1", children)}>Name</span></div>',
+        '<div className="grid rounded-2xl p-1"><div className="size-8 rounded-md" /><span className="col-start-1 row-start-1">Name</span></div>',
+      ].join("\n      "),
+    ),
+  });
+
+  expect(result["src/app/page.tsx"]).toHaveLength(0);
+});
