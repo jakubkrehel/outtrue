@@ -6,8 +6,10 @@ import {
   nameOf,
   type Node,
   rootOf,
+  stringOf,
   valueNode,
 } from "./ast.ts";
+import { isShadowed } from "./bindings.ts";
 import { classAttribute, constantsOf, tokensOf } from "./classes.ts";
 
 export function attributeOf(opening: Node, name: string) {
@@ -33,8 +35,18 @@ export function keyOf(property: Node) {
     return null;
   }
   const { key } = property;
+  if (typeof key?.value === "string") {
+    return key.value;
+  }
+  return property.computed ? null : nameOf(key);
+}
+
+function isApart(quasis: string[], index: number) {
+  const before = quasis[index] ?? "";
+  const after = quasis[index + 1] ?? "";
   return (
-    nameOf(key) ?? (typeof key?.value === "string" ? String(key.value) : null)
+    (before === "" ? index === 0 : /\s$/.test(before)) &&
+    (after === "" ? index === quasis.length - 2 : /^\s/.test(after))
   );
 }
 
@@ -50,10 +62,20 @@ export function isHost(opening: Node, roots: string[]) {
     : roots.includes(rootOf(element) ?? "");
 }
 
+export function hostTag(opening: Node, roots: string[] = MOTION) {
+  const property = isHost(opening, roots)
+    ? nameOf(elementOf(opening)?.property)
+    : null;
+  return (
+    tagOf(opening) ??
+    (property && property === property.toLowerCase() ? property : null)
+  );
+}
+
 function readClasses(opening: Node, functions: string[], certain: boolean) {
   const attribute = classAttribute(opening);
   const tokens: string[] = [];
-  if (hasSpread(opening)) {
+  if (hasSpread(opening) || attributeOf(opening, "classList")) {
     return null;
   }
   if (!attribute) {
@@ -68,16 +90,17 @@ function readClasses(opening: Node, functions: string[], certain: boolean) {
     }
     switch (node.type) {
       case "Literal": {
-        if (typeof node.value === "string") {
-          tokens.push(...tokensOf(node.value));
-        }
+        tokens.push(...tokensOf(stringOf(node) ?? ""));
         return true;
       }
       case "TemplateLiteral": {
-        for (const quasi of node.quasis ?? []) {
-          tokens.push(...tokensOf(cookedOf(quasi) ?? ""));
-        }
-        return (node.expressions ?? []).every(collect);
+        const quasis = (node.quasis ?? []).map(
+          (quasi) => cookedOf(quasi) ?? "",
+        );
+        tokens.push(...quasis.flatMap(tokensOf));
+        return (node.expressions ?? []).every(
+          (expression, index) => isApart(quasis, index) && collect(expression),
+        );
       }
       case "JSXExpressionContainer":
       case "TSAsExpression":
@@ -123,7 +146,7 @@ function readClasses(opening: Node, functions: string[], certain: boolean) {
         if (name === "undefined") {
           return true;
         }
-        if (!constant || open.has(constant)) {
+        if (!constant || open.has(constant) || isShadowed(node)) {
           return false;
         }
         open.add(constant);
@@ -147,18 +170,21 @@ export function certainClasses(opening: Node, functions: string[]) {
   return readClasses(opening, functions, true);
 }
 
+export function hasText(node: Node): boolean {
+  if (node.type === "JSXText") {
+    return (stringOf(node) ?? "").trim() !== "";
+  }
+  if (node.type === "JSXExpressionContainer") {
+    return node.expression?.type !== "JSXEmptyExpression";
+  }
+  return (node.children ?? []).some(hasText);
+}
+
 export function childElements(element: Node) {
   const children = (element.children ?? []).filter(
     (child) =>
-      !(
-        child.type === "JSXText" &&
-        typeof child.value === "string" &&
-        child.value.trim() === ""
-      ) &&
-      !(
-        child.type === "JSXExpressionContainer" &&
-        child.expression?.type === "JSXEmptyExpression"
-      ),
+      (child.type !== "JSXText" && child.type !== "JSXExpressionContainer") ||
+      hasText(child),
   );
   return children.every((child) => child.type === "JSXElement")
     ? children
@@ -167,9 +193,7 @@ export function childElements(element: Node) {
 
 export function textOf(attribute: Node | undefined) {
   const held = expressionOf(attribute);
-  return held?.type === "Literal" && typeof held.value === "string"
-    ? held.value
-    : null;
+  return held?.type === "Literal" ? stringOf(held) : null;
 }
 
 export function isOn(attribute: Node | undefined) {
@@ -177,6 +201,57 @@ export function isOn(attribute: Node | undefined) {
   return (
     attribute !== undefined &&
     !(held?.type === "Literal" && held.value === false)
+  );
+}
+
+const PASSED = new Set([
+  "ConditionalExpression",
+  "LogicalExpression",
+  "TSAsExpression",
+  "TSSatisfiesExpression",
+]);
+
+export function isMerged(opening: Node) {
+  let held = opening.parent;
+  while (
+    held?.parent &&
+    PASSED.has(held.parent.type) &&
+    held.parent.test !== held
+  ) {
+    held = held.parent;
+  }
+  let holder = held?.parent;
+  if (holder?.type === "JSXExpressionContainer") {
+    if (holder.parent?.type === "JSXAttribute") {
+      return attributeName(holder.parent) === "render";
+    }
+    holder = holder.parent;
+  }
+  return (
+    holder?.openingElement !== undefined &&
+    isOn(attributeOf(holder.openingElement, "asChild"))
+  );
+}
+
+export function styleKey(key: string) {
+  return key.startsWith("--")
+    ? key
+    : key.replaceAll(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
+}
+
+export function styleSets(opening: Node, properties: ReadonlySet<string>) {
+  const style = attributeOf(opening, "style");
+  const written = expressionOf(style);
+  const held = /^TS(?:As|Satisfies)Expression$/.test(written?.type ?? "")
+    ? written?.expression
+    : written;
+  return (
+    style !== undefined &&
+    (held?.type !== "ObjectExpression" ||
+      (held.properties ?? []).some((property) => {
+        const key = keyOf(property);
+        return key === null || properties.has(styleKey(key));
+      }))
   );
 }
 
@@ -201,13 +276,14 @@ export function writtenText(element: Node) {
   for (const child of element.children ?? []) {
     const held =
       child.type === "JSXExpressionContainer" ? child.expression : child;
-    if (
-      (held?.type !== "JSXText" && held?.type !== "Literal") ||
-      typeof held.value !== "string"
-    ) {
+    const text =
+      held?.type === "JSXText" || held?.type === "Literal"
+        ? stringOf(held)
+        : null;
+    if (text === null) {
       return null;
     }
-    parts.push(held.value);
+    parts.push(text);
   }
   return parts.join("").replaceAll(/\s+/g, " ").trim();
 }

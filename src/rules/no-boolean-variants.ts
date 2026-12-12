@@ -3,6 +3,18 @@ import { folders, list } from "../lib/options.ts";
 import { isUnder } from "../lib/paths.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
+const SIZES = new Set([
+  "small",
+  "medium",
+  "large",
+  "compact",
+  "xs",
+  "sm",
+  "md",
+  "lg",
+  "xl",
+]);
+
 export const noBooleanVariants = ratcheted(
   {
     names: list([
@@ -38,8 +50,9 @@ export const noBooleanVariants = ratcheted(
           names.includes(word) &&
           isPropsMember(node)
         ) {
+          const prop = SIZES.has(word) ? "size" : "variant";
           report({
-            message: `${name} is a boolean for one look, so two of them can be on at once. Make it a value of a variant or size prop.`,
+            message: `${name} is a boolean for one look, so two of them can be on at once. Make it a value of a ${prop} prop: ${prop}="${word}".`,
             node,
           });
         }

@@ -15,8 +15,25 @@ test("reports a close button rendered as a link", () => {
   });
 
   expect(result["src/app/page.tsx"]).toStrictEqual([
-    "<Dialog.Close> is a button, so rendering it as <Link> announces the link as a button. Render <Link> on its own and do the button's work in its onClick.",
-    "<Dialog.Close> is a button, so rendering it as <a> announces the link as a button. Render <a> on its own and do the button's work in its onClick.",
+    "<Dialog.Close> is a button, so rendering it as <Link> makes one element both a link and a button. Render <Link> on its own and do the button's work in its onClick.",
+    "<Dialog.Close> is a button, so rendering it as <a> makes one element both a link and a button. Render <a> on its own and do the button's work in its onClick.",
+  ]);
+});
+
+test("reads a render function", () => {
+  const result = lint(rule, {
+    "src/app/page.tsx": page(
+      [
+        '<Dialog.Close render={(props) => <a {...props} href="/docs" />} />',
+        '<Dialog.Close render={(props) => (\n        <Link {...props} href="/pricing" />\n      )} />',
+        '<Dialog.Close render={(props) => <button {...props} type="button" />} />',
+      ].join("\n      "),
+    ),
+  });
+
+  expect(result["src/app/page.tsx"]).toStrictEqual([
+    "<Dialog.Close> is a button, so rendering it as <a> makes one element both a link and a button. Render <a> on its own and do the button's work in its onClick.",
+    "<Dialog.Close> is a button, so rendering it as <Link> makes one element both a link and a button. Render <Link> on its own and do the button's work in its onClick.",
   ]);
 });
 
@@ -28,6 +45,7 @@ test("leaves other parts, other renders and what it cannot read", () => {
         "<Dialog.Close render={link} />",
         '<Tooltip.Trigger render={<Link href="/docs" />} />',
         '<Sheet.Close render={<Link href="/docs" />} />',
+        "<Dialog.Close render={<a />} />",
       ].join("\n      "),
     ),
   });

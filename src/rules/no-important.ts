@@ -7,6 +7,9 @@ import {
 import { list } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
+// Shiki writes each token's color inline, and its dual-theme docs switch themes with !important.
+const SHIKI = /--shiki-/;
+
 export const noImportant = ratcheted(
   { allow: list([]), functions: list(CLASS_FUNCTIONS) },
   ({ options: { allow, functions }, report }) => {
@@ -17,6 +20,7 @@ export const noImportant = ratcheted(
           const utility = token.slice(variantOf(token).length);
           if (
             (utility.startsWith("!") || utility.endsWith("!")) &&
+            !SHIKI.test(utility) &&
             !allowed.some((pattern) => pattern.test(utility))
           ) {
             report({

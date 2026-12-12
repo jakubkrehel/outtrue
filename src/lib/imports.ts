@@ -1,4 +1,5 @@
-import { posix } from "node:path";
+import { existsSync } from "node:fs";
+import { join, posix } from "node:path";
 
 import { nameOf, type Node, type Visitor } from "./ast.ts";
 import { type Alias, aliased, isUnder } from "./paths.ts";
@@ -8,9 +9,23 @@ export function sourceOf(node: Node) {
   return typeof source === "string" ? source : null;
 }
 
-export function resolveImport(file: string, source: string, alias: Alias) {
-  return source.startsWith(".")
-    ? posix.join(posix.dirname(file), source)
+function isMissing(source: string, alias: Alias, root: string) {
+  const prefix = Object.keys(alias).find((key) => source.startsWith(key));
+  const folder = prefix === undefined ? "" : (alias[prefix] ?? "");
+  return folder !== "" && !existsSync(join(root, folder));
+}
+
+export function resolveImport(
+  file: string,
+  source: string,
+  alias: Alias,
+  root?: string,
+) {
+  if (source.startsWith(".")) {
+    return posix.join(posix.dirname(file), source);
+  }
+  return root !== undefined && isMissing(source, alias, root)
+    ? null
     : aliased(source, alias);
 }
 
@@ -27,13 +42,18 @@ export function localsOf(
     .flatMap((specifier) => nameOf(specifier.local) ?? []);
 }
 
-export function importedFrom(folders: string[], file: string, alias: Alias) {
+export function importedFrom(
+  folders: string[],
+  file: string,
+  alias: Alias,
+  root?: string,
+) {
   const sources = new Map<string, string>();
   return {
     collect(node: Node) {
       const source = sourceOf(node);
       const target =
-        source === null ? null : resolveImport(file, source, alias);
+        source === null ? null : resolveImport(file, source, alias, root);
       if (
         source === null ||
         !(
@@ -72,9 +92,10 @@ export function importVisitor(
   file: string,
   alias: Alias,
   check: (target: string, node: Node) => void,
+  root?: string,
 ) {
   return importSites((source, node) => {
-    const target = resolveImport(file, source, alias);
+    const target = resolveImport(file, source, alias, root);
     if (target) {
       check(target, node.source ?? node);
     }
@@ -94,10 +115,52 @@ export function isTypeOnly(node: Node) {
   );
 }
 
+export const STATIC_RENDERERS = [
+  "next/og",
+  "@vercel/og",
+  "satori",
+  "react-email",
+  "@react-email/",
+  "@react-pdf/renderer",
+];
+
 export function isFrom(source: string, packages: string[]) {
   return packages.some(
     (name) =>
       source === name ||
       source.startsWith(name.endsWith("/") ? name : `${name}/`),
+  );
+}
+
+export function rendersImage(program: Node) {
+  return (program.body ?? []).some(
+    (statement) =>
+      statement.type === "ImportDeclaration" &&
+      (sourceOf(statement) === "satori" ||
+        (statement.specifiers ?? []).some(
+          (specifier) => nameOf(specifier.imported) === "ImageResponse",
+        )),
+  );
+}
+
+export const COMPONENT_NAME = /^[A-Z](?![\dA-Z_]*$)/;
+
+export function bringsComponent(node: Node) {
+  if (isTypeOnly(node)) {
+    return false;
+  }
+  if (
+    node.type === "ImportExpression" ||
+    node.type === "ExportAllDeclaration"
+  ) {
+    return true;
+  }
+  return (node.specifiers ?? []).some(
+    (specifier) =>
+      specifier.importKind !== "type" &&
+      specifier.exportKind !== "type" &&
+      [specifier.local, specifier.exported].some((name) =>
+        COMPONENT_NAME.test(nameOf(name) ?? ""),
+      ),
   );
 }

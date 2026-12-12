@@ -46,3 +46,49 @@ test("fixes a deprecated import path", () => {
     ),
   ).toContain('from "@/components/ui/button";');
 });
+
+test("reports a deprecated path in a re-export and a dynamic import", () => {
+  const options = {
+    imports: { "@/old/card": "@/design-system/components/card" },
+  };
+  const result = lint(
+    "no-deprecated",
+    {
+      "src/app/cards.ts":
+        'export { OldCard } from "@/old/card";\nexport * from "@/old/card";\n\nexport const load = () => import("@/old/card");\n',
+    },
+    options,
+  );
+
+  expect(result["src/app/cards.ts"]).toStrictEqual([
+    "@/old/card is deprecated. Import from @/design-system/components/card.",
+    "@/old/card is deprecated. Import from @/design-system/components/card.",
+    "@/old/card is deprecated. Import from @/design-system/components/card.",
+  ]);
+
+  expect(
+    fixed("no-deprecated", 'export { OldCard } from "@/old/card";\n', options),
+  ).toBe('export { OldCard } from "@/design-system/components/card";\n');
+});
+
+test("reads member, namespaced and bare elements and an empty file", () => {
+  const result = lint(
+    "no-deprecated",
+    {
+      "src/app/empty.tsx": "",
+      "src/app/page.tsx":
+        'import { Dialog } from "@/design-system/components/dialog";\n\nexport default function Fixture(props: object) {\n  return (\n    <svg:svg xlink:href="#a">\n      <Dialog.Content open {...props} />\n      <input disabled />\n    </svg:svg>\n  );\n}\n',
+    },
+    {
+      components: { "Dialog.Content": "Dialog.Popup" },
+      props: { "Dialog.Content.open": "defaultOpen" },
+    },
+  );
+
+  expect(result["src/app/page.tsx"]).toStrictEqual([
+    "<Dialog.Content> is deprecated. Use Dialog.Popup.",
+    "open on <Dialog.Content> is deprecated. Use defaultOpen.",
+  ]);
+
+  expect(result["src/app/empty.tsx"]).toHaveLength(0);
+});

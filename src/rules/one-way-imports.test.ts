@@ -71,6 +71,7 @@ test("reads layers written as aliased prefixes", () => {
   const result = lint(
     "one-way-imports",
     {
+      "src/features/pricing.tsx": 'export const Pricing = "pricing";\n',
       "src/ui/card.tsx":
         'import { Pricing } from "@/features/pricing";\n\nexport const Card = Pricing;\n',
     },
@@ -95,4 +96,56 @@ test("reads the default layers from the folder the alias gives", () => {
   expect(result["app/design-system/components/card.tsx"]?.join("\n")).toContain(
     "app/design-system sits below app/components",
   );
+});
+
+test("leaves tests and stories", () => {
+  const result = lint("one-way-imports", {
+    "src/app/providers.tsx":
+      "export function Providers() {\n  return null;\n}\n",
+    "src/components/billing/checkout.tsx":
+      'export const Checkout = "checkout";\n',
+    "src/design-system/components/button.stories.tsx":
+      'import { Providers } from "@/app/providers";\n\nexport default { decorators: [Providers] };\n',
+    "src/design-system/components/button.test.tsx":
+      'import { Checkout } from "@/components/billing/checkout";\n\nexport const Fixture = Checkout;\n',
+  });
+
+  expect(
+    result["src/design-system/components/button.stories.tsx"],
+  ).toHaveLength(0);
+
+  expect(result["src/design-system/components/button.test.tsx"]).toHaveLength(
+    0,
+  );
+});
+
+test("stays quiet when the alias points at a folder that does not exist", () => {
+  const result = lintBare("one-way-imports", {
+    files: {
+      "components/ui/button.tsx": 'export const Button = "button";\n',
+      "components/ui/sidebar.tsx":
+        'import { Button } from "@/components/ui/button";\n\nexport const Sidebar = Button;\n',
+    },
+    settings: { primitives: "components/ui" },
+  });
+
+  expect(result["components/ui/sidebar.tsx"]?.join("\n")).not.toContain(
+    "sits below",
+  );
+});
+
+test("names the module to move when the import brings no component", () => {
+  const result = lint("one-way-imports", {
+    "src/app/actions/waitlist.ts":
+      '"use server";\n\nexport async function addToWaitlist() {}\n',
+    "src/app/cards/card.tsx":
+      "export default function Card() {\n  return null;\n}\n",
+    "src/components/hero/waitlist.tsx":
+      'import { addToWaitlist } from "@/app/actions/waitlist";\nimport Card from "@/app/cards/card";\n\nexport const parts = [addToWaitlist, Card];\n',
+  });
+
+  expect(result["src/components/hero/waitlist.tsx"]).toStrictEqual([
+    "src/components sits below src/app and can't import from it. Move @/app/actions/waitlist out of src/app, or pass what this needs through props.",
+    "src/components sits below src/app and can't import from it. Pass what this needs through props, or move the file up to src/app.",
+  ]);
 });

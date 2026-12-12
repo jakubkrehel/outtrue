@@ -2,11 +2,18 @@ import {
   attributeName,
   elementName,
   elementOf,
+  nameOf,
   type Node,
   rootOf,
+  valueNode,
   type Visitor,
 } from "../lib/ast.ts";
-import { CLASS_FUNCTIONS, classAttribute, utilityOf } from "../lib/classes.ts";
+import {
+  CLASS_FUNCTIONS,
+  classAttribute,
+  constantsOf,
+  utilityOf,
+} from "../lib/classes.ts";
 import {
   attributeOf,
   childElements,
@@ -37,12 +44,46 @@ function holderOf(element: Node) {
 
 function scales(opening: Node) {
   return TARGETS.some((name) => {
-    const target = expressionOf(attributeOf(opening, name));
+    const written = expressionOf(attributeOf(opening, name));
+    let target =
+      written?.type === "Identifier"
+        ? constantsOf(opening).get(nameOf(written) ?? "")
+        : written;
+    while (
+      target?.type === "TSAsExpression" ||
+      target?.type === "TSSatisfiesExpression"
+    ) {
+      target = target.expression;
+    }
     return (
       target?.type === "ObjectExpression" &&
       (target.properties ?? []).some((property) => keyOf(property) === "scale")
     );
   });
+}
+
+function willChange(opening: Node) {
+  const style = expressionOf(attributeOf(opening, "style"));
+  if (!style) {
+    return false;
+  }
+  return (
+    style.type !== "ObjectExpression" ||
+    (style.properties ?? []).some((property) => {
+      if (property.type !== "Property") {
+        return true;
+      }
+      const value = valueNode(property);
+      return (
+        keyOf(property) === "willChange" &&
+        !(
+          value?.type === "Literal" &&
+          typeof value.value === "string" &&
+          !value.value.includes("transform")
+        )
+      );
+    })
+  );
 }
 
 export const crossFadeWillChange = ratcheted(
@@ -59,6 +100,7 @@ export const crossFadeWillChange = ratcheted(
       return (
         classes === null ||
         !(styled || classAttribute(opening)) ||
+        willChange(opening) ||
         classes.some((token) =>
           /^will-change-(?:transform$|\[.*transform)/.test(utilityOf(token)),
         )

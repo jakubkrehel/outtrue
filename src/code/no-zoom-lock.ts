@@ -30,14 +30,17 @@ function isViewport(object: Node | undefined) {
   );
 }
 
-const FIX =
-  "Remove it. If it is there to stop iOS zooming into a focused input, give the input a 16px font size.";
+const MAXIMUM = /maximum-scale\s*=\s*([\d.]+)/i;
 
-const MAXIMUM = /maximum-scale\s*=\s*([\d.]+)/;
+const SCALABLE = /user-scalable\s*=\s*(?:no|false|0)\b/i;
 
-const SCALABLE = /user-scalable\s*=\s*(?:no|0)\b/;
+function stops(written: string[], scale: number) {
+  const both = written.length > 1;
+  const past = scale > 1 ? ` past ${Math.round(scale * 100)}%` : "";
+  return `${written.join(" and ")} ${both ? "stop" : "stops"} people from zooming the page${past}. ${both ? "Remove them. If they are" : "Remove it. If it is"} there to stop iOS zooming into a focused input, give the input a 16px font size.`;
+}
 
-export const noZoomLock = ratcheted({}, ({ report }): Visitor => ({
+export const noZoomLock = ratcheted({}, ({ report, source }): Visitor => ({
   JSXOpeningElement(node: Node) {
     const content = textOf(attributeOf(node, "content")) ?? "";
     if (
@@ -48,24 +51,29 @@ export const noZoomLock = ratcheted({}, ({ report }): Visitor => ({
     }
     const [limit, scale] = MAXIMUM.exec(content) ?? [];
     const [locked] = SCALABLE.exec(content) ?? [];
-    const written = limit && Number(scale) < 2 ? limit : locked;
-    if (written) {
+    const capped = limit !== undefined && Number(scale) < 2 ? limit : undefined;
+    const written = [capped, locked].filter((part) => part !== undefined);
+    if (written.length > 0) {
       report({
-        message: `${written} stops people from zooming the page. ${FIX}`,
+        message: stops(written, capped && !locked ? Number(scale) : 0),
         node,
       });
     }
   },
   Property(node: Node) {
     const key = keyOf(node);
-    const value = valueNode(node)?.value;
+    const held = valueNode(node);
+    const value = held?.value;
     const locks =
       (key === "maximumScale" && typeof value === "number" && value < 2) ||
       (key === "userScalable" &&
         (value === false || value === "no" || value === 0));
-    if (locks && isViewport(node.parent)) {
+    if (locks && held && isViewport(node.parent)) {
       report({
-        message: `${key}: ${JSON.stringify(value)} stops people from zooming the page. ${FIX}`,
+        message: stops(
+          [`${key}: ${source.getText(held)}`],
+          key === "maximumScale" ? Number(value) : 0,
+        ),
         node,
       });
     }

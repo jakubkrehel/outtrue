@@ -3,6 +3,7 @@ import {
   FUNCTIONS,
   nameOf,
   type Node,
+  unwrapped,
   valueNode,
   type Visitor,
 } from "../lib/ast.ts";
@@ -14,6 +15,32 @@ function isPatternProperty(node: Node | undefined) {
   return node?.type === "Property" && node.parent?.type === "ObjectPattern";
 }
 
+function sourceName(node: Node | undefined): string | null {
+  const bare = unwrapped(node);
+  if (bare?.type === "ThisExpression") {
+    return "this";
+  }
+  if (bare?.type === "MemberExpression" && !bare.computed) {
+    const object = sourceName(bare.object);
+    const property = nameOf(bare.property);
+    return object && property ? `${object}.${property}` : null;
+  }
+  return nameOf(bare);
+}
+
+function spreadSources(argument: Node | undefined): (string | null)[] {
+  const bare = unwrapped(argument);
+  if (bare?.type === "CallExpression") {
+    return (bare.arguments ?? []).flatMap(spreadSources);
+  }
+  if (bare?.type === "ObjectExpression") {
+    return (bare.properties ?? [])
+      .filter((property) => property.type === "SpreadElement")
+      .flatMap((property) => spreadSources(property.argument));
+  }
+  return [sourceName(bare)];
+}
+
 export const classNamePassthrough = ratcheted(
   { primitives: folders("design-system") },
   ({ file, options: { primitives }, report }): Visitor => {
@@ -22,24 +49,41 @@ export const classNamePassthrough = ratcheted(
     }
     const open: {
       node: Node;
+      renders: boolean;
       seen: Set<string>;
-      taken: { local: string; prop: string }[];
+      spread: Set<string>;
+      taken: { local: string; prop: string; source: string | null }[];
     }[] = [];
     const enter = (node: Node) => {
-      open.push({ node, seen: new Set(), taken: [] });
+      open.push({
+        node,
+        renders: false,
+        seen: new Set(),
+        spread: new Set(),
+        taken: [],
+      });
     };
     const exit = (node: Node) => {
       const frame = open.pop();
-      if (frame?.node !== node) {
+      if (frame?.node !== node || !frame.renders) {
         return;
       }
-      for (const { local, prop } of frame.taken) {
-        if (!(frame.seen.has(prop) || frame.seen.has(local))) {
+      for (const { local, prop, source } of frame.taken) {
+        if (!(
+          frame.seen.has(prop) ||
+          frame.seen.has(local) ||
+          (source !== null && frame.spread.has(source))
+        )) {
           report({
             message: `${prop} is taken from the props and never reaches an element, so placing this component from outside does nothing. Merge it into the root element's classes.`,
             node,
           });
         }
+      }
+    };
+    const renders = () => {
+      for (const frame of open) {
+        frame.renders = true;
       }
     };
     return {
@@ -66,8 +110,16 @@ export const classNamePassthrough = ratcheted(
           const local = nameOf(
             target?.type === "AssignmentPattern" ? target.left : target,
           );
+          const declarator = parent?.parent?.parent;
           if (frame && parent?.key === node) {
-            frame.taken.push({ local: local ?? name, prop: name });
+            frame.taken.push({
+              local: local ?? name,
+              prop: name,
+              source:
+                declarator?.type === "VariableDeclarator"
+                  ? sourceName(declarator.init)
+                  : null,
+            });
           }
           return;
         }
@@ -76,6 +128,17 @@ export const classNamePassthrough = ratcheted(
         }
         for (const frame of open) {
           frame.seen.add(name);
+        }
+      },
+      JSXElement: renders,
+      JSXFragment: renders,
+      JSXSpreadAttribute(node: Node) {
+        for (const spread of spreadSources(node.argument)) {
+          if (spread) {
+            for (const frame of open) {
+              frame.spread.add(spread);
+            }
+          }
         }
       },
     };

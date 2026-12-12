@@ -102,3 +102,14 @@ test("leaves a shadow the theme names and reports a shadow color", () => {
 
   expect(result["src/app/page.tsx"]?.join("\n")).not.toContain("shadow-card");
 });
+
+test("leaves an outline offset written as a bracket or a variable", () => {
+  const result = lint("no-theme-overrides", {
+    "src/app/page.tsx":
+      'export default function Fixture() {\n  return (\n    <div className="dark:outline-offset-[3px] dark:-outline-offset-[2px] dark:outline-offset-(--gap) dark:outline-white/10" />\n  );\n}\n',
+  });
+
+  expect(result["src/app/page.tsx"]).toStrictEqual([
+    "dark:outline-white/10 sets a color for the dark theme at the call site. Use a token that changes with the theme, or add one.",
+  ]);
+});

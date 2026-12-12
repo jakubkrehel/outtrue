@@ -33,3 +33,14 @@ test("accepts a class the allow option lists", () => {
 
   expect(result["src/app/page.tsx"]).toHaveLength(0);
 });
+
+test("leaves a class that switches Shiki's inline colors", () => {
+  const result = lint("no-important", {
+    "src/app/code-block.tsx":
+      'export default function Fixture() {\n  return (\n    <pre className="mt-0! dark:!bg-[var(--shiki-dark-bg)] dark:[&_span]:text-(color:--shiki-dark)! dark:[&_span]:[font-style:var(--shiki-dark-font-style)]!" />\n  );\n}\n',
+  });
+
+  expect(result["src/app/code-block.tsx"]).toStrictEqual([
+    "mt-0! forces a style with !important. Change the class it is fighting, or add a variant to the component.",
+  ]);
+});

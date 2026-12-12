@@ -24,10 +24,8 @@ const eslintBinary = fileURLToPath(
 
 const plugin = fileURLToPath(new URL("../plugin.ts", import.meta.url));
 
-const codePlugin = fileURLToPath(new URL("../code.ts", import.meta.url));
-
 function idOf(rule: string) {
-  return rule.includes("/") ? rule : `design-system/${rule}`;
+  return rule.includes("/") ? rule : `outtrue/${rule}`;
 }
 
 const parser = pathToFileURL(
@@ -88,7 +86,7 @@ function enabled({ rules, settings }: Fixture) {
         options ? ["error", options] : "error",
       ]),
     ),
-    settings: settings && { "design-system": settings },
+    settings: settings && { outtrue: settings },
   };
 }
 
@@ -152,6 +150,16 @@ interface Reported {
   message: string;
 }
 
+// Oxlint counts a column in UTF-8 bytes and ESLint in UTF-16 units, so they part after a character such as … on the same line.
+function unitColumn(file: string, line: number, column: number) {
+  const text = readFileSync(file, "utf8").split("\n")[line - 1] ?? "";
+  return (
+    Buffer.from(text)
+      .subarray(0, column - 1)
+      .toString("utf8").length + 1
+  );
+}
+
 export function oxlint<Result>(fixture: Fixture, read: Read<Result>) {
   return run(
     {
@@ -171,15 +179,12 @@ export function oxlint<Result>(fixture: Fixture, read: Read<Result>) {
       config: {
         "config.json": JSON.stringify({
           categories: { correctness: "off" },
-          jsPlugins: [
-            { name: "design-system", specifier: plugin },
-            { name: "outtrue", specifier: codePlugin },
-          ],
+          jsPlugins: [{ name: "outtrue", specifier: plugin }],
           ...enabled(fixture),
         }),
       },
       linter: "Oxlint",
-      parse: (stdout) =>
+      parse: (stdout, directory) =>
         (JSON.parse(stdout) as { diagnostics: Reported[] }).diagnostics.map(
           ({ code, filename, labels, message }) => {
             const [label] = labels;
@@ -190,7 +195,13 @@ export function oxlint<Result>(fixture: Fixture, read: Read<Result>) {
 
             const { column, line } = label.span;
 
-            return { code, column, filename, line, message };
+            return {
+              code,
+              column: unitColumn(join(directory, filename), line, column),
+              filename,
+              line,
+              message,
+            };
           },
         ),
       project: fixture,
@@ -219,7 +230,6 @@ export function eslint<Result>(fixture: Fixture, read: Read<Result>) {
       config: {
         "eslint.config.mjs": `import parser from ${JSON.stringify(parser)};
 import plugin from ${JSON.stringify(pathToFileURL(plugin).href)};
-import code from ${JSON.stringify(pathToFileURL(codePlugin).href)};
 
 export default [
   { ignores: ["eslint.config.mjs"] },
@@ -229,7 +239,7 @@ export default [
       parser,
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
-    plugins: { "design-system": plugin, outtrue: code },
+    plugins: { outtrue: plugin },
     ...${JSON.stringify(enabled(fixture))},
   },
 ];
@@ -317,11 +327,16 @@ export function fixed(
   rule: string,
   code: string,
   options?: Record<string, unknown>,
+  files?: Record<string, string>,
 ) {
   const path = "src/app/page.tsx";
 
   return both(
-    { args: ["--fix"], files: { [path]: code }, rules: { [rule]: options } },
+    {
+      args: ["--fix"],
+      files: { ...files, [path]: code },
+      rules: { [rule]: options },
+    },
     (directory) => readFileSync(join(directory, path), "utf8"),
   );
 }

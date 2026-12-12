@@ -1,15 +1,26 @@
 import {
   elementName,
   elementOf,
+  FUNCTIONS,
   nameOf,
   type Node,
   rootOf,
   type Visitor,
 } from "../lib/ast.ts";
-import { attributeOf, expressionOf } from "../lib/elements.ts";
+import { attributeOf, expressionOf, hasSpread } from "../lib/elements.ts";
 import { isFrom, localsOf, sourceOf } from "../lib/imports.ts";
 import { list } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
+
+function renderedBy(attribute: Node | undefined) {
+  const rendered = expressionOf(attribute);
+  const body: unknown = FUNCTIONS.has(rendered?.type ?? "")
+    ? rendered?.body
+    : rendered;
+  return Array.isArray(body)
+    ? undefined
+    : (body as Node | undefined)?.openingElement;
+}
 
 export const noLinkInButtonPart = ratcheted(
   {
@@ -35,15 +46,20 @@ export const noLinkInButtonPart = ratcheted(
           element?.type === "JSXMemberExpression" &&
           imported.has(rootOf(element) ?? "") &&
           parts.includes(nameOf(element.property) ?? "");
-        const rendered = expressionOf(attributeOf(node, "render"));
-        const link = elementName(
-          rendered?.openingElement
-            ? elementOf(rendered.openingElement)
-            : undefined,
-        );
-        if ((isPart || components.includes(name)) && links.includes(link)) {
+        const rendered = renderedBy(attributeOf(node, "render"));
+        const link = elementName(rendered ? elementOf(rendered) : undefined);
+        const anchorOnly =
+          rendered !== undefined &&
+          link === "a" &&
+          !attributeOf(rendered, "href") &&
+          !hasSpread(rendered);
+        if (
+          (isPart || components.includes(name)) &&
+          links.includes(link) &&
+          !anchorOnly
+        ) {
           report({
-            message: `<${name}> is a button, so rendering it as <${link}> announces the link as a button. Render <${link}> on its own and do the button's work in its onClick.`,
+            message: `<${name}> is a button, so rendering it as <${link}> makes one element both a link and a button. Render <${link}> on its own and do the button's work in its onClick.`,
             node,
           });
         }

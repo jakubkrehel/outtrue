@@ -14,7 +14,10 @@ function replacement(token: string, banned: string, to: string) {
   const utility = token.slice(variantOf(token).length);
   if (banned.endsWith(":")) {
     const variant = banned.slice(0, -1);
-    if (!variants.includes(variant)) {
+    if (
+      !variants.includes(variant) ||
+      variants.some((name) => name.startsWith("[@") && name.includes(variant))
+    ) {
       return null;
     }
     const wanted = to.endsWith(":") && !to.includes(" ") ? variantsOf(to) : [];
@@ -36,15 +39,22 @@ function replacement(token: string, banned: string, to: string) {
       what: `${banned} on its own`,
     };
   }
+  const [, lead = "", bare = "", trail = ""] =
+    /^(!?)(.*?)(!?)$/.exec(utility) ?? [];
   const wildcard = banned.endsWith("*");
   if (
-    wildcard ? !utility.startsWith(banned.slice(0, -1)) : utility !== banned
+    bare === to ||
+    (wildcard ? !bare.startsWith(banned.slice(0, -1)) : bare !== banned)
   ) {
     return null;
   }
-  return to && !to.includes(" ") && !wildcard
-    ? { fixed: `${variantOf(token)}${to}`, what: banned }
-    : { advice: to || "Remove it.", what: banned };
+  if (!to || to.includes(" ")) {
+    return { advice: to || "Remove it.", what: banned };
+  }
+  const written = `${variantOf(token)}${lead}${to}${trail}`;
+  return wildcard
+    ? { advice: `Write ${written}.`, what: banned }
+    : { fixed: written, what: banned };
 }
 
 export const restrictedClasses = ratcheted(

@@ -54,6 +54,86 @@ test("leaves the allowed files, type imports and other modules", () => {
   expect(Object.values(result).flat()).toHaveLength(0);
 });
 
+test("leaves the files of the module itself, its tests included", () => {
+  const result = lint(
+    rule,
+    {
+      "src/lib/billing/index.ts":
+        'import { charge } from "./charge";\n\nexport { charge };\n',
+      "src/lib/billing/charge.ts":
+        'import { client } from "@/lib/billing/client";\n\nexport const charge = client;\n',
+      "src/lib/billing/client.ts": "export const client = 1;\n",
+      "src/lib/supabase/admin.ts": "export const admin = 1;\n",
+      "src/lib/supabase/admin.db.test.ts":
+        'import { admin } from "./admin";\n\nexport const client = admin;\n',
+      "src/app/page.tsx":
+        'import { charge } from "@/lib/billing";\n\nexport const client = charge;\n',
+    },
+    {
+      imports: {
+        ...options.imports,
+        "@/lib/billing": { allowIn: ["src/app/api/webhook/**"] },
+      },
+    },
+  );
+
+  expect(Object.values(result).flat()).toStrictEqual([
+    "@/lib/billing is only imported in src/app/api/webhook/**. Move the code that needs it there, or add this file to allowIn.",
+  ]);
+});
+
+test("reads allowIn written from the repo root of a monorepo", () => {
+  const result = lint(
+    rule,
+    {
+      "apps/web/package.json": "{}",
+      "apps/web/src/lib/billing/charge.ts": admin,
+      "apps/web/src/app/page.tsx": admin,
+    },
+    {
+      imports: {
+        "@/lib/supabase/admin": { allowIn: ["apps/web/src/lib/billing/**"] },
+      },
+    },
+  );
+
+  expect(result["apps/web/src/lib/billing/charge.ts"]).toHaveLength(0);
+
+  expect(result["apps/web/src/app/page.tsx"]).toStrictEqual([
+    "@/lib/supabase/admin is only imported in src/lib/billing/**. Move the code that needs it there, or add this file to allowIn.",
+  ]);
+});
+
+test("reads allowIn written from the current folder", () => {
+  const result = lint(
+    rule,
+    { "src/app/page.tsx": admin, "src/lib/billing/charge.ts": admin },
+    {
+      imports: {
+        "@/lib/supabase/admin": { allowIn: ["./src/lib/billing/**"] },
+      },
+    },
+  );
+
+  expect(result["src/lib/billing/charge.ts"]).toHaveLength(0);
+
+  expect(result["src/app/page.tsx"]).toStrictEqual([
+    "@/lib/supabase/admin is only imported in src/lib/billing/**. Move the code that needs it there, or add this file to allowIn.",
+  ]);
+});
+
+test("says a module listed with no files must not be imported", () => {
+  const result = lint(
+    rule,
+    { "src/app/page.tsx": admin },
+    { imports: { "@/lib/supabase/admin": { allowIn: [] } } },
+  );
+
+  expect(result["src/app/page.tsx"]).toStrictEqual([
+    "@/lib/supabase/admin must not be imported anywhere. Remove the import, or add this file to allowIn.",
+  ]);
+});
+
 test("reports nothing with no imports listed", () => {
   expect(
     lint(rule, { "src/app/page.tsx": admin })["src/app/page.tsx"],

@@ -1,3 +1,5 @@
+import { unescaped } from "./entities.ts";
+
 export interface Node {
   alternate?: Node;
   argument?: Node;
@@ -6,6 +8,7 @@ export interface Node {
   body?: Node[];
   callee?: Node;
   children?: Node[];
+  computed?: boolean;
   consequent?: Node;
   declaration?: Node;
   declare?: boolean;
@@ -20,6 +23,7 @@ export interface Node {
   importKind?: string;
   init?: Node;
   key?: Node;
+  kind?: string;
   left?: Node;
   loc?: {
     end: { column: number; line: number };
@@ -27,18 +31,22 @@ export interface Node {
   };
   local?: Node;
   name?: Node | string;
+  namespace?: Node;
   object?: Node;
   openingElement?: Node;
   operator?: string;
+  param?: Node;
   params?: Node[];
   parent?: Node;
   properties?: Node[];
   property?: Node;
   quasis?: Node[];
   range?: [number, number];
+  raw?: string;
   right?: Node;
   source?: Node;
   specifiers?: Node[];
+  test?: Node;
   type: string;
   typeAnnotation?: Node;
   types?: Node[];
@@ -78,6 +86,24 @@ export function cookedOf(quasi: Node) {
 
 export function nameOf(node: Node | undefined) {
   return typeof node?.name === "string" ? node.name : null;
+}
+
+export function stringOf(node: Node | undefined) {
+  const value = node?.value;
+  if (typeof value !== "string") {
+    return null;
+  }
+  const raw = node?.raw;
+  if (raw === undefined) {
+    return value;
+  }
+  // Oxlint leaves the entities in a JSX string's value and ESLint decodes them, so both read the raw text.
+  if (node?.type === "JSXText") {
+    return unescaped(raw);
+  }
+  return node?.parent?.type === "JSXAttribute"
+    ? unescaped(raw.slice(1, -1))
+    : value;
 }
 
 export function declarationsOf(program: Node) {
@@ -124,6 +150,10 @@ export function elementName(node: Node | undefined): string {
   if (node?.type === "JSXMemberExpression") {
     return `${elementName(node.object)}.${nameOf(node.property) ?? ""}`;
   }
+  if (node?.type === "JSXNamespacedName") {
+    const name = typeof node.name === "object" ? node.name : undefined;
+    return `${nameOf(node.namespace) ?? ""}:${nameOf(name) ?? ""}`;
+  }
   return nameOf(node) ?? "";
 }
 
@@ -139,6 +169,101 @@ export const FUNCTIONS = new Set([
   "FunctionDeclaration",
   "FunctionExpression",
 ]);
+
+export function some(node: Node, matches: (node: Node) => boolean): boolean {
+  if (matches(node)) {
+    return true;
+  }
+  return Object.entries(node).some(([key, held]) => {
+    const children: unknown[] = Array.isArray(held) ? held : [held];
+    return (
+      key !== "parent" &&
+      !(
+        key === "property" &&
+        node.type === "MemberExpression" &&
+        !node.computed
+      ) &&
+      !(key === "key" && node.type === "Property" && !node.computed) &&
+      children.some(
+        (child) =>
+          typeof child === "object" &&
+          child !== null &&
+          "type" in child &&
+          some(child as Node, matches),
+      )
+    );
+  });
+}
+
+export function nodesIn(node: Node): Node[] {
+  return [
+    node,
+    ...Object.entries(node).flatMap(([key, held]) => {
+      const children: unknown[] = Array.isArray(held) ? held : [held];
+      return key === "parent"
+        ? []
+        : children.flatMap((child) =>
+            typeof child === "object" && child !== null && "type" in child
+              ? nodesIn(child as Node)
+              : [],
+          );
+    }),
+  ];
+}
+
+const EXPRESSION_WRAPPERS = new Set([
+  "ParenthesizedExpression",
+  "TSAsExpression",
+  "TSNonNullExpression",
+  "TSSatisfiesExpression",
+  "TSTypeAssertion",
+]);
+
+export function unwrapped(node: Node | null | undefined) {
+  let held = node ?? undefined;
+  while (held && EXPRESSION_WRAPPERS.has(held.type)) {
+    held = held.expression;
+  }
+  return held;
+}
+
+export function holderOf(node: Node) {
+  let holder = node.parent;
+  while (holder && EXPRESSION_WRAPPERS.has(holder.type)) {
+    holder = holder.parent;
+  }
+  return holder;
+}
+
+const COMPONENT_WRAPPERS = new Set(["forwardRef", "memo"]);
+
+export function isComponent(fn: Node) {
+  if (fn.id) {
+    return /^[A-Z]/.test(nameOf(fn.id) ?? "");
+  }
+  let held = fn;
+  let holder = fn.parent;
+  let wrapped = false;
+  while (holder) {
+    if (EXPRESSION_WRAPPERS.has(holder.type)) {
+      held = holder;
+      holder = holder.parent;
+    } else if (
+      holder.type === "CallExpression" &&
+      holder.arguments?.[0] === held
+    ) {
+      wrapped ||= COMPONENT_WRAPPERS.has(lastName(holder.callee) ?? "");
+      held = holder;
+      holder = holder.parent;
+    } else {
+      break;
+    }
+  }
+  if (holder?.type === "VariableDeclarator") {
+    return /^[A-Z]/.test(nameOf(holder.id) ?? "");
+  }
+  return wrapped || holder?.type === "ExportDefaultDeclaration";
+}
 
 export function isPropsMember(member: Node) {
   let holder = member.parent;
@@ -164,7 +289,8 @@ export function isPropsMember(member: Node) {
   return (
     owner !== undefined &&
     FUNCTIONS.has(owner.type) &&
-    owner.params?.[0] === parameter
+    owner.params?.[0] === parameter &&
+    isComponent(owner)
   );
 }
 
@@ -189,28 +315,6 @@ export function statementsOf(node: Node | undefined): Node[] {
     return statementsOf(held);
   }
   return held ? [held] : [];
-}
-
-export function mentions(node: Node | undefined, names: Set<string>): boolean {
-  if (!node) {
-    return false;
-  }
-  if (node.type === "Identifier" && names.has(nameOf(node) ?? "")) {
-    return true;
-  }
-  return Object.entries(node).some(([key, held]) => {
-    const children: unknown[] = Array.isArray(held) ? held : [held];
-    return (
-      key !== "parent" &&
-      children.some(
-        (child) =>
-          typeof child === "object" &&
-          child !== null &&
-          "type" in child &&
-          mentions(child as Node, names),
-      )
-    );
-  });
 }
 
 export function lastName(node: Node | undefined) {

@@ -54,7 +54,7 @@ jobs:
         run: |
           mkdir smoke
           printf 'export default function Fixture() {\n  return <div className="p-[16px]" />;\n}\n' > smoke/page.tsx
-          printf '{"jsPlugins":[{"name":"design-system","specifier":"../dist/plugin.mjs"}],"rules":{"design-system/no-raw-values":"error"}}' > smoke/.oxlintrc.json
+          printf '{"jsPlugins":[{"name":"outtrue","specifier":"../dist/plugin.mjs"}],"rules":{"outtrue/no-raw-values":"error"}}' > smoke/.oxlintrc.json
           cd smoke
           node --version
           ../node_modules/.bin/oxlint . > out.txt 2>&1 || true
@@ -70,8 +70,8 @@ jobs:
             {
               files: ["**/*.tsx"],
               languageOptions: { parser, parserOptions: { ecmaFeatures: { jsx: true } } },
-              plugins: { "design-system": plugin },
-              rules: { "design-system/no-raw-values": "error" },
+              plugins: { "outtrue": plugin },
+              rules: { "outtrue/no-raw-values": "error" },
             },
           ];
           EOF

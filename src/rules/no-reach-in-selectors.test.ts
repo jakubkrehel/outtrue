@@ -45,8 +45,28 @@ test("leaves a variant that only targets the component itself", () => {
 test("reports a variant with a combinator", () => {
   const result = lint("no-reach-in-selectors", {
     "src/app/page.tsx":
-      'import { Button } from "@/design-system/components/button";\n\nexport default function Fixture() {\n  return (\n    <Button className="[&_svg]:size-4 [&>span]:mt-2 [&+p]:mt-2 [&~p]:mt-2 [&_[data-slot=icon]]:mt-2 md:[&:hover_svg]:mt-2 *:mt-2" />\n  );\n}\n',
+      'import { Button } from "@/design-system/components/button";\n\nexport default function Fixture() {\n  return (\n    <Button className="[&_svg]:size-4 [&>span]:mt-2 [&_[data-slot=icon]]:mt-2 md:[&:hover_svg]:mt-2 *:mt-2 [:is(&)_svg]:mt-2" />\n  );\n}\n',
   });
 
-  expect(result["src/app/page.tsx"]).toHaveLength(7);
+  expect(result["src/app/page.tsx"]).toHaveLength(6);
+});
+
+test("leaves a variant that styles a sibling or the component itself", () => {
+  const result = lint("no-reach-in-selectors", {
+    "src/app/page.tsx":
+      'import { Button } from "@/design-system/components/button";\n\nexport default function Fixture() {\n  return (\n    <Button className="[&+p]:mt-2 [&~p]:mt-2 [&+&]:mt-2 [&~&]:ml-2 [&_&]:mt-4 [&~*_svg]:size-4" />\n  );\n}\n',
+  });
+
+  expect(result["src/app/page.tsx"]).toHaveLength(0);
+});
+
+test("leaves a variant that styles the component by what holds it", () => {
+  const result = lint("no-reach-in-selectors", {
+    "src/app/page.tsx":
+      'import { Kbd } from "@/design-system/components/kbd";\n\nexport default function Fixture() {\n  return (\n    <div>\n      <Kbd className="[[data-slot=tooltip-content]_&]:mt-1 [.dark_&]:mt-2 dark:[[dir=rtl]_&]:mt-3 [.group>&]:mt-4">\n        K\n      </Kbd>\n      <Kbd className="[.dark_&_svg]:size-4">K</Kbd>\n    </div>\n  );\n}\n',
+  });
+
+  expect(result["src/app/page.tsx"]).toStrictEqual([
+    "[.dark_&_svg]:size-4 on <Kbd> styles the inside of the component from outside. Add a prop or a variant in @/design-system/components/kbd.",
+  ]);
 });

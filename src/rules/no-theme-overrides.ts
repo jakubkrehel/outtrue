@@ -33,7 +33,7 @@ const NOT_A_COLOR = new RegExp(
     "none|hidden|inner|inset|auto|clone|slice",
     "[xytrblse]",
     String.raw`[xy]-(?:\d.*|px|reverse)`,
-    String.raw`offset-\d.*`,
+    "offset-.+",
     "(?:spacing|opacity)-.+",
     `${SIDE}|(?:${SIDE})-(?:${SIDE})`,
     "justify|start|end|wrap|nowrap|balance|pretty|ellipsis|clip",

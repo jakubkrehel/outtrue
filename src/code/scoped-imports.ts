@@ -24,15 +24,24 @@ export const scopedImports = ratcheted(
       type: "object",
     })({}),
   },
-  ({ file, options: { imports }, project: { alias }, report }): Visitor => {
+  ({
+    file,
+    options: { imports },
+    project: { alias, localFolder },
+    report,
+  }): Visitor => {
     const scopes = Object.entries(imports)
-      .filter(([, { allowIn }]) => !matchesAny(file, allowIn))
       .map(([name, { allowIn, message }]) => ({
-        allowIn,
+        allowIn: allowIn.map(localFolder),
         message,
         name,
         target: folderOf(name, alias).replace(SOURCE_FILE, ""),
-      }));
+      }))
+      .filter(
+        ({ allowIn, target }) =>
+          !matchesAny(file, allowIn) &&
+          !isUnder(file.replace(/\.[^/]*$/, ""), [target]),
+      );
     if (scopes.length === 0) {
       return {};
     }
@@ -50,8 +59,12 @@ export const scopedImports = ratcheted(
           (resolved !== undefined && isUnder(resolved, [target])),
       );
       if (scope) {
+        const { allowIn, message } = scope;
         report({
-          message: `${source} is only imported in ${scope.allowIn.join(", ")}. ${scope.message ?? "Move the code that needs it there, or add this file to allowIn."}`,
+          message:
+            allowIn.length === 0
+              ? `${source} must not be imported anywhere. ${message ?? "Remove the import, or add this file to allowIn."}`
+              : `${source} is only imported in ${allowIn.join(", ")}. ${message ?? "Move the code that needs it there, or add this file to allowIn."}`,
           node: node.source ?? node,
         });
       }

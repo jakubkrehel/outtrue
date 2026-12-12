@@ -53,6 +53,7 @@ test.each([
   ["a part in an array with a hole", "{[, <DialogBody />]}"],
   ["a part in a bare fragment", "<><DialogBody /></>"],
   ["a variable in a bare fragment", "<>{body}</>"],
+  ["a function given as children", "{(state) => renderBody(state)}"],
 ])("skips a child expression that could render a part: %s", (_, child) => {
   const result = lint(
     "complete-composition",
@@ -75,6 +76,8 @@ test.each([
   ["a string in an array", '{["a"]}'],
   ["an array of holes", "{[, ,]}"],
   ["an HTML element in a bare fragment", "<><div /></>"],
+  ["arithmetic", "{open + 1}"],
+  ["a negation", "{!open}"],
 ])("reports a child expression that cannot render a part: %s", (_, child) => {
   const result = lint(
     "complete-composition",
@@ -104,4 +107,83 @@ test("skips a component that is not imported from the primitives", () => {
   );
 
   expect(result["src/app/page.tsx"]).toHaveLength(0);
+});
+
+test("skips a composition given its children as a prop", () => {
+  const result = lint(
+    "complete-composition",
+    {
+      "src/app/page.tsx":
+        'import { Accordion } from "@/design-system/components/accordion";\n\nexport default function Fixture({ items }) {\n  return (\n    <div>\n      <Accordion children={items} />\n      <Accordion children="Billing" />\n    </div>\n  );\n}\n',
+    },
+    {
+      parts: {
+        Accordion: ["AccordionItem", "AccordionTrigger", "AccordionPanel"],
+      },
+    },
+  );
+
+  expect(result["src/app/page.tsx"]).toStrictEqual([
+    "<Accordion> is missing AccordionItem, AccordionTrigger, AccordionPanel. Use every required part, as in the component's full example.",
+  ]);
+});
+
+test("skips an awaited child of a server component", () => {
+  const result = lint(
+    "complete-composition",
+    {
+      "src/app/page.tsx":
+        'import { Dialog } from "@/design-system/components/dialog";\n\nexport default async function Fixture({ load }) {\n  return <Dialog>{await load()}</Dialog>;\n}\n',
+    },
+    { parts: { Dialog: ["DialogTitle"] } },
+  );
+
+  expect(result["src/app/page.tsx"]).toHaveLength(0);
+});
+
+test("reads parts imported under another name", () => {
+  const parts = {
+    Accordion: ["AccordionItem", "AccordionTrigger", "AccordionPanel"],
+  };
+  const result = lint(
+    "complete-composition",
+    {
+      "src/app/page.tsx":
+        'import {\n  Accordion,\n  AccordionItem as Item,\n  AccordionPanel as Panel,\n  AccordionTrigger as Trigger,\n} from "@/design-system/components/accordion";\n\nexport default function Fixture() {\n  return (\n    <Accordion>\n      <div>\n        <Item>\n          <Trigger>Billing</Trigger>\n          <Panel>Invoices</Panel>\n        </Item>\n      </div>\n    </Accordion>\n  );\n}\n',
+      "src/app/root.tsx":
+        'import {\n  Accordion as Root,\n  AccordionItem,\n} from "@/design-system/components/accordion";\n\nexport default function Fixture() {\n  return (\n    <Root>\n      <AccordionItem />\n    </Root>\n  );\n}\n',
+    },
+    { parts },
+  );
+
+  expect(result["src/app/page.tsx"]).toHaveLength(0);
+
+  expect(result["src/app/root.tsx"]).toStrictEqual([
+    "<Root> is missing AccordionTrigger, AccordionPanel. Use every required part, as in the component's full example.",
+  ]);
+});
+
+test("leaves tests and stories", () => {
+  const partial =
+    'import {\n  Accordion,\n  AccordionItem,\n  AccordionTrigger,\n} from "./accordion";\n\nexport const Closed = () => (\n  <Accordion>\n    <AccordionItem>\n      <AccordionTrigger>Billing</AccordionTrigger>\n    </AccordionItem>\n  </Accordion>\n);\n';
+  const result = lint(
+    "complete-composition",
+    {
+      "src/design-system/components/accordion.stories.tsx": partial,
+      "src/design-system/components/accordion.test.tsx": partial,
+    },
+    {
+      parts: {
+        Accordion: ["AccordionItem", "AccordionTrigger", "AccordionPanel"],
+      },
+    },
+  );
+
+  expect(
+    result["src/design-system/components/accordion.stories.tsx"],
+  ).toHaveLength(0);
+
+  expect(
+    result["src/design-system/components/accordion.test.tsx"],
+  ).toHaveLength(0);
 });
