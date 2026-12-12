@@ -11,9 +11,9 @@ import { withBaseline } from "./baseline.ts";
 
 const recommended = {
   rules: {
-    "design-system/no-important": "error",
-    "design-system/no-raw-values": "error",
-    "design-system/one-way-imports": "error",
+    "outtrue/no-important": "error",
+    "outtrue/no-raw-values": "error",
+    "outtrue/one-way-imports": "error",
   },
 };
 
@@ -22,8 +22,8 @@ test("gives each configured rule its part of the baseline", () => {
     {
       extends: [recommended],
       rules: {
-        "design-system/no-important": "off",
-        "design-system/no-raw-values": ["warn", { spacing: 8 }],
+        "outtrue/no-important": "off",
+        "outtrue/no-raw-values": ["warn", { spacing: 8 }],
       },
     },
     {
@@ -35,15 +35,12 @@ test("gives each configured rule its part of the baseline", () => {
   );
 
   expect(config.rules).toStrictEqual({
-    "design-system/no-important": "off",
-    "design-system/no-raw-values": [
+    "outtrue/no-important": "off",
+    "outtrue/no-raw-values": [
       "warn",
       { baseline: { "src/a.tsx": 2 }, spacing: 8 },
     ],
-    "design-system/one-way-imports": [
-      "error",
-      { baseline: { "src/b.tsx": 4 } },
-    ],
+    "outtrue/one-way-imports": ["error", { baseline: { "src/b.tsx": 4 } }],
   });
 
   expect(config.extends).toStrictEqual([recommended]);
@@ -78,7 +75,7 @@ test("the binary counts violations and not what the plugin says about the config
   expect(missing.messages).toContain("which does not exist");
 
   expect(missing.baseline).toStrictEqual({
-    "no-important": { "src/app/page.tsx": 1 },
+    "outtrue/no-important": { "src/app/page.tsx": 1 },
   });
 
   const unset = counted({
@@ -86,7 +83,7 @@ test("the binary counts violations and not what the plugin says about the config
     rules: { "layout-only-classname": undefined },
   });
 
-  expect(unset.messages).toContain("No primitives folder is set");
+  expect(unset.messages).toBe("");
 
   expect(unset.baseline).toStrictEqual({});
 
@@ -101,7 +98,7 @@ test("the binary counts violations and not what the plugin says about the config
   });
 
   expect(deprecated.baseline).toStrictEqual({
-    "no-important": { "apps/web/src/app/page.tsx": 1 },
+    "outtrue/no-important": { "apps/web/src/app/page.tsx": 1 },
   });
 
   const lowered = counted({
@@ -118,7 +115,7 @@ test("a rule of the outtrue plugin is keyed with its plugin name", () => {
   const config = withBaseline(
     {
       rules: {
-        "design-system/no-important": "error",
+        "outtrue/no-important": "error",
         "outtrue/no-comments": ["error", { jsdoc: true }],
       },
     },
@@ -129,7 +126,7 @@ test("a rule of the outtrue plugin is keyed with its plugin name", () => {
   );
 
   expect(config.rules).toStrictEqual({
-    "design-system/no-important": ["error", { baseline: { "src/a.tsx": 1 } }],
+    "outtrue/no-important": ["error", { baseline: { "src/a.tsx": 1 } }],
     "outtrue/no-comments": [
       "error",
       { baseline: { "src/a.tsx": 2 }, jsdoc: true },
@@ -145,7 +142,7 @@ test("a rule of the outtrue plugin is keyed with its plugin name", () => {
   });
 
   expect(written.baseline).toStrictEqual({
-    "no-important": { "src/app/page.tsx": 1 },
+    "outtrue/no-important": { "src/app/page.tsx": 1 },
     "outtrue/no-comments": { "src/app/page.tsx": 1 },
   });
 });
@@ -158,7 +155,7 @@ test("gives a rule its baseline when a shared config turns it on", () => {
   );
 
   expect(config.rules).toStrictEqual({
-    "design-system/no-important": ["error", { baseline: { "src/a.tsx": 1 } }],
+    "outtrue/no-important": ["error", { baseline: { "src/a.tsx": 1 } }],
   });
 });
 
@@ -169,13 +166,13 @@ test("gives a rule turned on in an override its part of the baseline", () => {
         {
           files: ["src/**"],
           rules: {
-            "design-system/no-important": "error",
-            "design-system/no-raw-values": ["warn", { spacing: 8 }],
+            "outtrue/no-important": "error",
+            "outtrue/no-raw-values": ["warn", { spacing: 8 }],
           },
         },
         {
           files: ["src/legacy/**"],
-          rules: { "design-system/no-important": "off" },
+          rules: { "outtrue/no-important": "off" },
         },
       ],
       rules: {},
@@ -190,11 +187,8 @@ test("gives a rule turned on in an override its part of the baseline", () => {
     {
       files: ["src/**"],
       rules: {
-        "design-system/no-important": [
-          "error",
-          { baseline: { "src/a.tsx": 1 } },
-        ],
-        "design-system/no-raw-values": [
+        "outtrue/no-important": ["error", { baseline: { "src/a.tsx": 1 } }],
+        "outtrue/no-raw-values": [
           "warn",
           { baseline: { "src/a.tsx": 2 }, spacing: 8 },
         ],
@@ -202,7 +196,7 @@ test("gives a rule turned on in an override its part of the baseline", () => {
     },
     {
       files: ["src/legacy/**"],
-      rules: { "design-system/no-important": "off" },
+      rules: { "outtrue/no-important": "off" },
     },
   ]);
 });
@@ -216,34 +210,26 @@ const unloaded: {
 
 beforeAll(() => {
   const directory = realpathSync(mkdtempSync(join(tmpdir(), "baseline-")));
-  unloaded.missing = spawnSync(
-    "node",
-    [binary, "lint/design-system-baseline.json"],
-    {
-      cwd: directory,
-      encoding: "utf8",
-      input: `Failed to parse oxlint configuration file.\n\n  x Failed to load config: ${directory}/oxlint.config.ts\n  |\n  | Error [ERR_MODULE_NOT_FOUND]: Cannot find module '${directory}/lint/design-system-baseline.json' imported from ${directory}/oxlint.config.ts\n`,
-    },
-  );
+  unloaded.missing = spawnSync("node", [binary, "lint/outtrue-baseline.json"], {
+    cwd: directory,
+    encoding: "utf8",
+    input: `Failed to parse oxlint configuration file.\n\n  x Failed to load config: ${directory}/oxlint.config.ts\n  |\n  | Error [ERR_MODULE_NOT_FOUND]: Cannot find module '${directory}/lint/outtrue-baseline.json' imported from ${directory}/oxlint.config.ts\n`,
+  });
   unloaded.garbled = spawnSync("node", [binary], {
     cwd: directory,
     encoding: "utf8",
     input: "Something else went wrong.\n",
   });
-  unloaded.eslint = spawnSync(
-    "node",
-    [binary, "lint/design-system-baseline.json"],
-    {
-      cwd: directory,
-      encoding: "utf8",
-      input: JSON.stringify([
-        {
-          filePath: join(directory, "src/app/page.tsx"),
-          messages: [{ message: "", ruleId: "design-system/no-important" }],
-        },
-      ]),
-    },
-  );
+  unloaded.eslint = spawnSync("node", [binary, "lint/outtrue-baseline.json"], {
+    cwd: directory,
+    encoding: "utf8",
+    input: JSON.stringify([
+      {
+        filePath: join(directory, "src/app/page.tsx"),
+        messages: [{ message: "", ruleId: "outtrue/no-important" }],
+      },
+    ]),
+  });
   unloaded.written = existsSync(join(directory, "lint"));
   rmSync(directory, { force: true, recursive: true });
 });
@@ -251,12 +237,12 @@ beforeAll(() => {
 test("the binary names the baseline file to create when Oxlint can't load the config", () => {
   expect(unloaded.missing?.status).toBe(1);
   expect(unloaded.missing?.stderr).toBe(
-    "outtrue-baseline: Oxlint could not load its config, because lint/design-system-baseline.json does not exist yet. Create it with {} and run the command again: echo '{}' > lint/design-system-baseline.json\n",
+    "outtrue-baseline: Oxlint could not load its config, because lint/outtrue-baseline.json does not exist yet. Create it with {} and run the command again: echo '{}' > lint/outtrue-baseline.json\n",
   );
   expect(unloaded.written).toBe(false);
   expect(unloaded.eslint?.status).toBe(1);
   expect(unloaded.eslint?.stderr).toBe(
-    "outtrue-baseline: This is ESLint's JSON report, and outtrue-baseline reads Oxlint's, so no baseline was written. Run npx oxlint -f json . | npx outtrue-baseline lint/design-system-baseline.json\n",
+    "outtrue-baseline: This is ESLint's JSON report, and outtrue-baseline reads Oxlint's, so no baseline was written. Run npx oxlint -f json . | npx outtrue-baseline lint/outtrue-baseline.json\n",
   );
   expect(unloaded.garbled?.status).toBe(1);
   expect(unloaded.garbled?.stderr).toBe(

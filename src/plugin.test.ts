@@ -2,7 +2,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 
-import code from "./code.ts";
 import plugin from "./plugin.ts";
 
 function ruleFiles(folder: string) {
@@ -21,75 +20,77 @@ function jsonConfig(name: string) {
   ) as { rules: Record<string, string> };
 }
 
-const plugins = [
-  { all: "all", folder: "rules", name: "design-system", rules: plugin.rules },
-  { all: "code-all", folder: "code", name: "outtrue", rules: code.rules },
-];
-
-test.each(plugins)(
-  "every $name rule file is registered under its file name",
-  ({ folder, rules }) => {
-    expect(Object.keys(rules).toSorted()).toStrictEqual(ruleFiles(folder));
-  },
-);
-
-test.each(plugins)(
-  "the $all config turns on every $name rule",
-  ({ all, folder, name }) => {
-    expect(Object.keys(jsonConfig(all).rules).toSorted()).toStrictEqual(
-      ruleFiles(folder).map((rule) => `${name}/${rule}`),
-    );
-  },
-);
-
-test("every JSON config is one of a plugin's configs", () => {
-  const files = readdirSync(
-    fileURLToPath(new URL("../configs", import.meta.url)),
-  )
-    .map((name) => name.replace(/\.json$/, ""))
-    .toSorted();
-
-  expect(
-    [
-      ...Object.keys(plugin.configs),
-      ...Object.keys(code.configs).map((name) => `code-${name}`),
-    ].toSorted(),
-  ).toStrictEqual(files);
+test("every rule is registered once and enabled in all", () => {
+  const files = [...ruleFiles("rules"), ...ruleFiles("code")].toSorted();
+  expect(Object.keys(plugin.rules).toSorted()).toStrictEqual(files);
+  expect(Object.keys(plugin.configs.all.rules).toSorted()).toStrictEqual(
+    files.map((name) => `outtrue/${name}`),
+  );
 });
 
-test.each(["code-recommended", "code-strict", "code-all"])(
+test("Oxlint and ESLint expose the same presets under one namespace", () => {
+  const files = readdirSync(
+    fileURLToPath(new URL("../configs", import.meta.url)),
+  ).toSorted();
+  expect(files).toStrictEqual(
+    Object.keys(plugin.configs)
+      .map((name) => name + ".json")
+      .toSorted(),
+  );
+  expect(plugin.meta.name).toBe("outtrue");
+  for (const [name, config] of Object.entries(plugin.configs)) {
+    expect(jsonConfig(name)).toStrictEqual({
+      jsPlugins: [{ name: "outtrue", specifier: "outtrue" }],
+      rules: config.rules,
+    });
+    for (const rule of Object.keys(config.rules))
+      expect(Object.hasOwn(plugin.configs.all.rules, rule)).toBe(true);
+  }
+});
+
+test("recommended includes the design system without a separate preset", () => {
+  expect(Object.keys(plugin.configs).toSorted()).toStrictEqual([
+    "all",
+    "opinionated",
+    "recommended",
+    "strict",
+  ]);
+  const recommended = jsonConfig("recommended").rules;
+  const design = ruleFiles("rules").filter((name) =>
+    Object.hasOwn(recommended, `outtrue/${name}`),
+  );
+  expect(design).toHaveLength(15);
+  expect(Object.keys(recommended)).toHaveLength(47);
+  expect(Object.keys(jsonConfig("strict").rules)).toHaveLength(73);
+  expect(Object.keys(jsonConfig("opinionated").rules)).toHaveLength(7);
+});
+
+test.each(["recommended", "strict", "all"])(
   "%s reports text contrast as a warning",
   (preset) => {
     expect(jsonConfig(preset).rules["outtrue/text-contrast"]).toBe("warn");
   },
 );
 
-test("code-strict turns on every rule of code-recommended", () => {
-  const strict = Object.keys(jsonConfig("code-strict").rules);
+test("strict turns on every rule of recommended", () => {
+  const strict = Object.keys(jsonConfig("strict").rules);
 
   expect(
-    Object.keys(jsonConfig("code-recommended").rules).filter(
+    Object.keys(jsonConfig("recommended").rules).filter(
       (rule) => !strict.includes(rule),
     ),
   ).toStrictEqual([]);
 });
 
-test("code-opinionated holds no rule of code-strict", () => {
-  const strict = Object.keys(jsonConfig("code-strict").rules);
+test("opinionated holds no rule of strict", () => {
+  const strict = Object.keys(jsonConfig("strict").rules);
 
   expect(
-    Object.keys(jsonConfig("code-opinionated").rules).filter((rule) =>
+    Object.keys(jsonConfig("opinionated").rules).filter((rule) =>
       strict.includes(rule),
     ),
   ).toStrictEqual([]);
 });
-
-function smallestPreset(rule: string, presets: string[], otherwise: string) {
-  return (
-    presets.find((preset) => Object.hasOwn(jsonConfig(preset).rules, rule)) ??
-    otherwise
-  ).replace(/^code-/, "");
-}
 
 test("README lists every rule once, under the smallest preset that turns it on", () => {
   const readme = readFileSync(
@@ -97,31 +98,28 @@ test("README lists every rule once, under the smallest preset that turns it on",
     "utf8",
   );
   const listed = [
-    ...readme.matchAll(/^\| `([\da-z-]+)` +\|.*\| ([a-z]+) +\|$/gm),
+    ...readme.matchAll(/^\| `([\da-z-]+)` +\|.*\| ([a-z-]+) +\|$/gm),
   ].map(([, rule, preset]) => `${rule} ${preset}`);
 
-  expect(listed.toSorted()).toStrictEqual(
-    [
-      ...Object.keys(plugin.rules).map(
-        (rule) =>
-          `${rule} ${smallestPreset(`design-system/${rule}`, ["base", "recommended"], "all")}`,
-      ),
-      ...Object.keys(code.rules).map(
-        (rule) =>
-          `${rule} ${smallestPreset(`outtrue/${rule}`, ["code-recommended", "code-strict", "code-opinionated"], "options")}`,
-      ),
-    ].toSorted(),
-  );
+  const presets = ["recommended", "strict", "opinionated"];
+  const design = new Set(ruleFiles("rules"));
+  const expected = Object.keys(plugin.rules).map((rule) => {
+    const preset = presets.find((name) =>
+      Object.hasOwn(jsonConfig(name).rules, `outtrue/${rule}`),
+    );
+    return `${rule} ${preset ?? (design.has(rule) ? "all" : "options")}`;
+  });
+  expect(listed.toSorted()).toStrictEqual(expected.toSorted());
 });
 
 test("root smoothing is recommended and disabled submit is opt-in", () => {
-  for (const name of ["code-recommended", "code-strict", "code-all"]) {
+  for (const name of ["recommended", "strict", "all"]) {
     expect(jsonConfig(name).rules["outtrue/antialiased-on-root"]).toBe("error");
   }
   expect(
-    jsonConfig("code-strict").rules["outtrue/no-disabled-submit"],
+    jsonConfig("strict").rules["outtrue/no-disabled-submit"],
   ).toBeUndefined();
-  expect(
-    jsonConfig("code-opinionated").rules["outtrue/no-disabled-submit"],
-  ).toBe("error");
+  expect(jsonConfig("opinionated").rules["outtrue/no-disabled-submit"]).toBe(
+    "error",
+  );
 });

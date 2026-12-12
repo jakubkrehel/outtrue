@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { type Node } from "./ast.ts";
 import { sourceOf } from "./imports.ts";
-import { type Alias, HOME, type Project } from "./paths.ts";
+import { type Alias, type Project } from "./paths.ts";
 
 function missingFolder(cwd: string, folder: string, alias: Alias) {
   if (existsSync(join(cwd, folder))) {
@@ -34,11 +34,12 @@ function unreadAlias(cwd: string, alias: Alias) {
 }
 
 function atRoot(prefix: string) {
-  return `When the code sits at the root, set settings["design-system"].alias to { "${prefix}": "" }.`;
+  return `When the code sits at the root, set settings["outtrue"].alias to { "${prefix}": "" }.`;
 }
 
-function warningFor({ alias, primitives, root: cwd, source }: Project) {
-  const missing = (primitives ?? [source(HOME)])
+function warningFor({ alias, primitives, root: cwd }: Project) {
+  if (!primitives) return null;
+  const missing = primitives
     .map((folder) => missingFolder(cwd, folder, alias))
     .find(Boolean);
   if (!missing) {
@@ -51,9 +52,7 @@ function warningFor({ alias, primitives, root: cwd, source }: Project) {
         };
   }
   const { folder, through } = missing;
-  const lead = primitives
-    ? `primitives is set to ${folder}, which does not exist, so the rules that check primitives report nothing. Point it at the folder that holds yours.`
-    : `No primitives folder is set and ${folder} does not exist, so the rules that check primitives report nothing. Set settings["design-system"].primitives to the folder that holds yours.`;
+  const lead = `primitives is set to ${folder}, which does not exist, so the rules that check primitives report nothing. Point it at the folder that holds yours.`;
   if (!through) {
     return { message: lead, prefix: null };
   }

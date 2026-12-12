@@ -2,164 +2,82 @@
 
 [![npm downloads](https://img.shields.io/npm/dt/outtrue)](https://www.npmjs.com/package/outtrue)
 
-Oxlint rules that keep your code on your design system. Every error names the fix, so agents and people correct it in the same run.
+Outtrue checks React and Tailwind code with Oxlint or ESLint. One plugin provides 92 rules. Every rule starts with `outtrue/` and tells you what to change.
 
-```tsx
-<Button className="mt-[16px] rounded-full">Save</Button>
-```
-
-```
-error design-system(no-raw-values): mt-[16px] hardcodes a length. 16px is mt-4 on the spacing scale.
-error design-system(layout-only-classname): className on <Button> can only place it or arrange its children: margin, size, position and flex or grid layout. rounded-full restyles the component. Use a prop, or add a variant in @/components/ui/button.
-```
-
-The rules are written for React and Tailwind v4. The class rules read Tailwind class names in `className`, in a prop named like `iconClassName`, and in `class` as Solid, Preact and Qwik write it. `oxlint --fix` writes v4 names. The import, component and attribute rules work with any styling. Oxlint `>=1.92.0 <2` is supported.
+## Get started
 
 ```sh
 npm i -D oxlint outtrue
 ```
 
-```json
-{
-  "extends": ["./node_modules/outtrue/configs/recommended.json"],
-  "settings": { "design-system": { "primitives": "src/components/ui" } }
-}
-```
-
-Set `primitives` to the folder that holds yours. The default is `src/design-system`, or `@/design-system` through your `alias`. A folder that does not exist is reported as an error.
-
-## First run
-
-A codebase that has never seen the rules will break some of them. Let Oxlint rewrite what has one exact replacement, then read what is left:
-
-```sh
-npx oxlint --fix
-```
-
-To fix the rest over time, record it in a baseline so only new violations fail. See [OPTIONS.md](OPTIONS.md#existing-codebases).
-
-## Configuration
-
-Primitives are the components the design system owns, such as `Button` and `Dialog`. `primitives` is the folder that holds them, and `alias` maps an import prefix to a folder, so `@/components/ui/button` is read as `src/components/ui/button`. The default alias is `@/` to `src/`.
+Start with this in `.oxlintrc.json`:
 
 ```json
 {
-  "extends": ["./node_modules/outtrue/configs/recommended.json"],
-  "settings": {
-    "design-system": {
-      "alias": { "~/": "app/" },
-      "primitives": "~/components/ui"
-    }
-  }
+  "extends": ["./node_modules/outtrue/configs/recommended.json"]
 }
 ```
 
-A project with no `src` folder, where `@/components/ui/button` is `components/ui/button`, points the alias at the root:
+**Upgrading from 0.8.x?** `recommended` now combines general and design-system checks. Read the [migration guide](#migrating-from-08x) before updating.
 
-```json
-{
-  "extends": ["./node_modules/outtrue/configs/recommended.json"],
-  "settings": {
-    "design-system": {
-      "alias": { "@/": "" },
-      "primitives": "@/components/ui"
-    }
-  }
-}
-```
+## Presets
 
-Folders are read from the nearest `package.json`, so in a monorepo linted from its root one setting covers every package:
+Start with `recommended` or `strict`. Add `opinionated` to either for house style.
 
-```json
-{
-  "extends": ["./node_modules/outtrue/configs/recommended.json"],
-  "settings": { "design-system": { "primitives": "src/components/ui" } }
-}
-```
+| Preset        | Rules | When to use it                                                                                      |
+| ------------- | ----: | --------------------------------------------------------------------------------------------------- |
+| `recommended` |    47 | Check accessibility, broken behavior, root font smoothing and design-system conventions.            |
+| `strict`      |    73 | Includes `recommended` and 26 more checks for practices with few exceptions.                        |
+| `opinionated` |     7 | Add house style such as logical properties, smart punctuation and text wrapping.                    |
+| `all`         |    92 | Run every rule, including eight more design-system checks and four rules that need project options. |
 
-That is `apps/web/src/components/ui` for `apps/web` and `apps/docs/src/components/ui` for `apps/docs`. A folder written from the repo root, such as `apps/web/src/components/ui`, still works and prints a deprecation notice once.
-
-`withBaseline`, which applies the baseline, goes in `oxlint.config.ts`, which needs Node 22.18 or later. See [OPTIONS.md](OPTIONS.md#existing-codebases).
-
-## Rules
-
-There are three configs. `base` has the three rules to start with, `recommended` adds twelve more and `all` turns on all twenty-three. Each table gives a rule's smallest config.
-
-### Tokens
-
-| Rule                   | Reports                                                                                                                                                                     | Config      |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| `no-raw-values`        | Hardcoded lengths and colors in classes, attributes and inline styles, including a color in a `data-*` attribute and a value Tailwind names, such as `w-[50%]` for `w-1/2`. | base        |
-| `known-tokens`         | A color the theme does not define: a step such as `bg-gray-150`, or a name such as `bg-red-background` or `border-zin-500`.                                                 | recommended |
-| `no-inline-style`      | A fixed value in a `style` object.                                                                                                                                          | all         |
-| `no-theme-overrides`   | A color set for one theme at the call site, such as `dark:bg-gray-900`.                                                                                                     | all         |
-| `semantic-tokens-only` | A raw palette class such as `text-gray-900` outside the design system.                                                                                                      | all         |
-
-### Primitives
-
-| Rule                      | Reports                                                                                                                                                                  | Config      |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- |
-| `layout-only-classname`   | A `className` or `class` that restyles a primitive instead of placing it.                                                                                                | base        |
-| `classname-passthrough`   | A primitive that accepts `className` or `class` and never applies it.                                                                                                    | recommended |
-| `closed-variants`         | A `variant` or `size` prop typed as any string.                                                                                                                          | recommended |
-| `icon-button-label`       | An icon-only button with no `aria-label` or `title`, or an empty one, and a button whose text is hidden on small screens, such as `<span className="hidden lg:inline">`. | recommended |
-| `no-duplicate-primitives` | A component file named like a primitive, such as `billing/button.tsx`.                                                                                                   | recommended |
-| `no-rebuilt-primitives`   | A raw `<button>`, `<input>`, `<label>`, `<kbd>` or `<hr>`, or a hand-built overlay, where a primitive exists.                                                            | recommended |
-| `primitive-naming`        | A primitive named after a page or a variant, such as `pricing-card-pro`.                                                                                                 | recommended |
-| `complete-composition`    | A composable component used without a required part.                                                                                                                     | all         |
-| `index-in-sync`           | A component missing from the index, an index line with no description, or a line whose file is gone.                                                                     | all         |
-| `no-boolean-variants`     | A primitive prop such as `isPrimary` or `large` where a `variant` or `size` value belongs.                                                                               | all         |
-| `no-deprecated`           | A deprecated component, prop or import path.                                                                                                                             | all         |
-
-### Imports
-
-| Rule                       | Reports                                                                           | Config      |
-| -------------------------- | --------------------------------------------------------------------------------- | ----------- |
-| `one-way-imports`          | An import from a level above.                                                     | base        |
-| `wrapped-libraries`        | A library the design system wraps, such as Base UI or Radix, imported outside it. | recommended |
-| `no-cross-surface-imports` | One part of the product importing a component from another.                       | all         |
-
-### Classes
-
-| Rule                    | Reports                                                                                                  | Config      |
-| ----------------------- | -------------------------------------------------------------------------------------------------------- | ----------- |
-| `no-important`          | The `!` modifier.                                                                                        | recommended |
-| `no-reach-in-selectors` | A class that styles the inside of a primitive, such as `[&_svg]:size-4`.                                 | recommended |
-| `no-template-classname` | A `className` or `class` built with a template literal.                                                  | recommended |
-| `prefer-shorthand`      | `w-4 h-4`, a full height written as `h-screen` or `100vh` where `dvh` belongs, and an arbitrary `z-[n]`. | recommended |
-
-Every rule has options for your folders, names and exceptions. They are in [OPTIONS.md](OPTIONS.md), along with how to adopt the rules in a codebase that already breaks them.
-
-## Rules outside the design system
-
-A second plugin, `outtrue`, holds sixty-nine rules for accessibility, layout, type, color, UI, motion and the codebase itself. It is loaded from `outtrue/code` and its rules are `outtrue/<rule>`, so you turn it on separately from the design-system rules, or on its own:
+For stricter checks and house style with a custom primitives folder, use this configuration.
 
 ```json
 {
   "extends": [
-    "./node_modules/outtrue/configs/recommended.json",
-    "./node_modules/outtrue/configs/code-recommended.json"
-  ]
+    "./node_modules/outtrue/configs/strict.json",
+    "./node_modules/outtrue/configs/opinionated.json"
+  ],
+  "settings": { "outtrue": { "primitives": "src/components/ui" } }
 }
 ```
 
-| Preset             | Turns on                                                                                                                                                                             |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `code-recommended` | Broken or ineffective code, WCAG 2.2 A and AA checks, and root-level font smoothing with `antialiased-on-root`.                                                                      |
-| `code-strict`      | Everything in `code-recommended`, and the practices that have one exact fix and rare exceptions, such as `min-hit-area`. On an existing codebase, run `--fix` and record a baseline. |
-| `code-opinionated` | House style that reasonable teams disagree on, such as `no-comments`. Extend it beside either preset above.                                                                          |
-| `code-all`         | Every rule, including the ones that report nothing until they are given the project's names.                                                                                         |
-
-To pick single rules, register the plugin and name them:
+To select individual rules, register the plugin once:
 
 ```json
 {
-  "jsPlugins": [{ "name": "outtrue", "specifier": "outtrue/code" }],
-  "rules": { "outtrue/no-comments": "error" }
+  "jsPlugins": [{ "name": "outtrue", "specifier": "outtrue" }],
+  "rules": {
+    "outtrue/visible-focus": "error",
+    "outtrue/no-raw-values": "error"
+  }
 }
 ```
 
-Each table gives a rule's smallest preset. `text-contrast` is a warning in every preset that includes it. `options` marks a rule that reports nothing until it is given the project's names, which go in [OPTIONS.md](OPTIONS.md#the-outtrue-plugin).
+Run `npx oxlint --fix` to apply automatic fixes. To adopt the rules gradually, [record a baseline](OPTIONS.md#existing-codebases).
+
+## Migrating from 0.8.x
+
+This is a breaking change. Import only `outtrue`, remove `outtrue/code` and register the plugin as `outtrue`. Use the same preset names for Oxlint JSON files and ESLint’s `outtrue.configs`.
+
+| Previous preset    | Replacement                                                                                                                      |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| `recommended`      | Keep `recommended`. It includes the original 15 design-system checks plus 32 general checks.                                     |
+| `base`             | Enable `outtrue/no-raw-values`, `outtrue/layout-only-classname` and `outtrue/one-way-imports` individually.                      |
+| `all`              | `all` now includes all 92 rules. For the original scope, select the 23 [design-system rules](#design-system-rules) individually. |
+| `code-recommended` | Use `recommended` once, even if you previously extended both recommended presets.                                                |
+| `code-strict`      | `strict` now includes `recommended`. Remove the extra preset if you used both.                                                   |
+| `code-all`         | Use `all` for both groups or select the [general rules](#general-rules) individually.                                            |
+
+- Rename `design-system/` to `outtrue/` in rule IDs, overrides, disable comments and namespaced baseline keys. Leave paths such as `src/design-system` unchanged.
+- Move `settings["design-system"]` to `settings.outtrue`. Keep your existing folder and alias values.
+- Rename `label-contains-text` to `label-in-name`. Remove `copy-terms`, `explicit-date-locale` and `no-typed-uppercase` from configs, comments and baselines.
+- Existing bare baseline keys still work. New baselines use full rule IDs. Review the [rule changes](CHANGELOG.md#unreleased) before accepting new baseline counts.
+
+## General rules
+
+The tables list the smallest preset that enables each rule. `text-contrast` is a warning wherever it is enabled. The four rules marked `options` need [project-specific settings](OPTIONS.md#general-rules).
 
 ### Accessibility
 
@@ -265,6 +183,106 @@ Each table gives a rule's smallest preset. `text-contrast` is a warning in every
 | `restricted-classes`   | A class or variant the project does not write, with its replacement, such as `hover:` for `hover-hover:hover:`. | options     |
 | `scoped-imports`       | A module imported outside the files it is allowed in, such as a service-role database client.                   | options     |
 
+## Design system rules
+
+`recommended` and `strict` include 15 of these 23 rules. The remaining eight are available individually or in `all`.
+
+### Tokens
+
+| Rule                   | Reports                                                                                                                                                                     | Config      |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| `no-raw-values`        | Hardcoded lengths and colors in classes, attributes and inline styles, including a color in a `data-*` attribute and a value Tailwind names, such as `w-[50%]` for `w-1/2`. | recommended |
+| `known-tokens`         | A color the theme does not define: a step such as `bg-gray-150`, or a name such as `bg-red-background` or `border-zin-500`.                                                 | recommended |
+| `no-inline-style`      | A fixed value in a `style` object.                                                                                                                                          | all         |
+| `no-theme-overrides`   | A color set for one theme at the call site, such as `dark:bg-gray-900`.                                                                                                     | all         |
+| `semantic-tokens-only` | A raw palette class such as `text-gray-900` outside the design system.                                                                                                      | all         |
+
+### Primitives
+
+| Rule                      | Reports                                                                                                                                                                  | Config      |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- |
+| `layout-only-classname`   | A `className` or `class` that restyles a primitive instead of placing it.                                                                                                | recommended |
+| `classname-passthrough`   | A primitive that accepts `className` or `class` and never applies it.                                                                                                    | recommended |
+| `closed-variants`         | A `variant` or `size` prop typed as any string.                                                                                                                          | recommended |
+| `icon-button-label`       | An icon-only button with no `aria-label` or `title`, or an empty one, and a button whose text is hidden on small screens, such as `<span className="hidden lg:inline">`. | recommended |
+| `no-duplicate-primitives` | A component file named like a primitive, such as `billing/button.tsx`.                                                                                                   | recommended |
+| `no-rebuilt-primitives`   | A raw `<button>`, `<input>`, `<label>`, `<kbd>` or `<hr>`, or a hand-built overlay, where a primitive exists.                                                            | recommended |
+| `primitive-naming`        | A primitive named after a page or a variant, such as `pricing-card-pro`.                                                                                                 | recommended |
+| `complete-composition`    | A composable component used without a required part.                                                                                                                     | all         |
+| `index-in-sync`           | A component missing from the index, an index line with no description, or a line whose file is gone.                                                                     | all         |
+| `no-boolean-variants`     | A primitive prop such as `isPrimary` or `large` where a `variant` or `size` value belongs.                                                                               | all         |
+| `no-deprecated`           | A deprecated component, prop or import path.                                                                                                                             | all         |
+
+### Imports
+
+| Rule                       | Reports                                                                           | Config      |
+| -------------------------- | --------------------------------------------------------------------------------- | ----------- |
+| `one-way-imports`          | An import from a level above.                                                     | recommended |
+| `wrapped-libraries`        | A library the design system wraps, such as Base UI or Radix, imported outside it. | recommended |
+| `no-cross-surface-imports` | One part of the product importing a component from another.                       | all         |
+
+### Classes
+
+| Rule                    | Reports                                                                                                  | Config      |
+| ----------------------- | -------------------------------------------------------------------------------------------------------- | ----------- |
+| `no-important`          | The `!` modifier.                                                                                        | recommended |
+| `no-reach-in-selectors` | A class that styles the inside of a primitive, such as `[&_svg]:size-4`.                                 | recommended |
+| `no-template-classname` | A `className` or `class` built with a template literal.                                                  | recommended |
+| `prefer-shorthand`      | `w-4 h-4`, a full height written as `h-screen` or `100vh` where `dvh` belongs, and an arbitrary `z-[n]`. | recommended |
+
+Every rule has options for your folders, names and exceptions. They are in [OPTIONS.md](OPTIONS.md), along with how to adopt the rules in a codebase that already breaks them.
+
+## Configure your design system
+
+Rules that need primitives activate when their default folder exists under `src/design-system`. Other checks, such as `no-raw-values`, run without it. Set `settings.outtrue.primitives` when your components live elsewhere. Outtrue reports an explicitly configured folder that it cannot find.
+
+```tsx
+<Button className="mt-[16px] rounded-full">Save</Button>
+```
+
+With `recommended`, `outtrue/no-raw-values` suggests `mt-4` on a default spacing scale. `outtrue/layout-only-classname` flags `rounded-full` because it changes the button’s appearance. Use a button variant for the shape.
+
+Primitives are the components the design system owns, such as `Button` and `Dialog`. `primitives` is the folder that holds them, and `alias` maps an import prefix to a folder, so `@/components/ui/button` is read as `src/components/ui/button`. The default alias is `@/` to `src/`.
+
+```json
+{
+  "extends": ["./node_modules/outtrue/configs/recommended.json"],
+  "settings": {
+    "outtrue": {
+      "alias": { "~/": "app/" },
+      "primitives": "~/components/ui"
+    }
+  }
+}
+```
+
+A project with no `src` folder, where `@/components/ui/button` is `components/ui/button`, points the alias at the root:
+
+```json
+{
+  "extends": ["./node_modules/outtrue/configs/recommended.json"],
+  "settings": {
+    "outtrue": {
+      "alias": { "@/": "" },
+      "primitives": "@/components/ui"
+    }
+  }
+}
+```
+
+Folders are read from the nearest `package.json`, so in a monorepo linted from its root one setting covers every package:
+
+```json
+{
+  "extends": ["./node_modules/outtrue/configs/recommended.json"],
+  "settings": { "outtrue": { "primitives": "src/components/ui" } }
+}
+```
+
+That is `apps/web/src/components/ui` for `apps/web` and `apps/docs/src/components/ui` for `apps/docs`. A folder written from the repo root, such as `apps/web/src/components/ui`, still works and prints a deprecation notice once.
+
+`withBaseline`, which applies the baseline, goes in `oxlint.config.ts`, which needs Node 22.18 or later. See [OPTIONS.md](OPTIONS.md#existing-codebases).
+
 ## ESLint
 
 Oxlint is the default, and the same rules run under ESLint 9.30 or later with a flat config and `@typescript-eslint/parser` 8.40 or later. They report the same messages in the same places.
@@ -286,26 +304,18 @@ export default defineConfig({
     parser,
     parserOptions: { ecmaFeatures: { jsx: true } },
   },
-  plugins: { "design-system": outtrue },
+  plugins: { outtrue },
   rules: outtrue.configs.recommended.rules,
-  settings: { "design-system": { primitives: "src/components/ui" } },
 });
 ```
 
-Register the plugin as `design-system`. The rule ids in the shipped configs, the ids in disable comments and the `settings` key all use that name. Take `rules` from `outtrue.configs.base`, `outtrue.configs.recommended` or `outtrue.configs.all`. They are typed, so the config needs no cast. The options and `settings["design-system"]` are the ones in [OPTIONS.md](OPTIONS.md), and `eslint --fix` writes the same fixes.
-
-The second plugin is the default export of `outtrue/code`. Register it as `outtrue` and take `rules` from its `configs.recommended`, `configs.strict`, `configs.opinionated` or `configs.all`:
+To combine presets in ESLint, spread their rules into the same object:
 
 ```js
-import code from "outtrue/code";
-
-export default defineConfig({
-  plugins: { "design-system": outtrue, outtrue: code },
-  rules: {
-    ...outtrue.configs.recommended.rules,
-    ...code.configs.recommended.rules,
-  },
-});
+const rules = {
+  ...outtrue.configs.strict.rules,
+  ...outtrue.configs.opinionated.rules,
+};
 ```
 
 Disable comments are `eslint-disable`, since ESLint does not read `oxlint-disable`. `outtrue-baseline` reads Oxlint's JSON output, so write the baseline file with Oxlint.

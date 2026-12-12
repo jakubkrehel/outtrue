@@ -1,4 +1,6 @@
 import type { Rule } from "eslint";
+import { statSync } from "node:fs";
+import { join } from "node:path";
 
 import { type Node, type Report, type Visitor } from "./ast.ts";
 import { silencer, type Source } from "./directives.ts";
@@ -66,7 +68,7 @@ const SETTINGS = new Set([
 ]);
 
 function settingsOf(context: Context, shape: Shape): Written {
-  const shared = context.settings?.["design-system"];
+  const shared = context.settings?.["outtrue"];
   if (typeof shared !== "object" || shared === null) {
     return {};
   }
@@ -74,7 +76,7 @@ function settingsOf(context: Context, shape: Shape): Written {
     Object.entries(shared).filter(([name, value]) => {
       if (!SETTINGS.has(name)) {
         sayOnce(
-          `settings["design-system"].${name} is not a shared setting, so it is left out. Set it in the options of the rule that takes it.`,
+          `settings["outtrue"].${name} is not a shared setting, so it is left out. Set it in the options of the rule that takes it.`,
         );
         return false;
       }
@@ -88,7 +90,7 @@ function settingsOf(context: Context, shape: Shape): Written {
           ? `Write [${JSON.stringify(value)}].`
           : `Write ${wanted}.`;
       sayOnce(
-        `settings["design-system"].${name} is ${JSON.stringify(value)}, which is not ${wanted}, so it is left out. ${fix}`,
+        `settings["outtrue"].${name} is ${JSON.stringify(value)}, which is not ${wanted}, so it is left out. ${fix}`,
       );
       return false;
     }),
@@ -129,6 +131,13 @@ function resolve(context: Context, shape: Shape) {
   const primitives =
     given.primitives === undefined ? undefined : written.map(local);
   const home = shape["primitives"]?.home;
+  const defaultFolders = (folder: string) => {
+    const path = source(folder);
+    // Some rules only exclude primitives, so an absent folder means an empty list.
+    return statSync(join(root, path), { throwIfNoEntry: false })?.isDirectory()
+      ? [path]
+      : [];
+  };
 
   return {
     baseline: given.baseline ?? {},
@@ -140,7 +149,9 @@ function resolve(context: Context, shape: Shape) {
           given[name] ?? fallback,
         ]),
       ),
-      ...(home !== undefined && { primitives: primitives ?? [source(home)] }),
+      ...(home !== undefined && {
+        primitives: primitives ?? defaultFolders(home),
+      }),
     },
     project: {
       alias,

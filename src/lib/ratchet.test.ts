@@ -58,7 +58,7 @@ function important(linter: typeof oxlint, code: string, allowed?: number) {
 }
 
 const silencedBy = (comment: string) =>
-  `export default function Fixture() {\n  return (\n    <div>\n      {/* ${comment} design-system/no-important */}\n      <p className="!mt-0" />\n      <p className="!mb-0" />\n    </div>\n  );\n}\n`;
+  `export default function Fixture() {\n  return (\n    <div>\n      {/* ${comment} outtrue/no-important */}\n      <p className="!mt-0" />\n      <p className="!mb-0" />\n    </div>\n  );\n}\n`;
 
 test("a violation silenced by a comment does not count against the baseline", () => {
   const silenced = silencedBy("oxlint-disable-next-line");
@@ -236,7 +236,7 @@ function withOutput(
     },
     (_directory, diagnostics, { status, stderr }) => ({
       messages: diagnostics
-        .filter(({ code }) => code === `design-system(${rule})`)
+        .filter(({ code }) => code === `outtrue(${rule})`)
         .map(({ filename, message }) => `${filename}: ${message}`),
       status,
       stderr,
@@ -395,7 +395,7 @@ test("reads an alias written from the current folder, as tsconfig paths are", ()
 });
 
 const disabledLines = (comment: string) =>
-  `/* ${comment} design-system/no-important */ const before = <div className="!p-4" />;\nconst after = <div className="!m-4" />; /* ${comment} design-system/no-important */\n\nexport default [before, after];\n`;
+  `/* ${comment} outtrue/no-important */ const before = <div className="!p-4" />;\nconst after = <div className="!m-4" />; /* ${comment} outtrue/no-important */\n\nexport default [before, after];\n`;
 
 test("counts a block disable-line comment before the code as Oxlint does", () => {
   expect(
@@ -464,7 +464,7 @@ test("leaves out a setting its option can't take and says what to write", () => 
     messages: [],
     status: 0,
     stderr:
-      'outtrue: settings["design-system"].theme is "src/app/globals.css", which is not a list of strings, so it is left out. Write ["src/app/globals.css"].\n',
+      'outtrue: settings["outtrue"].theme is "src/app/globals.css", which is not a list of strings, so it is left out. Write ["src/app/globals.css"].\n',
   });
 });
 
@@ -494,7 +494,7 @@ test("reads only the shared keys from settings and says so for any other", () =>
   ]);
 
   expect(result.stderr).toContain(
-    'outtrue: settings["design-system"].allow is not a shared setting, so it is left out. Set it in the options of the rule that takes it.',
+    'outtrue: settings["outtrue"].allow is not a shared setting, so it is left out. Set it in the options of the rule that takes it.',
   );
 });
 

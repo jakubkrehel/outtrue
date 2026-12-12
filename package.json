@@ -1,7 +1,7 @@
 {
   "name": "outtrue",
   "version": "0.8.1",
-  "description": "Oxlint and ESLint rules that keep code on the design system: tokens, props, imports and composition.",
+  "description": "Oxlint and ESLint rules for React, Tailwind and design systems.",
   "keywords": [
     "agents",
     "ai",
@@ -36,10 +36,6 @@
     ".": {
       "types": "./dist/plugin.d.mts",
       "default": "./dist/plugin.mjs"
-    },
-    "./code": {
-      "types": "./dist/code.d.mts",
-      "default": "./dist/code.mjs"
     },
     "./configs/*.json": "./configs/*.json",
     "./package.json": "./package.json"

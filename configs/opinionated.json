@@ -2,7 +2,7 @@
   "jsPlugins": [
     {
       "name": "outtrue",
-      "specifier": "outtrue/code"
+      "specifier": "outtrue"
     }
   ],
   "rules": {

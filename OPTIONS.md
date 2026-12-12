@@ -6,7 +6,7 @@ Set the primitives folder once for every rule that needs it. A rule's own `primi
 
 ```json
 {
-  "settings": { "design-system": { "primitives": "src/components/ui" } }
+  "settings": { "outtrue": { "primitives": "src/components/ui" } }
 }
 ```
 
@@ -15,7 +15,7 @@ The setting is a folder or an aliased import prefix such as `@/components/ui/`. 
 ```json
 {
   "settings": {
-    "design-system": {
+    "outtrue": {
       "alias": { "~/": "app/" },
       "functions": ["cn", "cva", "tv"],
       "primitives": "~/components/ui"
@@ -30,7 +30,7 @@ When `theme` is unset, a rule that reads the theme looks for it among the packag
 
 Folders are read from the nearest `package.json` at or below the directory Oxlint runs in, so in a monorepo linted from its root `src/components/ui` means the one in each package. Baseline keys stay relative to where Oxlint runs. Run Oxlint from the folder that holds its config: from a folder below, such as `src`, the folders no longer match and the primitive rules report the primitives themselves. A folder counts as a package when it holds the first folder of `alias` or `primitives`, `src` by default, so a `package.json` inside `src` is skipped. A folder written from the repo root, such as `apps/web/src/components/ui`, still works, and a one-time deprecation notice with the value to write goes to stderr. It is not a lint error, so it never fails a run. The `allowIn` paths of `outtrue/scoped-imports` and `outtrue/dev-only-imports` are read the same way. A leading `./` makes no difference, in a folder such as `./src/components/ui` or in an `alias` copied from the `paths` of `tsconfig.json`, such as `{ "@/": "./src/" }`.
 
-A `primitives` folder that does not exist is reported once per run, in the package Oxlint runs in. So is a project with no folder set and no `src/design-system`. An import prefix that points at a package is not checked. When the `src` folder itself is missing, the folder is reported only from a file that imports through the alias, such as `@/components/ui/button`, and the message names the `alias` to set. A workspace root, which has no such file, stays quiet. The same kind of file is where an alias that points at a missing folder is reported when `primitives` itself exists, such as `components/ui` in a project whose `@/` imports are still read from `src/`.
+With no `primitives` setting, rules that need a primitives folder skip projects where their default folder is absent. A missing folder you explicitly configure is reported once per run in the package Oxlint runs in. An import prefix that points at a package is not checked. When the `src` folder itself is missing, the folder is reported only from a file that imports through the alias, such as `@/components/ui/button`, and the message names the `alias` to set. A workspace root, which has no such file, stays quiet. The same kind of file is where an alias that points at a missing folder is reported when `primitives` itself exists, such as `components/ui` in a project whose `@/` imports are still read from `src/`.
 
 `oxlint --fix` rewrites what has one exact replacement: a length that is a step on the spacing scale, a whole-pixel width on a ring, border, outline, divider or underline such as `ring-[3px]`, a percentage or dynamic viewport height Tailwind names such as `w-[50%]` or `min-h-[100dvh]`, a static viewport height such as `h-screen`, `w-4 h-4`, a numeric `z-[n]`, a raw token listed in `suggest`, an icon button's text hidden with `hidden` and a deprecated import path. It writes Tailwind v4 names, or the form the installed `tailwindcss` has where they differ, such as `h-[100dvh]` before Tailwind 3.4. A negative length, a square `size-` can't express or that another width or height would override, an object key, a class in a shared constant and a class string that holds an HTML entity are reported without a fix.
 
@@ -115,9 +115,9 @@ What each rule leaves alone, so it stays quiet when it can't tell. `complete-com
 - `semantic-tokens-only` leaves the primitives folder, where the tokens are mapped, and a file that imports a module listed in `exempt`, whose classes are not compiled against the theme.
 - `wrapped-libraries` leaves type imports and the hooks, constants and utilities a library ships beside its components: Radix's `Slot` and `Portal`, Base UI's `useRender` and `mergeProps`, React Aria's `Pressable` and `I18nProvider`, and Ark UI's `Presence` and `LocaleProvider`. A utility package listed by name in `libraries` reports every import. It also leaves config files, tests, stories and files in test folders, and reports nothing while no primitives folder exists.
 
-## The outtrue plugin
+## General rules
 
-The rules loaded from `outtrue/code` take the same `baseline` and `alias` options, and read five of the shared settings in `settings["design-system"]`:
+The general rules take the same `baseline` and `alias` options, and read five of the shared settings in `settings.outtrue`:
 
 - `alias`, in every rule.
 - `functions`, in every rule that reads classes.
@@ -128,7 +128,7 @@ The rules loaded from `outtrue/code` take the same `baseline` and `alias` option
 ```json
 {
   "settings": {
-    "design-system": {
+    "outtrue": {
       "spacing": 4,
       "terms": { "—": "" },
       "theme": ["src/styles/globals.css"]
@@ -357,10 +357,10 @@ A description on the lines below counts: an indented line, a nested bullet, a li
 Record the violations you already have, so only new ones fail:
 
 ```sh
-OUTTRUE_BASELINE=off npx oxlint -f json . | npx outtrue-baseline lint/design-system-baseline.json
+OUTTRUE_BASELINE=off npx oxlint -f json . | npx outtrue-baseline lint/outtrue-baseline.json
 ```
 
-`OUTTRUE_BASELINE=off` makes the rules report everything, so the same command writes the file the first time and rewrites it later. Give `outtrue-baseline` the file to write instead of redirecting into it: a redirect empties the file before Oxlint has read the config that imports it. Oxlint can't load a config that imports a file that does not exist yet, so create it with `echo '{}' > lint/design-system-baseline.json` before the first run. `outtrue-baseline` names that file when it is missing. It reads Oxlint's report only, and says so when it is given ESLint's.
+`OUTTRUE_BASELINE=off` makes the rules report everything, so the same command writes the file the first time and rewrites it later. Give `outtrue-baseline` the file to write instead of redirecting into it: a redirect empties the file before Oxlint has read the config that imports it. Oxlint can't load a config that imports a file that does not exist yet, so create it with `echo '{}' > lint/outtrue-baseline.json` before the first run. `outtrue-baseline` names that file when it is missing. It reads Oxlint's report only, and says so when it is given ESLint's.
 
 `withBaseline` passes each rule its part of that file as the `baseline` option, on top of the options the rule already has, whether `rules`, a config it extends or one of its `overrides` turns the rule on. A JSON config can't read another file, so this needs `oxlint.config.ts` and Node 22.18 or later:
 
@@ -368,12 +368,12 @@ OUTTRUE_BASELINE=off npx oxlint -f json . | npx outtrue-baseline lint/design-sys
 import { defineConfig } from "oxlint";
 import { withBaseline } from "outtrue";
 import recommended from "outtrue/configs/recommended.json" with { type: "json" };
-import baseline from "./lint/design-system-baseline.json" with { type: "json" };
+import baseline from "./lint/outtrue-baseline.json" with { type: "json" };
 
 export default defineConfig(withBaseline({ extends: [recommended] }, baseline));
 ```
 
-A rule of the `outtrue` plugin is keyed with its plugin name in the baseline file, such as `"outtrue/no-comments"`. `outtrue-baseline` writes it that way and `withBaseline` reads it.
+The baseline uses full rule IDs such as `"outtrue/no-comments"` and `"outtrue/no-important"`. `withBaseline` also accepts bare keys from older baselines.
 
 A violation silenced with an `oxlint-disable` or `eslint-disable` comment is not counted.
 

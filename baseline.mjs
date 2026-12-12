@@ -2,7 +2,7 @@
 import { writeFileSync } from "node:fs";
 import { relative } from "node:path";
 
-const RULE = /(design-system|outtrue)\((.+)\)$/;
+const RULE = /^outtrue\((.+)\)$/;
 
 const NOTICE =
   /does not exist, so the rules that check primitives report nothing\.|is not followed to its file\.|Lower the baseline to \d+ so it only shrinks\.$/;
@@ -16,7 +16,7 @@ const [target] = process.argv.slice(2);
 
 function unreadable(report) {
   if (Array.isArray(report)) {
-    return `This is ESLint's JSON report, and outtrue-baseline reads Oxlint's, so no baseline was written. Run npx oxlint -f json . | npx outtrue-baseline ${target ?? "lint/design-system-baseline.json"}`;
+    return `This is ESLint's JSON report, and outtrue-baseline reads Oxlint's, so no baseline was written. Run npx oxlint -f json . | npx outtrue-baseline ${target ?? "lint/outtrue-baseline.json"}`;
   }
   const missing = /Cannot find module '([^']+\.json)'/.exec(input)?.[1];
   if (missing) {
@@ -44,8 +44,8 @@ if (!Array.isArray(report?.diagnostics)) {
 const baseline = {};
 
 for (const { code, filename, message } of report.diagnostics) {
-  const [, plugin, name] = RULE.exec(code ?? "") ?? [];
-  const rule = plugin === "outtrue" ? `outtrue/${name}` : name;
+  const [, name] = RULE.exec(code ?? "") ?? [];
+  const rule = name && `outtrue/${name}`;
   if (rule && !NOTICE.test(message)) {
     baseline[rule] ??= {};
     baseline[rule][filename] = (baseline[rule][filename] ?? 0) + 1;

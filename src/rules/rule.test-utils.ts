@@ -24,10 +24,8 @@ const eslintBinary = fileURLToPath(
 
 const plugin = fileURLToPath(new URL("../plugin.ts", import.meta.url));
 
-const codePlugin = fileURLToPath(new URL("../code.ts", import.meta.url));
-
 function idOf(rule: string) {
-  return rule.includes("/") ? rule : `design-system/${rule}`;
+  return rule.includes("/") ? rule : `outtrue/${rule}`;
 }
 
 const parser = pathToFileURL(
@@ -88,7 +86,7 @@ function enabled({ rules, settings }: Fixture) {
         options ? ["error", options] : "error",
       ]),
     ),
-    settings: settings && { "design-system": settings },
+    settings: settings && { outtrue: settings },
   };
 }
 
@@ -181,10 +179,7 @@ export function oxlint<Result>(fixture: Fixture, read: Read<Result>) {
       config: {
         "config.json": JSON.stringify({
           categories: { correctness: "off" },
-          jsPlugins: [
-            { name: "design-system", specifier: plugin },
-            { name: "outtrue", specifier: codePlugin },
-          ],
+          jsPlugins: [{ name: "outtrue", specifier: plugin }],
           ...enabled(fixture),
         }),
       },
@@ -235,7 +230,6 @@ export function eslint<Result>(fixture: Fixture, read: Read<Result>) {
       config: {
         "eslint.config.mjs": `import parser from ${JSON.stringify(parser)};
 import plugin from ${JSON.stringify(pathToFileURL(plugin).href)};
-import code from ${JSON.stringify(pathToFileURL(codePlugin).href)};
 
 export default [
   { ignores: ["eslint.config.mjs"] },
@@ -245,7 +239,7 @@ export default [
       parser,
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
-    plugins: { "design-system": plugin, outtrue: code },
+    plugins: { outtrue: plugin },
     ...${JSON.stringify(enabled(fixture))},
   },
 ];

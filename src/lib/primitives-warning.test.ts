@@ -20,12 +20,21 @@ test("says so when the primitives folder it was given does not exist", () => {
   );
 });
 
-test("says so when no folder is set and the default one is missing", () => {
-  const result = lintBare("layout-only-classname", { files });
-
-  expect(result["src/app/page.tsx"]?.join("\n")).toContain(
-    "No primitives folder is set and src/design-system does not exist",
-  );
+test("activates primitive checks only when the default folder exists", () => {
+  const page = "src/app/page.tsx";
+  const fixture = {
+    [page]: files[page].replace(
+      "@/components/ui",
+      "@/design-system/components",
+    ),
+  };
+  const rule = "layout-only-classname";
+  expect(lintBare(rule, { files: fixture })[page]).toStrictEqual([]);
+  const found = lintBare(rule, {
+    files: fixture,
+    folders: ["src/design-system/components"],
+  });
+  expect(found[page]?.[0]).toContain("bg-red-500 restyles the component");
 });
 
 test("resolves an aliased folder before looking for it", () => {
@@ -80,15 +89,13 @@ test("says it once when several rules read the same missing folder", () => {
   }
 });
 
-test("names the default folder the alias gives", () => {
+test("skips a missing default folder under a custom alias", () => {
   const result = lintBare("layout-only-classname", {
     files: { "app/page.tsx": files["src/app/page.tsx"] },
     settings: { alias: { "@/": "app/" } },
   });
 
-  expect(result["app/page.tsx"]?.join("\n")).toContain(
-    "No primitives folder is set and app/design-system does not exist",
-  );
+  expect(result["app/page.tsx"]).toStrictEqual([]);
 });
 
 test("stays quiet in a package of a monorepo that has no primitives folder", () => {
@@ -122,16 +129,14 @@ test("says so when the alias points into a src folder the project does not have"
   });
 
   expect(Object.values(result).flat()).toStrictEqual([
-    'primitives is set to src/components/ui, which does not exist, so the rules that check primitives report nothing. Point it at the folder that holds yours. @/ is read as src/, which does not exist either. When the code sits at the root, set settings["design-system"].alias to { "@/": "" }.',
+    'primitives is set to src/components/ui, which does not exist, so the rules that check primitives report nothing. Point it at the folder that holds yours. @/ is read as src/, which does not exist either. When the code sits at the root, set settings["outtrue"].alias to { "@/": "" }.',
   ]);
 });
 
-test("says so when nothing is set in a project with no src folder", () => {
+test("skips an unconfigured project without a src folder", () => {
   const result = lintBare("layout-only-classname", { files: rootFiles });
 
-  expect(Object.values(result).flat().join("\n")).toContain(
-    'No primitives folder is set and src/design-system does not exist, so the rules that check primitives report nothing. Set settings["design-system"].primitives to the folder that holds yours. @/ is read as src/',
-  );
+  expect(Object.values(result).flat()).toStrictEqual([]);
 });
 
 test("reads a project with no src folder once the alias points at the root", () => {
@@ -203,7 +208,7 @@ test("says so when imports go through an alias into a src folder the project doe
   expect(result["components/ui/button.tsx"]).toHaveLength(0);
 
   expect(result["components/site-header.tsx"]).toStrictEqual([
-    '@/ is read as src/, which does not exist, so an import through @/ is not followed to its file. When the code sits at the root, set settings["design-system"].alias to { "@/": "" }.',
+    '@/ is read as src/, which does not exist, so an import through @/ is not followed to its file. When the code sits at the root, set settings["outtrue"].alias to { "@/": "" }.',
   ]);
 });
 

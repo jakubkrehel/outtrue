@@ -2,12 +2,14 @@
   "jsPlugins": [
     {
       "name": "outtrue",
-      "specifier": "outtrue/code"
+      "specifier": "outtrue"
     }
   ],
   "rules": {
     "outtrue/antialiased-on-root": "error",
     "outtrue/aria-label-needs-role": "error",
+    "outtrue/classname-passthrough": "error",
+    "outtrue/closed-variants": "error",
     "outtrue/complete-truncation": "error",
     "outtrue/concentric-radius": "error",
     "outtrue/contain-overlay-scroll": "error",
@@ -16,12 +18,15 @@
     "outtrue/dialog-needs-name": "error",
     "outtrue/disable-needs-reason": "error",
     "outtrue/font-preload-crossorigin": "error",
+    "outtrue/icon-button-label": "error",
     "outtrue/image-needs-name": "error",
     "outtrue/inert-when-invisible": "error",
     "outtrue/input-16px-on-mobile": "error",
     "outtrue/input-autocomplete": "error",
     "outtrue/keyed-presence-children": "error",
+    "outtrue/known-tokens": "error",
     "outtrue/label-in-name": "error",
+    "outtrue/layout-only-classname": "error",
     "outtrue/lazy-motion-features": "error",
     "outtrue/link-for-navigation": "error",
     "outtrue/min-hit-area": "error",
@@ -30,8 +35,10 @@
     "outtrue/no-dangling-label": "error",
     "outtrue/no-dead-variants": "error",
     "outtrue/no-double-disabled": "error",
+    "outtrue/no-duplicate-primitives": "error",
     "outtrue/no-hidden-focusable": "error",
     "outtrue/no-hidden-live-region": "error",
+    "outtrue/no-important": "error",
     "outtrue/no-layout-animation": "error",
     "outtrue/no-layout-id-enter-exit": "error",
     "outtrue/no-link-in-button-part": "error",
@@ -40,16 +47,23 @@
     "outtrue/no-number-input-for-codes": "error",
     "outtrue/no-paste-block": "error",
     "outtrue/no-press-when-disabled": "error",
+    "outtrue/no-raw-values": "error",
+    "outtrue/no-reach-in-selectors": "error",
+    "outtrue/no-rebuilt-primitives": "error",
     "outtrue/no-redundant-aria-label": "error",
     "outtrue/no-squashed-icons": "error",
     "outtrue/no-sticky-hover": "error",
+    "outtrue/no-template-classname": "error",
     "outtrue/no-theme-switch-transition": "error",
     "outtrue/no-transition-all": "error",
     "outtrue/no-w-screen": "error",
     "outtrue/no-zoom-lock": "error",
+    "outtrue/one-way-imports": "error",
     "outtrue/origin-from-trigger": "error",
     "outtrue/overlay-fits-viewport": "error",
     "outtrue/pausable-video": "error",
+    "outtrue/prefer-shorthand": "error",
+    "outtrue/primitive-naming": "error",
     "outtrue/reduced-motion-guard": "error",
     "outtrue/reduced-motion-scroll": "error",
     "outtrue/reveal-on-focus": "error",
@@ -63,6 +77,7 @@
     "outtrue/valid-transition-list": "error",
     "outtrue/visible-focus": "error",
     "outtrue/while-drag-needs-drag": "error",
-    "outtrue/woff2-fonts": "error"
+    "outtrue/woff2-fonts": "error",
+    "outtrue/wrapped-libraries": "error"
   }
 }
