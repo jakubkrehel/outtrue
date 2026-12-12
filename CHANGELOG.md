@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+`visible-focus` now allows text inputs and textareas with `bg-transparent` to omit their inner outline. It still checks fields with another background utility or an inline background.
+
 ## 0.9.2
 
 `no-layout-animation` now allows width and inline size in CSS transitions and Motion targets. It still flags min/max constraints and ineffective `will-change` hints.

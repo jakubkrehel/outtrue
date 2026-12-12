@@ -24,6 +24,7 @@ import {
 } from "../lib/classes.ts";
 import {
   attributeOf,
+  certainClasses,
   describe,
   expressionOf,
   holders,
@@ -31,6 +32,7 @@ import {
   isMerged,
   isOn,
   keyOf,
+  styleSets,
   textOf,
   TYPED_INPUTS,
   writtenClasses,
@@ -336,6 +338,32 @@ function isRendered(opening: Node) {
   return component !== undefined && hostTag(component) === null;
 }
 
+const BACKGROUND = new Set(["background", "backgroundColor"]);
+
+function transparentField(
+  opening: Node,
+  classes: string[],
+  functions: string[],
+) {
+  if (!classes.includes("bg-transparent")) {
+    return false;
+  }
+  const tag = hostTag(opening);
+  const type = textOf(attributeOf(opening, "type"))?.toLowerCase() ?? "text";
+  return (
+    (tag === "textarea" || (tag === "input" && TYPED_INPUTS.has(type))) &&
+    !styleSets(opening, BACKGROUND) &&
+    !classes.some((token) => {
+      const utility = utilityOf(token);
+      return (
+        (utility.startsWith("bg-") && utility !== "bg-transparent") ||
+        /^\[background(?:-color)?:/i.test(utility)
+      );
+    }) &&
+    certainClasses(opening, functions) !== null
+  );
+}
+
 function showsOtherwise(opening: Node, classes: string[]) {
   return (
     isMerged(opening) ||
@@ -472,6 +500,7 @@ export const visibleFocus = ratcheted(
         const removals = removalsOf(node, modern);
         const dead = deadOutlines(classes, removals, modern);
         if (
+          (dead.length === 0 && transparentField(node, classes, functions)) ||
           classes.some((token) => showsFocus(token) && !dead.includes(token))
         ) {
           return;

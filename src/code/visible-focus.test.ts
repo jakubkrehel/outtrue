@@ -405,3 +405,41 @@ test("a stylesheet removal does not replace a removed ring", () => {
   });
   expect(result[path]).toStrictEqual([hidden("outline-none", "<button>")]);
 });
+
+test("allows a transparent text field to omit its inner outline", () => {
+  const result = lint(rule, {
+    [path]: page(
+      [
+        '<input className="bg-transparent outline-none" />',
+        '<input type="email" className="bg-transparent focus:outline-none" />',
+        '<textarea className="bg-transparent outline-none" />',
+        '<input className="bg-white outline-none" />',
+        '<textarea className="bg-transparent dark:bg-black outline-none" />',
+        '<input type="checkbox" className="bg-transparent outline-none" />',
+        '<button className="bg-transparent outline-none">Save</button>',
+      ].join("\n"),
+    ),
+  });
+  expect(result[path]).toStrictEqual([
+    hidden("outline-none", "<input>"),
+    hidden("outline-none", "<textarea>"),
+    hidden("outline-none", "<input>"),
+    hidden("outline-none", "<button>"),
+  ]);
+});
+
+test("checks fields whose arbitrary background overrides bg-transparent", () => {
+  const result = lint(rule, {
+    [path]: page(
+      [
+        '<input className="bg-transparent [background-color:white]! outline-none" />',
+        '<textarea className="bg-transparent dark:[background:black] outline-none" />',
+        '<input className="bg-transparent [background-position:center] outline-none" />',
+      ].join("\n"),
+    ),
+  });
+  expect(result[path]).toStrictEqual([
+    hidden("outline-none", "<input>"),
+    hidden("outline-none", "<textarea>"),
+  ]);
+});
