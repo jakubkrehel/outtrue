@@ -19,6 +19,7 @@ import {
   attributeOf,
   describe,
   expressionOf,
+  FIELDS,
   hasSpread,
   holders,
   keyOf,
@@ -207,7 +208,7 @@ function focusAttribute(
   modern: boolean,
   condition: string | null,
 ) {
-  if (!modern && tag === "a") {
+  if (!modern && tag !== "button") {
     return `inert={${condition === null ? '""' : `${condition} ? "" : undefined`}}`;
   }
   const name = modern ? "inert" : "disabled";
@@ -257,6 +258,7 @@ export const inertWhenInvisible = ratcheted(
               : negated(fade.test, text);
         major ??= [packageVersion(join(root, file), "react")?.[0]];
         const modern = (major[0] ?? 19) >= 19;
+        const field = FIELDS.has(tag ?? "");
         const attribute = focusAttribute(tag, modern, condition);
         const when =
           fade.test === undefined
@@ -271,10 +273,14 @@ export const inertWhenInvisible = ratcheted(
           ? "Show it on focus as well, with whileFocus={{ opacity: 1 }}"
           : safe
             ? `Add ${attribute}`
-            : `Store the condition in a boolean and use it for both opacity and ${modern || tag === "a" ? "inert" : "disabled"}`;
+            : `Store the condition in a boolean and use it for both opacity and ${modern || tag !== "button" ? "inert" : "disabled"}`;
         report({
           fix:
-            !safe || hover || end === undefined || major[0] === undefined
+            field ||
+            !safe ||
+            hover ||
+            end === undefined ||
+            major[0] === undefined
               ? undefined
               : (fixer) => fixer.replaceTextRange([end, end], ` ${attribute}`),
           message: `${describe(node)} ${when} but stays in the tab order, so keyboard focus can land on ${noun} nobody sees. ${remedy}.`,

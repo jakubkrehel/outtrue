@@ -372,3 +372,36 @@ test("keeps a field's focus border in the theme without exempting unrelated cont
     hidden("outline-none", "<button>"),
   ]);
 });
+
+test("matches focus styles to the control in theme and imported CSS", () => {
+  const result = lint(rule, {
+    "src/app/globals.css":
+      '@import "tailwindcss";\ninput:focus-visible { outline: 2px solid blue; }',
+    "src/app/field.css": "textarea:focus-visible { border-color: blue; }",
+    [path]: page(
+      '<button className="outline-none">Save</button><input className="outline-none"/><textarea className="border outline-none"/>',
+      'import "./field.css";\n',
+    ),
+  });
+  expect(result[path]).toStrictEqual([hidden("outline-none", "<button>")]);
+});
+
+test("a class scoped to an input does not cover a button with the same class", () => {
+  const result = lint(rule, {
+    "src/app/globals.css":
+      '@import "tailwindcss"; input.field { &:focus-visible { outline: 2px solid blue; } }',
+    [path]: page(
+      '<input className="field outline-none"/><button className="field outline-none">Save</button>',
+    ),
+  });
+  expect(result[path]).toStrictEqual([hidden("outline-none", "<button>")]);
+});
+
+test("a stylesheet removal does not replace a removed ring", () => {
+  const result = lint(rule, {
+    "src/app/globals.css":
+      '@import "tailwindcss"; .flat:focus { outline: none; }',
+    [path]: page('<button className="flat outline-none">Save</button>'),
+  });
+  expect(result[path]).toStrictEqual([hidden("outline-none", "<button>")]);
+});

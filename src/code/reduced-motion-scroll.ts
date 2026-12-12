@@ -16,6 +16,7 @@ import {
   utilityOf,
   variantsOf,
 } from "../lib/classes.ts";
+import { bindingOf } from "../lib/bindings.ts";
 import { keyOf } from "../lib/elements.ts";
 import { list } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
@@ -105,6 +106,45 @@ function isGuarded(call: Node, mentions: (test: Node | undefined) => boolean) {
   return false;
 }
 
+function browserScroll(call: Node, text: (node: Node) => string) {
+  const receiver = call.callee?.object;
+  if (!receiver) return false;
+  if (receiver.type === "Identifier") {
+    const binding = bindingOf(receiver);
+    if (!binding)
+      return (
+        nameOf(receiver) === "window" &&
+        nameOf(call.callee?.property) !== "scrollIntoView"
+      );
+    const declared =
+      binding.index === undefined
+        ? binding.declarator?.id
+        : binding.scope.params?.[binding.index];
+    const annotation = declared?.typeAnnotation;
+    return (
+      binding.role === "whole" &&
+      !!annotation &&
+      /^:\s*(?:Element|HTML\w*Element|SVG\w*Element)(?:\s*\|\s*null)?$/.test(
+        text(annotation),
+      )
+    );
+  }
+  if (
+    receiver.type === "MemberExpression" &&
+    nameOf(receiver.property) === "current" &&
+    receiver.object?.type === "Identifier"
+  ) {
+    const init = bindingOf(receiver.object)?.init;
+    return (
+      init?.type === "CallExpression" &&
+      /^(?:React\.)?useRef<\s*(?:Element|HTML\w*Element|SVG\w*Element)(?:\s*\|\s*null)?\s*>/.test(
+        text(init),
+      )
+    );
+  }
+  return false;
+}
+
 function instantFix(literal: Node) {
   const [start, end] = literal.range ?? [];
   const quote = literal.raw?.startsWith("'") ? "'" : '"';
@@ -184,7 +224,11 @@ export const reducedMotionScroll = ratcheted(
       "Program:exit"() {
         for (const call of calls) {
           const smooth = smoothIn(call);
-          if (!smooth || isGuarded(call, mentions)) {
+          if (
+            !smooth ||
+            isGuarded(call, mentions) ||
+            !browserScroll(call, (node) => source.getText(node))
+          ) {
             continue;
           }
           report({

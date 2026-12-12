@@ -22,7 +22,6 @@ import {
   variantOf,
   variantsOf,
 } from "../lib/classes.ts";
-import { splitTop, walk } from "../lib/css.ts";
 import {
   attributeOf,
   describe,
@@ -47,31 +46,6 @@ import { isDefault, localsOf, sourceOf } from "../lib/imports.ts";
 import { list } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 import { tailwindMajor } from "../lib/tailwind.ts";
-import { themed } from "../lib/theme.ts";
-
-const fieldFeedback = themed((sheets) => {
-  const fields = new Set<string>();
-  for (const sheet of sheets) {
-    for (const { context, property, value } of walk(sheet).declarations) {
-      if (
-        !/^(?:border(?:-.+)?|background(?:-color)?|color|box-shadow)$/.test(
-          property,
-        ) ||
-        /^(?:none|transparent|0(?:px)?)$/.test(value)
-      ) {
-        continue;
-      }
-      for (const selector of splitTop(context.at(-1) ?? "")) {
-        const tag = /^(input|textarea):focus(?:-visible)?$/.exec(selector)?.[1];
-        if (tag) {
-          fields.add(tag);
-        }
-      }
-    }
-  }
-  return fields;
-});
-
 const BUTTON_INPUTS = new Set([
   "button",
   "checkbox",
@@ -510,13 +484,7 @@ export const visibleFocus = ratcheted(
       "Program:exit"() {
         for (const { opening, report: found, tokens } of candidates) {
           const tag = hostTag(opening);
-          if (
-            (tag === "input" || tag === "textarea") &&
-            fieldFeedback(project, theme, true, file).has(tag)
-          ) {
-            continue;
-          }
-          if (!around.drawn(opening, tokens) && !sheets.styles(tokens)) {
+          if (!around.drawn(opening, tokens) && !sheets.styles(tokens, tag)) {
             report(found);
           }
         }

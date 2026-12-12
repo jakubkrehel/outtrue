@@ -57,7 +57,7 @@ test("leaves aria-hidden that keeps focus out or holds nothing Tab reaches", () 
         "<div aria-hidden={props.open}><button>Redo</button></div>",
         '<div aria-hidden="false"><button>Copy</button></div>',
         "<div aria-hidden {...props}><button>Cut</button></div>",
-        "<div aria-hidden><button disabled>Paste</button><button tabIndex={-1}>Find</button><button aria-hidden>Stop</button><button {...props}>Go</button></div>",
+        "<div aria-hidden><button disabled>Paste</button><button tabIndex={-1}>Find</button><button aria-hidden tabIndex={-1}>Stop</button><button {...props}>Go</button></div>",
         '<div aria-hidden><div tabIndex={props.index} /><input type="hidden" /><a>Home</a><video /><Card /></div>',
         "<div hidden><div aria-hidden><button>Open</button></div></div>",
         '<div className="hidden md:block"><div aria-hidden><button>Close</button></div></div>',
@@ -144,4 +144,16 @@ test("requires evidence the control can actually receive focus", () => {
     ),
   });
   expect(result[path]).toStrictEqual([]);
+});
+
+test("a child cannot undo aria-hidden on its ancestor", () => {
+  const result = lint(rule, {
+    [path]: page(
+      '<div aria-hidden><button aria-hidden={false}>Save</button></div><section aria-hidden><a href="/" aria-hidden="true">Home</a></section><button aria-hidden={false}>Buy</button>',
+    ),
+  });
+  expect(result[path]).toStrictEqual([
+    hides("<div>", "<button>"),
+    hides("<section>", "<a>"),
+  ]);
 });

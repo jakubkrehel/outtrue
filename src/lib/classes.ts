@@ -305,21 +305,12 @@ export function classSites(
   inspect: (strings: ClassString[], site: Site) => void,
 ): Visitor {
   const classFunctions = new Set(functions);
-  const inspected = new Set<Node>();
   const isClassCall = (node: Node | undefined) =>
     node?.type === "CallExpression" &&
     classFunctions.has(nameOf(node.callee) ?? "");
   const visit = (root: Node, attribute?: Node) => {
     const strings = classStrings(root, constantsOf(root), functions);
-    const fresh: ClassString[] = [];
-    // A constant is written once, so it is reported at the first site that uses it and only read at the rest.
-    for (const string of strings) {
-      if (!inspected.has(string.node)) {
-        inspected.add(string.node);
-        fresh.push(string);
-      }
-    }
-    inspect(fresh, {
+    inspect(strings, {
       attribute,
       tokens: strings.flatMap(({ text }) => tokensOf(text)),
     });

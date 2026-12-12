@@ -1,3 +1,4 @@
+import ts from "typescript";
 import { expect, test } from "vitest";
 
 import { fixed, lint } from "../rules/rule.test-utils.ts";
@@ -252,4 +253,34 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       "src/app/layout.tsx"
     ],
   ).toStrictEqual([smoothClass("scroll-smooth")]);
+});
+
+test("fixed scroll calls typecheck alongside custom and shadowed APIs", () => {
+  const custom = `type List = { scrollTo(options: { behavior: "smooth" | "auto" }): void };
+function custom(list: List, window: List) {
+  list.scrollTo({ behavior: "smooth" });
+  window.scrollTo({ behavior: "smooth" });
+}`;
+  const code = custom + '\nwindow.scrollTo({behavior: "smooth"});\n';
+  expect(lint(rule, { [path]: code })[path]).toStrictEqual([
+    scrolled("scrollTo"),
+  ]);
+  const output = fixed(rule, code);
+  expect(output).toContain(custom);
+  expect(output).toContain('"instant"');
+  const options = {
+    noEmit: true,
+    strict: true,
+    skipLibCheck: true,
+    types: [],
+    target: ts.ScriptTarget.ESNext,
+  };
+  const host = ts.createCompilerHost(options);
+  const read = host.readFile;
+  host.readFile = (file) => (file === path ? output : read(file));
+  const program = ts.createProgram([path], options, host);
+  expect(program.getSourceFile(path)?.text).toBe(output);
+  expect(
+    ts.getPreEmitDiagnostics(program).map((d) => d.messageText),
+  ).toStrictEqual([]);
 });

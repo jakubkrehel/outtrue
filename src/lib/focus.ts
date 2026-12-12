@@ -7,6 +7,7 @@ import {
   utilityOf,
   variantsOf,
 } from "./classes.ts";
+import { splitTop, walk } from "./css.ts";
 import { attributeOf, expressionOf, holders } from "./elements.ts";
 import { resolveImport, sourceOf } from "./imports.ts";
 import { type Project } from "./paths.ts";
@@ -20,86 +21,92 @@ const FOCUS_LIKE = /focus|highlight/;
 const RELATIONAL =
   /^(?:group|peer|in|has|\*{1,2})(?:-|$)|focus-within|^\[.*(?:has\(|[_>+~*])/;
 
-const COMMENT = /\/\*[\s\S]*?\*\//g;
-
 const CLASS_SELECTOR = /\.(-?[_a-zA-Z][\w-]*)/g;
 
 const UTILITY_RULE = /^@utility\s+([\w-]+)/;
-
-const FOCUS_APPLY = /^@apply\b[\s\S]*\bfocus/;
-
-const RING_PROPERTY = /^(?:outline|outline-style|box-shadow)\s*:([\s\S]*)$/;
 
 const NO_RING = /\b(?:none|hidden|transparent)\b|^\s*0(?:px)?\s*$/;
 
 const APPLIED_NOTHING =
   /^(?:outline-(?:none|hidden|0|offset-.+)|ring-(?:0|transparent|offset-.+)|shadow-none)$/;
 
-function classesIn(preludes: string[]) {
-  return preludes.flatMap((prelude) => {
-    const [, utility] = UTILITY_RULE.exec(prelude) ?? [];
-    return utility
-      ? [utility]
-      : [...prelude.matchAll(CLASS_SELECTOR)].map(([, name = ""]) => name);
+function focusTargets(context: readonly string[]) {
+  const selectors = context.filter(
+    (part) => !part.startsWith("@") || part.startsWith("@utility"),
+  );
+  const leaf = selectors.at(-1);
+  if (!leaf) return [];
+  const parent = selectors.at(-2);
+  return splitTop(leaf).flatMap((selector) => {
+    if (!parent) return [selector];
+    if (!selector.startsWith("&")) return [parent + " " + selector];
+    return splitTop(parent).map((base) => base + selector.slice(1));
   });
 }
 
-function drawsRing(written: string) {
-  if (written.startsWith("@apply")) {
-    return tokensOf(written.slice("@apply".length)).some((token) => {
-      const utility = utilityOf(token);
-      return (
-        /^(?:ring|shadow|outline)(?:-|$)/.test(utility) &&
-        !APPLIED_NOTHING.test(utility)
-      );
-    });
-  }
-  const [, value] = RING_PROPERTY.exec(written) ?? [];
-  return value !== undefined && !NO_RING.test(value);
+function appliedRing(value: string) {
+  return tokensOf(value).some((token) => {
+    const utility = utilityOf(token);
+    return (
+      /^(?:ring|shadow|outline)(?:-|$)/.test(utility) &&
+      !APPLIED_NOTHING.test(utility)
+    );
+  });
 }
 
-const focusStyles = themed((sheets: string[]) => {
-  const classes = new Set<string>();
-  let global = false;
+const focusStyles = themed((sheets) => {
+  const classes = new Map<string, Set<string>>();
+  const tags = new Set<string>();
   for (const sheet of sheets) {
-    const css = sheet.replace(COMMENT, "");
-    const preludes: string[] = [];
-    let start = 0;
-    let quote = "";
-    for (let index = 0; index < css.length; index += 1) {
-      const char = css[index] ?? "";
-      if (quote || char === '"' || char === "'") {
-        quote = quote === "" ? char : quote === char ? "" : quote;
+    const { declarations, statements } = walk(sheet);
+    for (const { context, name, prelude } of statements) {
+      if (name === "apply")
+        declarations.push({ context, property: "@apply", value: prelude });
+    }
+    for (const { context, property, value } of declarations) {
+      const applied = property === "@apply";
+      const focused = applied && /\bfocus(?:-visible)?:/.test(value);
+      if (!focused && !context.some((part) => part.includes(":focus")))
         continue;
-      }
-      if (char !== "{" && char !== "}" && char !== ";") {
-        continue;
-      }
-      const written = css.slice(start, index).trim();
-      start = index + 1;
-      if (char === "{") {
-        preludes.push(written);
-      }
-      if (
-        (char === "{" && written.includes(":focus")) ||
-        FOCUS_APPLY.test(written)
-      ) {
-        for (const name of classesIn(preludes)) {
-          classes.add(name);
+      const ring = applied
+        ? appliedRing(value)
+        : /^(?:outline|outline-style|box-shadow)$/.test(property) &&
+          !NO_RING.test(value);
+      const feedback =
+        /^(?:border(?:-(?:color|width|style))?|background(?:-color)?|color|box-shadow)$/.test(
+          property,
+        ) && !NO_RING.test(value);
+      const layered = context.some((part) => part.startsWith("@layer"));
+      for (const selector of focusTargets(context)) {
+        if (!focused && !selector.includes(":focus")) continue;
+        const utility = UTILITY_RULE.exec(selector)?.[1];
+        const names = utility
+          ? [utility]
+          : [...selector.matchAll(CLASS_SELECTOR)].map(
+              (match) => match[1] ?? "",
+            );
+        if (names.length) {
+          if (!ring && /^(?:outline|outline-style|box-shadow)$/.test(property))
+            continue;
+          const tag =
+            /^([\w-]+)\.[\w-]+:focus(?:-visible)?$/.exec(selector)?.[1] ?? "*";
+          const styled = classes.get(tag) ?? new Set<string>();
+          for (const name of names) styled.add(name);
+          classes.set(tag, styled);
+          continue;
         }
-      }
-      global ||=
-        char !== "{" &&
-        drawsRing(written) &&
-        preludes.some((prelude) => prelude.includes(":focus")) &&
-        !preludes.some((prelude) => prelude.startsWith("@layer")) &&
-        classesIn(preludes).length === 0;
-      if (char === "}") {
-        preludes.pop();
+        const match = /^([\w-]+|\*)?:focus(?:-visible)?$/.exec(selector);
+        if (!match) continue;
+        const tag = match[1] ?? "*";
+        if (
+          (ring && !layered) ||
+          (feedback && (tag === "input" || tag === "textarea"))
+        )
+          tags.add(tag);
       }
     }
   }
-  return { classes, global };
+  return { classes, tags };
 });
 
 export function focusSheets(
@@ -108,7 +115,7 @@ export function focusSheets(
   theme: string[] | undefined,
 ) {
   const imported: string[] = [];
-  let styled: { classes: Set<string>; global: boolean }[] | undefined;
+  let styled: ReturnType<typeof focusStyles>[] | undefined;
   return {
     read(declaration: Node) {
       const source = sourceOf(declaration) ?? "";
@@ -119,14 +126,20 @@ export function focusSheets(
         imported.push(sheet);
       }
     },
-    styles(tokens: string[]) {
+    styles(tokens: string[], tag: string | null) {
       styled ??= [
         focusStyles(project, theme, true, file),
         focusStyles(project, imported, true),
       ];
       return styled.some(
-        ({ classes, global }) =>
-          global || tokens.some((token) => classes.has(utilityOf(token))),
+        ({ classes, tags }) =>
+          tags.has("*") ||
+          (tag !== null && tags.has(tag)) ||
+          tokens.some(
+            (token) =>
+              classes.get("*")?.has(utilityOf(token)) ||
+              (tag !== null && classes.get(tag)?.has(utilityOf(token))),
+          ),
       );
     },
   };

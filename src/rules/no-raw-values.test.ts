@@ -1,3 +1,4 @@
+import { compile } from "tailwindcss";
 import { expect, test } from "vitest";
 
 import { fixed, lint } from "./rule.test-utils.ts";
@@ -388,4 +389,31 @@ test("leaves a percentage when the Tailwind version is unknown", () => {
   expect(result["src/app/page.tsx"]).toStrictEqual([
     "w-[16px] hardcodes a length. 16px is w-4 on the spacing scale.",
   ]);
+});
+
+test("only fixes lengths whose generated spacing matches the root and theme", async () => {
+  const code =
+    'export const Pad = <div className="p-[16px] w-[20px] gap-[1rem]" />;';
+  const css = "html { font-size: 20px; }";
+  const output = fixed("no-raw-values", code, undefined, {
+    "src/app/globals.css": '@import "tailwindcss";' + css,
+  });
+  expect(output).toContain('className="p-[16px] w-4 gap-4"');
+  const compiler = await compile(
+    css + " @theme { --spacing: 0.25rem; } @tailwind utilities;",
+  );
+  const generated = compiler.build(output.split('"')[1]?.split(" ") ?? []);
+  expect(generated).toContain("padding: 16px");
+  expect(generated).toContain("width: calc(var(--spacing) * 4)");
+  expect(generated).toContain("gap: calc(var(--spacing) * 4)");
+  const sheet = "src/custom.css";
+  const rewrite = (theme: string) =>
+    fixed("no-raw-values", code, { theme: [sheet] }, { [sheet]: css + theme });
+  expect(rewrite("@theme { --spacing: 8px; }")).toContain(
+    'className="p-2 w-2.5 gap-2.5"',
+  );
+  expect(rewrite(".compact { --spacing: 8px; }")).toBe(code);
+  expect(
+    rewrite("@media (min-width: 40rem) { html { font-size: 16px; } }"),
+  ).toBe(code);
 });

@@ -17,6 +17,9 @@ import {
   utilityOf,
   variantOf,
 } from "../lib/classes.ts";
+import { themeOf } from "../lib/css.ts";
+import { pixels as lengthPixels, remOf } from "../lib/font-size.ts";
+import { themed } from "../lib/theme.ts";
 import { holders } from "../lib/elements.ts";
 import { isFrom, STATIC_RENDERERS } from "../lib/imports.ts";
 import { list, number } from "../lib/options.ts";
@@ -231,14 +234,44 @@ function namedLength(
   };
 }
 
-function stepOf(root: string, length: string, spacing: number) {
-  const size = pixels(length);
+const spacingScale = themed((sheets, configured: number) => {
+  const { declared, scoped, rootFontSizes, config, uncertain } =
+    themeOf(sheets);
+  const rem = remOf(rootFontSizes);
+  const steps = new Set(declared.get("--spacing")?.map(({ value }) => value));
+  const [step] = steps;
+  const ambiguous =
+    config ||
+    uncertain ||
+    steps.size > 1 ||
+    scoped.has("--spacing") ||
+    declared.has("--*") ||
+    declared.has("--spacing-*");
+  const spacing = ambiguous
+    ? null
+    : step === undefined
+      ? Number.isNaN(configured)
+        ? lengthPixels("0.25rem", rem)
+        : configured
+      : lengthPixels(step, rem);
+  return { spacing, rem, declared, scoped };
+});
+
+type Scale = ReturnType<typeof spacingScale>;
+
+function stepOf(root: string, length: string, scale: () => Scale) {
+  const size = lengthPixels(length, scale().rem);
+  if (size === null) return null;
   if (WIDTH_ROOTS.has(root)) {
     return length.endsWith("px") && Number.isInteger(size) && size >= 0
       ? { name: String(size), scale: "" }
       : null;
   }
+  const { spacing, declared, scoped } = scale();
+  if (spacing === null || spacing <= 0) return null;
   const step = size / spacing;
+  const key = "--spacing-" + (size === 1 ? "px" : step);
+  if (declared.has(key) || scoped.has(key)) return null;
   return SPACING_ROOTS.has(root) && step >= 0 && Number.isInteger(step * 4)
     ? {
         name: size === 1 ? "px" : String(step),
@@ -249,7 +282,7 @@ function stepOf(root: string, length: string, spacing: number) {
 
 function rawValue(
   token: string,
-  spacing: number,
+  scale: () => Scale,
   version: () => Version,
 ): { message: string; replacement?: string } | null {
   const utility = utilityOf(token);
@@ -278,7 +311,7 @@ function rawValue(
   if (property || Number.isNaN(pixels(value))) {
     return null;
   }
-  const step = stepOf(root, value, spacing);
+  const step = stepOf(root, value, scale);
   if (step) {
     const variant = variantOf(token);
     const replacement = `${variant}${token.slice(variant.length).replace(`[${value}]`, step.name)}`;
@@ -317,19 +350,24 @@ export const noRawValues = ratcheted(
   {
     exempt: list(STATIC_RENDERERS),
     functions: list(CLASS_FUNCTIONS),
-    spacing: number(4),
+    spacing: number(),
+    theme: list(),
     text: list(TEXT_ATTRIBUTES),
   },
   ({
     file,
     isTest,
-    options: { exempt, functions, spacing, text: textAttributes },
-    project: { root },
+    options: { exempt, functions, spacing, theme, text: textAttributes },
+    project,
     report,
   }) => {
     if (isTest) {
       return {};
     }
+    const { root } = project;
+    let scale: Scale | undefined;
+    const scaleOf = () =>
+      (scale ??= spacingScale(project, theme, spacing ?? Number.NaN, file));
     let exempted = false;
     let version: [Version] | undefined;
     const versionOf = () =>
@@ -340,7 +378,7 @@ export const noRawValues = ratcheted(
       }
       for (const string of strings) {
         for (const token of tokensOf(string.text)) {
-          const found = rawValue(token, spacing, versionOf);
+          const found = rawValue(token, scaleOf, versionOf);
           if (found) {
             report({
               fix: found.replacement

@@ -94,3 +94,20 @@ test("leaves a label that differs only in accents", () => {
 
   expect(result["src/app/page.tsx"]).toHaveLength(0);
 });
+
+test("reads static inline labels and leaves uncertain or hidden text alone", () => {
+  const path = "src/app/page.tsx";
+  const result = lint(rule, {
+    [path]: page(
+      [
+        '<button aria-label="Delete"><span><strong>Save</strong></span></button>',
+        '<a href="/" aria-label="Go home"><span>Go</span> home</a>',
+        '<button aria-label="Delete"><span className="sr-only">Save</span></button>',
+        '<button aria-label="Delete"><span>{props.className}</span></button>',
+        '<button aria-label="Save"><span aria-hidden="true">Icon</span>Save</button>',
+      ].join("\n"),
+    ),
+  });
+  expect(result[path]).toHaveLength(1);
+  expect(result[path]?.[0]).toContain('replaces the visible text "Save"');
+});

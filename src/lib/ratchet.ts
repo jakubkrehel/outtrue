@@ -190,6 +190,8 @@ export function ratcheted<Given extends Shape>(
           ? 0
           : (baseline[counted] ?? 0);
       const reports: Report[] = [];
+      // A shared constant can produce the same diagnostic at several use sites.
+      const messages = new WeakMap<Node, Set<string>>();
 
       const visitor = create({
         file: pathFrom(project.root, context.filename),
@@ -197,6 +199,10 @@ export function ratcheted<Given extends Shape>(
         options: options as Options<Given>,
         project,
         report(report) {
+          const seen = messages.get(report.node) ?? new Set<string>();
+          if (seen.has(report.message)) return;
+          seen.add(report.message);
+          messages.set(report.node, seen);
           reports.push({ ...report, node: fromTop(report.node) });
         },
         source: context.sourceCode,

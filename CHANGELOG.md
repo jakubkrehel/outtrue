@@ -117,6 +117,10 @@
 
 ### Fixes
 
+- `inert-when-invisible` leaves form fields unchanged so their values still submit. `reduced-motion-scroll` skips custom scroll APIs. `no-raw-values` checks the root font size and theme spacing before rewriting lengths.
+- `visible-focus` matches focus styles from the theme and imported CSS to the control they affect. `label-in-name` reads static inline text, and `no-hidden-focusable` checks hidden ancestors even when the child has its own `aria-hidden`.
+- Rules such as `minmax-fr-tracks` evaluate shared class constants at each use and report identical findings once.
+
 - Oxlint and ESLint read text and class strings written with an HTML entity the same way, as the character it stands for, so `Click&nbsp;here` and `Don&apos;t` get the same reports under both. A class string that holds an entity is reported without a fix, which the two linters wrote differently.
 - Rules that skip test files also skip `.test`, `.spec` and `.stories` files with any JavaScript or TypeScript extension, such as `.test.mts`, and every file in a `__tests__`, `__mocks__`, `__fixtures__`, `test`, `tests` or `fixtures` folder. That includes a package of its own inside such a folder, such as `packages/registry/test/fixtures/app`. A `test`, `tests` or `fixtures` folder under `app/` or `pages/` is a route, and its files are still checked.
 - A folder or glob option written with `./` at the start, such as `"./src/components/ui"` or `allowIn: ["./src/lib/billing/**"]`, means the same as without it. It used to match nothing, so `outtrue/scoped-imports` reported the very files `allowIn` allowed. So does an `alias` written the way `tsconfig.json` writes its `paths`, such as `{ "@/": "./src/" }`, which made the primitive rules report the primitives themselves.

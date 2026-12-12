@@ -73,7 +73,6 @@ function isEditable(opening: Node) {
 function isFocusable(opening: Node, focusables: string[]) {
   const index = tabIndexOf(opening);
   if (
-    attributeOf(opening, "aria-hidden") ||
     isOn(attributeOf(opening, "disabled")) ||
     index === null ||
     (index !== undefined && index < 0)

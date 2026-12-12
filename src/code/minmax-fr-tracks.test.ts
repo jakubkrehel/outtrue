@@ -210,3 +210,17 @@ test("keeps long URLs and mapped labels in scope", () => {
   );
   expect(lint(rule, { [path]: code })[path]).toHaveLength(2);
 });
+
+test("evaluates each shared grid and reports its constant once in either order", () => {
+  const decorative = "<div className={grid}><i/><i/></div>";
+  const content = "<div className={grid}><i/><p>{props.title}</p></div>";
+  for (const grids of [
+    [decorative, content, content],
+    [content, content, decorative],
+  ]) {
+    const code =
+      'const grid = "grid grid-cols-[auto_1fr]";\n' + page(grids.join("\n"));
+    expect(lint(rule, { [path]: code })[path]).toHaveLength(1);
+    expect(fixed(rule, code)).toBe(code);
+  }
+});
