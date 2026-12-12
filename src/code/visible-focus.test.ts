@@ -427,3 +427,19 @@ test("allows a transparent text field to omit its inner outline", () => {
     hidden("outline-none", "<button>"),
   ]);
 });
+
+test("checks fields whose arbitrary background overrides bg-transparent", () => {
+  const result = lint(rule, {
+    [path]: page(
+      [
+        '<input className="bg-transparent [background-color:white]! outline-none" />',
+        '<textarea className="bg-transparent dark:[background:black] outline-none" />',
+        '<input className="bg-transparent [background-position:center] outline-none" />',
+      ].join("\n"),
+    ),
+  });
+  expect(result[path]).toStrictEqual([
+    hidden("outline-none", "<input>"),
+    hidden("outline-none", "<textarea>"),
+  ]);
+});

@@ -355,7 +355,10 @@ function transparentField(
     !styleSets(opening, BACKGROUND) &&
     !classes.some((token) => {
       const utility = utilityOf(token);
-      return utility.startsWith("bg-") && utility !== "bg-transparent";
+      return (
+        (utility.startsWith("bg-") && utility !== "bg-transparent") ||
+        /^\[background(?:-color)?:/i.test(utility)
+      );
     }) &&
     certainClasses(opening, functions) !== null
   );
