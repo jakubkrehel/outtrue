@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.9.3
+
 `visible-focus` now allows text inputs and textareas with `bg-transparent` to omit their inner outline. It still checks fields with another background utility or an inline background.
 
 ## 0.9.2
