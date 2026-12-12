@@ -4,16 +4,18 @@
 
 ### Presets
 
+- `outtrue/antialiased-on-root` joins `code-recommended` and remains in `code-strict` and `code-all`. `outtrue/no-disabled-submit` joins `code-opinionated` from `code-all`.
+
 - `configs/code-strict.json` and `configs.strict` now hold every rule of `code-recommended` as well, so extend one of them, not both.
 - The new `configs/code-opinionated.json` and `configs.opinionated` hold house style that reasonable teams disagree on. Extend it beside `code-recommended` or `code-strict`. `outtrue/no-comments`, `outtrue/text-wrap`, `outtrue/cross-fade-will-change` and `outtrue/smart-punctuation` move there from `code-all`, and `outtrue/logical-properties` from `code-strict`.
 - `outtrue/input-16px-on-mobile` moves from `code-strict` to `code-recommended`, and `outtrue/label-in-name` and `outtrue/transition-covers-change` join it from `code-all`. `outtrue/no-transition-all` moves from `code-recommended` to `code-strict`.
-- `code-strict` gains `outtrue/concentric-radius`, `outtrue/disable-needs-reason`, `outtrue/no-disabled-submit`, `outtrue/no-layout-id-enter-exit`, `outtrue/no-low-level-font-settings`, `outtrue/no-theme-switch-transition`, `outtrue/no-typed-uppercase`, `outtrue/no-w-screen`, `outtrue/origin-from-trigger`, `outtrue/sized-next-image`, `outtrue/tabular-numbers`, `outtrue/touch-action-on-drag` and `outtrue/woff2-fonts`, which were only in `code-all`.
+- `code-strict` gains `outtrue/concentric-radius`, `outtrue/disable-needs-reason`, `outtrue/no-layout-id-enter-exit`, `outtrue/no-low-level-font-settings`, `outtrue/no-theme-switch-transition`, `outtrue/no-w-screen`, `outtrue/origin-from-trigger`, `outtrue/sized-next-image`, `outtrue/tabular-numbers`, `outtrue/touch-action-on-drag` and `outtrue/woff2-fonts`, which were only in `code-all`.
 - `outtrue/dev-only-imports`, `outtrue/restricted-classes`, `outtrue/scoped-imports` and `outtrue/spring-tokens` stay in `code-all` alone, since they report nothing until they are given the project's names.
 - `configs/all.json` turns on the new `slots` option of `layout-only-classname`. The other design-system configs are unchanged.
 
 ### Removed
 
-- Remove `outtrue/copy-terms` and `outtrue/explicit-date-locale` from configs, disable comments and baselines. Both rules have been removed.
+- Remove `outtrue/copy-terms`, `outtrue/explicit-date-locale` and `outtrue/no-typed-uppercase` from configs, disable comments and baselines.
 
 ### Renamed
 
@@ -23,12 +25,20 @@
 
 - Accessibility, in `code-recommended`: `outtrue/visible-focus` for `outline-none` on a control with no other focus style, `outtrue/no-dangling-label` for a label whose `htmlFor` matches no id in its file, `outtrue/pausable-video` for a `<video autoPlay loop>` nothing can pause, `outtrue/image-needs-name` for an `svg` or other image role with no accessible name, `outtrue/no-hidden-focusable` for `aria-hidden` around a control Tab still reaches and `outtrue/reveal-on-focus` for a control shown on hover but never on focus. In `code-strict`: `outtrue/link-for-navigation` for a button whose `onClick` only navigates, `outtrue/no-redundant-aria-label` for an `aria-label` that repeats the visible text and `outtrue/reduced-motion-scroll` for smooth scrolling with no reduced-motion check.
 - Layout, in `code-strict`: `outtrue/overlay-fits-viewport` for a centered `fixed` panel with no height cap and no scroll, `outtrue/no-squashed-icons` for an icon without `shrink-0` beside text that can grow, and `outtrue/minmax-fr-tracks` for a bare `1fr` track that grows to fit a long word.
-- Typography: `outtrue/no-light-small-text` for a weight under 400 on text under 18px and `outtrue/heading-size-order` for a heading larger than a higher-level one, in `code-strict`, and `outtrue/uppercase-tracking` for small `uppercase` text with no letter spacing, in `code-opinionated`.
+- Typography: `outtrue/uppercase-tracking` for small `uppercase` text with no letter spacing, in `code-opinionated`.
 - Colors, in `code-recommended`: `outtrue/text-contrast` warns when text and background colors on one element fall below 4.5:1, or 3:1 for large text, in the light or dark theme. It remains a warning in `code-strict` and `code-all`. `outtrue/dark-variant-matches-theme` reports a `dark:` class when `@custom-variant dark` and the theme's dark color tokens switch on different things.
 - UI, in `code-strict`: `outtrue/contain-overlay-scroll` for a menu, popover or fixed panel that scrolls with no `overscroll-contain`, and `outtrue/no-sticky-hover` for a hover state set in `onMouseEnter` that a tap on a touch screen leaves on.
 - Motion: `outtrue/no-press-when-disabled` for an `active:scale-*` press that still plays on a disabled control and `outtrue/inert-when-invisible` for a Motion control faded to `opacity: 0` that stays in the tab order, in `code-recommended`. `outtrue/reduced-motion-guard` for Motion movement in a project with no `<MotionConfig reducedMotion="user">` and `outtrue/no-layout-animation` for a transition or Motion target that animates a size, position, margin or padding, in `code-strict`.
 
 ### Changes
+
+- `outtrue/tabular-numbers` now checks timers and table cells by default. Set `standalone: true` to include single formatted values.
+- `outtrue/no-squashed-icons` leaves formatted counters and unknown function results alone. `outtrue/no-double-disabled` skips attributes a spread may override. `outtrue/woff2-fonts` ignores shadowed font loaders.
+- `prefer-shorthand` skips custom dimension pairs without a known size utility and no longer describes relative dimensions as a square.
+
+- `outtrue/visible-focus` also checks text inputs and textareas for a removed outline with no replacement.
+- `outtrue/minmax-fr-tracks` skips grids without evidence of text that can widen a flexible column, including grids of color swatches.
+- `outtrue/text-wrap` leaves long paragraphs and prose containers alone.
 
 - `text-contrast` follows CVA defaults and skips unreachable branches, hidden text and children that set their own colors. Circular `@apply` references no longer crash the linter. Both linters read JSX entities in class strings the same way.
 - Autofixes leave JavaScript expressions inside grid templates, addresses in copy and conditions that would run twice. A repeated field gets advice to use a unique id. `prefer-shorthand` checks the Tailwind version before writing `size-*` or a numeric z-index.
@@ -56,7 +66,6 @@
 - `outtrue/font-preload-crossorigin` accepts a lowercase `crossorigin`, which Solid writes, and leaves test files and fixtures.
 - `outtrue/input-16px-on-mobile` reads the `--text-*` sizes in the theme's `@theme` blocks, from its new `theme` option or the shared setting, so it reports a field in a theme size under 16px, such as `text-13`, and names the theme's 16px size when `text-base` is smaller. It leaves a field that is always `disabled` or `readOnly`, one whose `style` sets the font size, and one that small screens never show, such as `max-sm:hidden`. The classes it names keep a line height, as in `text-base/6 sm:text-sm/6`, and the `!` of an important size, and it says to write `text-base` in place of the small size when the field already has a `sm:` size.
 - `outtrue/no-low-level-font-settings` keeps the variant and `!` of the class it reports, so `md:![font-feature-settings:'tnum']` says to write `md:!tabular-nums`, and names the style property in a `style` or Motion object, such as `fontVariantNumeric: "slashed-zero"`. It leaves a feature turned off with `0` or `off`, the settings of a `fontFamily` entry in a Tailwind 3 config and test files, and names `[font-stretch:110%]` for `"wdth"` on Tailwind 3.
-- `outtrue/no-typed-uppercase` reads the messages of `toast` calls, which its new `calls` option lists, and needs two words in capitals in a row, so `JPG · 1.4 MB`, `SWIFT / IBAN` and `OPENAI_API_KEY` are left, as is text in a script without capitals, such as Arabic. It says to write the copy in sentence case only when the `uppercase` class is already on the element or one above it, and never suggests the class for a toast.
 - `outtrue/smart-punctuation` reports a hyphen in a numeric range, such as `5-7`, and two hyphens written for a dash, and `--fix` writes `–` and `—`. It reads the messages of `toast` calls, which its new `calls` option lists, and its new `terms` option takes a map of punctuation replacements, so the fix never writes a mark the project bans. It leaves text in an element named for code or set in `whitespace-pre`, text between backticks, straight quotes in monospaced text and the geresh and gershayim of Hebrew, such as `צ'אט`.
 - `outtrue/tabular-numbers` leaves a number whose digits a project stylesheet already sets, such as `td { font-variant-numeric: tabular-nums }`, a number in `code`, `kbd`, `pre`, `samp` or `title`, a figure in a sentence of more than three words, a date that `toLocaleString()` writes in words such as `{ month: "long" }`, an `ImageResponse` file and test files. It accepts digits set another way on the element or one above it, such as `proportional-nums` or a `style` with `fontVariantNumeric`, reads `font-features-['tnum']` as tabular digits, and reports an element once however many numbers it shows.
 - `outtrue/text-wrap` counts the words inside nested elements, across `<br />` lines and in strings in braces, and takes the longer string of a condition, so `Create <span>T3</span> App` and `{saved ? "Saved" : "Save"}` are left as short text. It also leaves a heading or paragraph whose wrap a project stylesheet sets, such as `h1, h2 { text-wrap: balance }`, one whose `style` sets it, one inside an element that does not wrap, an element that holds only an icon or an image, an `ImageResponse` file and test files.
@@ -118,7 +127,7 @@
 - The class rules of both plugins read a prop named like `iconClassName` or `popoverContentClassName` the same way as `className`, so a raw color or a `!` moved into a slot prop no longer gets past them, and a baseline may need writing again. `no-rebuilt-primitives`, `icon-button-label`, `no-reach-in-selectors` and, without `slots`, `layout-only-classname` still read only `className` and `class`.
 - The class rules read a module constant only where no local of the same name hides it, including one declared in a `switch` case or with `var` in a block, so a local's classes are no longer checked as the constant's.
 - The class rules no longer read the variant names of a `cva` call as classes: the keys under `variants`, the values in `defaultVariants` and `compoundVariants`, and the props of a call not in `functions`, such as `buttonVariants({ variant: "outline" })`. A rule that weighs every class of an element stays quiet on one with Solid's `classList`.
-- `outtrue/no-typed-uppercase` and `outtrue/smart-punctuation` read a string inside a fragment, a template literal with no values and both branches of a condition, such as `{saving ? "Saving..." : "Save"}`. They leave text in an element named for code, such as `CodeBlockContent`, `Kbd` or `SyntaxHighlighter`, and text set in `whitespace-pre`, and `syntax` joins the default `skip` list.
+- `outtrue/smart-punctuation` reads a string inside a fragment, a template literal with no values and both branches of a condition, such as `{saving ? "Saving..." : "Save"}`. It leaves text in an element named for code, such as `CodeBlockContent`, `Kbd` or `SyntaxHighlighter`, and text set in `whitespace-pre`, and `syntax` joins the default `skip` list.
 - The rules that check a `style` object read one written with CSS property names, as Solid writes it, such as `{ "text-wrap": "balance" }`.
 
 ## 0.8.1

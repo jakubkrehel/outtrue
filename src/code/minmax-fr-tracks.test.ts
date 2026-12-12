@@ -16,14 +16,14 @@ test("reports a bare fr track in an arbitrary grid template", () => {
   const result = lint(rule, {
     [path]: page(
       [
-        '<div className="grid grid-cols-[auto_1fr] gap-3"><p>{props.children}</p></div>',
-        '<div className="grid md:grid-cols-[18rem_1fr]"><main>{props.children}</main></div>',
-        '<div className="grid grid-cols-[1.5fr_1fr] gap-4" />',
-        '<div className="grid grid-cols-[1fr_1fr]" />',
-        '<div className="grid grid-cols-[repeat(3,1fr)]" />',
-        '<div className="grid grid-cols-[repeat(var(--cols),1fr)]" />',
-        '<div className="grid [grid-template-columns:200px_1fr]" />',
-        '<div className="grid grid-cols-[[full-start]_1fr_[full-end]]" />',
+        '<div className="grid grid-cols-[auto_1fr] gap-3"><span>Name</span><p>{props.children}</p></div>',
+        '<div className="grid md:grid-cols-[18rem_1fr]"><aside /><main>{props.children}</main></div>',
+        '<div className="grid grid-cols-[1.5fr_1fr] gap-4"><span>{props.title}</span></div>',
+        '<div className="grid grid-cols-[1fr_1fr]"><span>{props.title}</span></div>',
+        '<div className="grid grid-cols-[repeat(3,1fr)]"><span>{props.title}</span></div>',
+        '<div className="grid grid-cols-[repeat(var(--cols),1fr)]"><span>{props.title}</span></div>',
+        '<div className="grid [grid-template-columns:200px_1fr]"><span>Label</span><span>{props.title}</span></div>',
+        '<div className="grid grid-cols-[[full-start]_1fr_[full-end]]"><span>{props.title}</span></div>',
       ].join("\n      "),
     ),
   });
@@ -76,8 +76,8 @@ test("reports a bare fr track in a style", () => {
   const result = lint(rule, {
     [path]: page(
       [
-        '<div className="grid" style={{ gridTemplateColumns: "1fr 1fr" }} />',
-        '<div className="grid" style={{ gridTemplateColumns: `repeat(${props.columns}, 1fr)` }} />',
+        '<div className="grid" style={{ gridTemplateColumns: "1fr 1fr" }}><span>{props.title}</span></div>',
+        '<div className="grid" style={{ gridTemplateColumns: `repeat(${props.columns}, 1fr)` }}><span>{props.title}</span></div>',
       ].join("\n      "),
     ),
   });
@@ -92,19 +92,19 @@ test("leaves tracks that can shrink, rows and grids that scroll on purpose", () 
   const result = lint(rule, {
     [path]: page(
       [
-        '<div className="grid grid-cols-3" />',
-        '<div className="grid grid-cols-[auto_minmax(0,1fr)]" />',
-        '<div className="grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]" />',
-        '<div className="grid h-dvh grid-rows-[auto_1fr_auto]" />',
-        '<div className="overflow-x-auto"><div className="grid min-w-[640px] grid-cols-[200px_1fr_1fr]" /></div>',
-        '<div className="grid w-max grid-cols-[200px_1fr]" />',
-        '<div className="grid grid-cols-(--cols)" />',
-        '<div className="grid grid-cols-subgrid" />',
-        '<div className="grid grid-cols-[var(--cols)]" />',
-        '<div className="grid grid-cols-[200px_fit-content(1fr)]" />',
-        '<div className="grid grid-cols-[1fr,auto]" />',
-        '<div style={{ gridTemplateColumns: "minmax(0, 1fr) auto" }} />',
-        '<div className="overflow-x-auto"><div style={{ gridTemplateColumns: "200px 1fr" }} /></div>',
+        '<div className="grid grid-cols-3"><span>{props.title}</span></div>',
+        '<div className="grid grid-cols-[auto_minmax(0,1fr)]"><span>{props.title}</span></div>',
+        '<div className="grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]"><span>{props.title}</span></div>',
+        '<div className="grid h-dvh grid-rows-[auto_1fr_auto]"><span>Label</span><span>{props.title}</span></div>',
+        '<div className="overflow-x-auto"><div className="grid min-w-[640px] grid-cols-[200px_1fr_1fr]"><span>Label</span><span>{props.title}</span></div></div>',
+        '<div className="grid w-max grid-cols-[200px_1fr]"><span>Label</span><span>{props.title}</span></div>',
+        '<div className="grid grid-cols-(--cols)"><span>{props.title}</span></div>',
+        '<div className="grid grid-cols-subgrid"><span>{props.title}</span></div>',
+        '<div className="grid grid-cols-[var(--cols)]"><span>{props.title}</span></div>',
+        '<div className="grid grid-cols-[200px_fit-content(1fr)]"><span>{props.title}</span></div>',
+        '<div className="grid grid-cols-[1fr,auto]"><span>{props.title}</span></div>',
+        '<div style={{ gridTemplateColumns: "minmax(0, 1fr) auto" }}><span>{props.title}</span></div>',
+        '<div className="overflow-x-auto"><div style={{ gridTemplateColumns: "200px 1fr" }}><span>{props.title}</span></div></div>',
       ].join("\n      "),
     ),
   });
@@ -139,7 +139,9 @@ test("reads commas between tracks as Tailwind 3 does", () => {
   };
   const result = lint(rule, {
     ...project,
-    [path]: page('<div className="grid grid-cols-[1fr,auto]" />'),
+    [path]: page(
+      '<div className="grid grid-cols-[1fr,auto]"><span>{props.title}</span></div>',
+    ),
   });
 
   expect(result[path]).toStrictEqual([
@@ -154,20 +156,20 @@ test("reads commas between tracks as Tailwind 3 does", () => {
 test("wraps the bare tracks in minmax", () => {
   const code = page(
     [
-      '<div className="grid grid-cols-[auto_1fr] gap-3" />',
-      '<div className="grid grid-cols-[1fr_1fr]" />',
-      '<div style={{ gridTemplateColumns: "1fr 200px" }} />',
-      "<div style={{ gridTemplateColumns: `repeat(${props.columns}, 1fr)` }} />",
+      '<div className="grid grid-cols-[auto_1fr] gap-3"><span>Label</span><span>{props.title}</span></div>',
+      '<div className="grid grid-cols-[1fr_1fr]"><span>{props.title}</span></div>',
+      '<div style={{ gridTemplateColumns: "1fr 200px" }}><span>{props.title}</span></div>',
+      "<div style={{ gridTemplateColumns: `repeat(${props.columns}, 1fr)` }}><span>{props.title}</span></div>",
     ].join("\n      "),
   );
 
   expect(fixed(rule, code)).toBe(
     page(
       [
-        '<div className="grid grid-cols-[auto_minmax(0,1fr)] gap-3" />',
-        '<div className="grid grid-cols-2" />',
-        '<div style={{ gridTemplateColumns: "minmax(0, 1fr) 200px" }} />',
-        "<div style={{ gridTemplateColumns: `repeat(${props.columns}, minmax(0, 1fr))` }} />",
+        '<div className="grid grid-cols-[auto_minmax(0,1fr)] gap-3"><span>Label</span><span>{props.title}</span></div>',
+        '<div className="grid grid-cols-2"><span>{props.title}</span></div>',
+        '<div style={{ gridTemplateColumns: "minmax(0, 1fr) 200px" }}><span>{props.title}</span></div>',
+        "<div style={{ gridTemplateColumns: `repeat(${props.columns}, minmax(0, 1fr))` }}><span>{props.title}</span></div>",
       ].join("\n      "),
     ),
   );
@@ -175,8 +177,36 @@ test("wraps the bare tracks in minmax", () => {
 
 test("leaves JavaScript inside template substitutions alone", () => {
   const code = page(
-    '<div style={{ gridTemplateColumns: `${props.title === "} 1fr {" ? "auto" : "max-content"}` }} />',
+    '<div style={{ gridTemplateColumns: `${props.title === "} 1fr {" ? "auto" : "max-content"}` }}><span>{props.title}</span></div>',
   );
   expect(lint(rule, { [path]: code })[path]).toStrictEqual([]);
   expect(fixed(rule, code)).toBe(code);
+});
+
+test("leaves empty grids, detached styles, swatches and text outside the flexible track", () => {
+  const code =
+    page(
+      [
+        '<div className="grid grid-cols-[auto_1fr]" />',
+        '<div className="grid grid-cols-[auto_1fr]"><Icon /><div className="col-start-1">{props.title}</div></div>',
+        '<div className="grid grid-cols-[auto_1fr]"><span>{props.title}</span><Icon /></div>',
+        '<div className="grid grid-cols-[repeat(3,1fr)]">{props.items.map(item => <span key={item} className="size-full" />)}</div>',
+        '<div style={{ gridTemplateColumns: "1fr 1fr" }}><span>A</span><span>B</span></div>',
+        '<div className="grid grid-cols-[1fr_auto]"><span className="break-all">{props.title}</span><Icon /></div>',
+        '<div className="grid grid-cols-[1fr_auto]"><span {...props}>{props.title}</span><Icon /></div>',
+      ].join("\n"),
+    ) +
+    "export const gridStyle = { gridTemplateColumns: `repeat(${GRID}, 1fr)` };\n";
+  expect(lint(rule, { [path]: code })[path]).toStrictEqual([]);
+  expect(fixed(rule, code)).toBe(code);
+});
+
+test("keeps long URLs and mapped labels in scope", () => {
+  const code = page(
+    [
+      '<div className="grid grid-cols-[auto_1fr]"><Icon /><div><a href="/">https://example.com/averylongslug</a></div></div>',
+      '<div className="grid grid-cols-[repeat(3,1fr)]">{props.items.map(item => <span key={item}>{item}</span>)}</div>',
+    ].join("\n"),
+  );
+  expect(lint(rule, { [path]: code })[path]).toHaveLength(2);
 });

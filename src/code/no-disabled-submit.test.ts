@@ -19,9 +19,9 @@ test("reports a submit button that waits for a valid form", () => {
   });
 
   expect(result["src/app/page.tsx"]).toStrictEqual([
-    "disabled={!isValid} keeps the submit button off until the form is valid, with nothing saying what is missing, and a disabled button can't be focused. Leave it enabled and show the errors on submit.",
-    "!form.formState.isValid in disabled keeps the submit button off until the form is valid, with nothing saying what is missing, and a disabled button can't be focused. Remove !form.formState.isValid from disabled and show the errors on submit.",
-    "disabled={form.invalid} keeps the submit button off until the form is valid, with nothing saying what is missing, and a disabled button can't be focused. Leave it enabled and show the errors on submit.",
+    "disabled={!isValid} keeps the submit button off until the form is valid. Leave it enabled and show the errors on submit.",
+    "!form.formState.isValid in disabled keeps the submit button off until the form is valid. Remove !form.formState.isValid from disabled and show the errors on submit.",
+    "disabled={form.invalid} keeps the submit button off until the form is valid. Leave it enabled and show the errors on submit.",
   ]);
 });
 
@@ -40,7 +40,7 @@ test("names only the check that waits for validity in a longer condition", () =>
   });
 
   expect(result["src/app/page.tsx"]).toStrictEqual([
-    "!isValid in disabled keeps the submit button off until the form is valid, with nothing saying what is missing, and a disabled button can't be focused. Remove !isValid from disabled and show the errors on submit.",
+    "!isValid in disabled keeps the submit button off until the form is valid. Remove !isValid from disabled and show the errors on submit.",
   ]);
 });
 

@@ -101,3 +101,17 @@ test("leaves values that set neither state", () => {
 
   expect(result["src/app/page.tsx"]).toHaveLength(0);
 });
+
+test("only trusts disabled states written after the last spread", () => {
+  const result = lint(rule, {
+    "src/app/page.tsx": page(
+      [
+        "<button disabled={busy} {...props} aria-disabled={busy} />",
+        "<button aria-disabled={busy} {...props} disabled={busy} />",
+        "<button disabled={busy} aria-disabled={busy} {...props} />",
+        "<button {...props} disabled={busy} aria-disabled={busy} />",
+      ].join("\n"),
+    ),
+  });
+  expect(result["src/app/page.tsx"]).toStrictEqual([repeated("button")]);
+});

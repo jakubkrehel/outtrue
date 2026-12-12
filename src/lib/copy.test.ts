@@ -138,22 +138,3 @@ test("reads a toast inside code the same as anywhere else", () => {
 
   expect(result["src/app/page.tsx"]).toStrictEqual([said]);
 });
-
-test("asks for sentence case in a toast without the uppercase class", () => {
-  const result = lint("outtrue/no-typed-uppercase", {
-    "src/app/actions.ts": [
-      'import { toast } from "sonner";',
-      "",
-      "export function copy(count: number) {",
-      '  toast.success("LINK COPIED");',
-      "  toast(`${count} NEW ITEMS`);",
-      "}",
-      "",
-    ].join("\n"),
-  });
-
-  expect(result["src/app/actions.ts"]).toStrictEqual([
-    `"LINK COPIED" is typed in capitals, so a screen reader may spell it out letter by letter and the copy can't be restyled. Write "Link copied".`,
-    `"NEW ITEMS" is typed in capitals, so a screen reader may spell it out letter by letter and the copy can't be restyled. Write "New items".`,
-  ]);
-});

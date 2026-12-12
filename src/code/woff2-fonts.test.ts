@@ -49,3 +49,16 @@ test("leaves test files, stories and fixtures, which do not ship", () => {
   expect(result["src/app/fonts.test.ts"]).toHaveLength(0);
   expect(result["test/fixtures/app/fonts.ts"]).toHaveLength(0);
 });
+
+test("leaves a shadowed loader and still checks the imported alias", () => {
+  const result = lint(rule, {
+    "src/fonts.ts": [
+      'import load from "next/font/local";',
+      'export function preview(load) { return load({ src: "preview.ttf" }); }',
+      'export const text = load({ src: "text.ttf" });',
+    ].join("\n"),
+  });
+  expect(result["src/fonts.ts"]).toStrictEqual([
+    "text.ttf is not compressed. Convert it to .woff2, which every current browser reads, and load that file.",
+  ]);
+});

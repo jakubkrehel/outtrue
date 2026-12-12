@@ -46,6 +46,16 @@ export const noDoubleDisabled = ratcheted({}, ({ report, source }): Visitor => {
       if (!CONTROLS.has(tag) || !disabled || !aria) {
         return;
       }
+      const attributes = node.attributes ?? [];
+      const spread = attributes.findLastIndex(
+        (item) => item.type === "JSXSpreadAttribute",
+      );
+      if (
+        spread > attributes.indexOf(disabled) ||
+        spread > attributes.indexOf(aria)
+      ) {
+        return;
+      }
       const state = written(disabled);
       if (OFF.has(state) || OFF.has(written(aria)) || state !== written(aria)) {
         return;

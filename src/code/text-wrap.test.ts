@@ -12,7 +12,7 @@ test("reports a heading and a paragraph with no wrapping style", () => {
     "src/app/page.tsx": page(
       [
         "<h2>Design engineering for the rest of us</h2>",
-        "<p>{description}</p>",
+        "<p>Your report is ready to download</p>",
       ].join("\n      "),
     ),
   });
@@ -31,7 +31,7 @@ test("leaves a heading or paragraph whose wrapping a stylesheet sets for every o
       [
         "<h1>Design engineering for the rest of us</h1>",
         "<h2>Design engineering for the rest of us</h2>",
-        "<p>{description}</p>",
+        "<p>Your report is ready to download</p>",
         "<h3>Design engineering for the rest of us</h3>",
       ].join("\n      "),
     ),
@@ -49,7 +49,7 @@ test("leaves every heading and paragraph when a stylesheet sets wrapping on body
     "src/app/page.tsx": page(
       [
         "<h2>Design engineering for the rest of us</h2>",
-        "<p>{description}</p>",
+        "<p>Your report is ready to download</p>",
       ].join("\n      "),
     ),
   });
@@ -63,10 +63,13 @@ test("leaves set wrapping, short text and what it cannot read", () => {
       [
         '<h2 className="text-balance">Design engineering for the rest of us</h2>',
         "<h1>Pricing</h1>",
-        '<p className="truncate">{description}</p>',
-        '<div className="text-pretty"><p>{description}</p></div>',
-        "<p className={props.className}>{description}</p>",
-        "<span>{description}</span>",
+        "<p>{expense.name}</p>",
+        "<h2>{group.label}</h2>",
+        "<p>{member.userEmail}</p>",
+        '<p className="truncate">Your report is ready to download</p>',
+        '<div className="text-pretty"><p>Your report is ready to download</p></div>',
+        "<p className={props.className}>Your report is ready to download</p>",
+        "<span>Your report is ready to download</span>",
         "<h3 />",
       ].join("\n      "),
     ),
@@ -79,12 +82,12 @@ test("leaves wrapping set in style, in an arbitrary class or by a parent that do
   const result = lint(rule, {
     "src/app/page.tsx": page(
       [
-        "<p style={{ textWrap: wrap }}>{description}</p>",
-        '<div style={{ whiteSpace: "nowrap" }}><p>{description}</p></div>',
-        "<p style={styles.description}>{description}</p>",
-        '<h2 className="[text-wrap:balance]">{title}</h2>',
-        '<div className="truncate"><p>{description}</p></div>',
-        '<div className="whitespace-nowrap"><h3>{title}</h3></div>',
+        "<p style={{ textWrap: wrap }}>Your report is ready to download</p>",
+        '<div style={{ whiteSpace: "nowrap" }}><p>Your report is ready to download</p></div>',
+        "<p style={styles.description}>Your report is ready to download</p>",
+        '<h2 className="[text-wrap:balance]">Manage your account settings</h2>',
+        '<div className="truncate"><p>Your report is ready to download</p></div>',
+        '<div className="whitespace-nowrap"><h3>Manage your account settings</h3></div>',
       ].join("\n      "),
     ),
   });
@@ -96,8 +99,8 @@ test("reads a style written with CSS property names, as Solid writes it", () => 
   const result = lint(rule, {
     "src/app/page.tsx": page(
       [
-        '<h2 style={{ "text-wrap": "balance" }}>{title}</h2>',
-        '<div style={{ "white-space": "nowrap" }}><p class="text-sm">{description}</p></div>',
+        '<h2 style={{ "text-wrap": "balance" }}>Manage your account settings</h2>',
+        '<div style={{ "white-space": "nowrap" }}><p class="text-sm">Your report is ready to download</p></div>',
       ].join("\n      "),
     ),
   });
@@ -108,7 +111,7 @@ test("reads a style written with CSS property names, as Solid writes it", () => 
 test("reads a style written with as", () => {
   const result = lint(rule, {
     "src/app/page.tsx": page(
-      '<div style={{ "--cols": 3 } as CSSProperties}><h2>{plan.name}</h2></div>',
+      '<div style={{ "--cols": 3 } as CSSProperties}><h2>Pick a plan for your team</h2></div>',
     ),
   });
 
@@ -178,7 +181,7 @@ test("counts the longer of the strings a condition picks", () => {
 test("leaves an image that ImageResponse renders, which reads no classes", () => {
   const result = lint(rule, {
     "src/app/opengraph-image.tsx":
-      'import { ImageResponse } from "next/og";\n\nexport default function Image() {\n  return new ImageResponse(\n    <div style={{ display: "flex" }}>\n      <h1 style={{ fontSize: 64 }}>{title}</h1>\n      <p>Built with React, TypeScript and Tailwind CSS.</p>\n    </div>,\n  );\n}\n',
+      'import { ImageResponse } from "next/og";\n\nexport default function Image() {\n  return new ImageResponse(\n    <div style={{ display: "flex" }}>\n      <h1 style={{ fontSize: 64 }}>Manage your account settings</h1>\n      <p>Built with React, TypeScript and Tailwind CSS.</p>\n    </div>,\n  );\n}\n',
   });
 
   expect(result["src/app/opengraph-image.tsx"]).toHaveLength(0);
@@ -215,4 +218,29 @@ test("reads a class name declared in a switch case or by a var in a block, which
   expect(result["src/app/module.tsx"]).toStrictEqual([
     "<p> can end with one word on its last line. Add text-pretty.",
   ]);
+});
+
+const words = (count: number) => "word ".repeat(count).trim();
+
+test("distinguishes short descriptions from prose independently of source lines", () => {
+  const result = lint(rule, {
+    "src/app/page.tsx": page(
+      [
+        `<p>${words(49)}</p>`,
+        `<p>${words(25)} <em>${words(25)}</em></p>`,
+        `<p>One two three ${"a".repeat(285)}</p>`,
+        `<p>One two three ${"a".repeat(286)}</p>`,
+        `<p>{\`${words(50)}\`}</p>`,
+        '<div className="prose"><p>Four short words here</p></div>',
+        `<p>{open ? "${words(50)}" : "Read this short introduction"}</p>`,
+        '<div className="prose"><p>{article}</p><div className="not-prose"><p>Read this short introduction</p></div></div>',
+        "<article><p>Read\nthis\nshort\ncard\ndescription</p></article>",
+      ].join("\n"),
+    ),
+  });
+  expect(result["src/app/page.tsx"]).toStrictEqual(
+    Array(4).fill(
+      "<p> can end with one word on its last line. Add text-pretty.",
+    ),
+  );
 });

@@ -8,14 +8,16 @@ import {
 import { CLASS_FUNCTIONS, tokensOf, utilityOf } from "../lib/classes.ts";
 import { type ElementStyle, elementStyles } from "../lib/css.ts";
 import {
+  attributeOf,
   holders,
   keyOf,
   styleSets,
   tagOf,
+  textOf,
   writtenClasses,
 } from "../lib/elements.ts";
 import { rendersImage } from "../lib/imports.ts";
-import { list } from "../lib/options.ts";
+import { boolean, list } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 const FORMATTERS = new Set(["padStart", "toFixed", "toLocaleString"]);
@@ -99,9 +101,39 @@ function wordsOnly(call: Node) {
   return words;
 }
 
+const ALIGNED_ROLES = new Set(["cell", "gridcell", "timer"]);
+
+function aligned(opening: Node) {
+  return (
+    tagOf(opening) === "td" ||
+    ALIGNED_ROLES.has(textOf(attributeOf(opening, "role")) ?? "")
+  );
+}
+
+function clock(element: Node) {
+  const children = element.children ?? [];
+  return (
+    children.some(
+      (child) => child.type === "JSXText" && stringOf(child)?.trim() === ":",
+    ) &&
+    children.some(
+      ({ expression }) =>
+        expression?.type === "CallExpression" &&
+        lastName(expression.callee) === "padStart" &&
+        expression.arguments?.[0]?.value === 2 &&
+        expression.arguments[1]?.value === "0",
+    )
+  );
+}
+
 export const tabularNumbers = ratcheted(
-  { functions: list(CLASS_FUNCTIONS) },
-  ({ isTest, options: { functions }, project, report }): Visitor => {
+  { functions: list(CLASS_FUNCTIONS), standalone: boolean(false) },
+  ({
+    isTest,
+    options: { functions, standalone },
+    project,
+    report,
+  }): Visitor => {
     if (isTest) {
       return {};
     }
@@ -150,6 +182,9 @@ export const tabularNumbers = ratcheted(
           return;
         }
         const openings = [opening, ...holders(opening)];
+        if (!standalone && !openings.some(aligned) && !clock(element)) {
+          return;
+        }
         const set =
           settledInStylesheet(openings) ||
           openings.some((holder) => {

@@ -217,3 +217,16 @@ test("adds shrink-0 to the item", () => {
     ),
   );
 });
+
+test("leaves icons beside formatted counters and unknown function results", () => {
+  const code = page(
+    [
+      '<div className="flex"><Check className="size-4" />{count.toLocaleString("en-US")} words</div>',
+      '<div className="flex"><Check className="size-4" /><span>{timeLabel(progress, minutes)}</span></div>',
+      '<div className="flex"><Check className="size-4" />{format?.(value)}</div>',
+    ].join("\n"),
+    lucide,
+  );
+  expect(lint(rule, { [path]: code })[path]).toStrictEqual([]);
+  expect(fixed(rule, code)).toBe(code);
+});

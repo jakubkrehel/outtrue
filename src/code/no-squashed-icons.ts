@@ -260,14 +260,6 @@ function isNumber(node: Node | undefined): boolean {
   }
 }
 
-function isMap(node: Node) {
-  return (
-    node.type === "CallExpression" &&
-    node.callee?.type === "MemberExpression" &&
-    lastName(node.callee) === "map"
-  );
-}
-
 export const noSquashedIcons = ratcheted(
   {
     functions: list(CLASS_FUNCTIONS),
@@ -361,18 +353,20 @@ export const noSquashedIcons = ratcheted(
             : (node.quasis ?? []).length;
         }
         default: {
-          if (isMap(node)) {
-            return 0;
+          if (node.type === "ChainExpression" && node.expression) {
+            return textLength(node.expression, depth);
           }
           if (isNumber(node)) {
             return NUMBER_LENGTH;
           }
-          const [wrapped] =
-            node.type === "CallExpression" ? (node.arguments ?? []) : [];
+          if (node.type !== "CallExpression") {
+            return Number.POSITIVE_INFINITY;
+          }
+          const [wrapped] = node.arguments ?? [];
           return wrapped?.type === "JSXElement" ||
             wrapped?.type === "JSXFragment"
             ? textLength(wrapped, depth + 1)
-            : Number.POSITIVE_INFINITY;
+            : 0;
         }
       }
     };

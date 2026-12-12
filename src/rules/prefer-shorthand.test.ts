@@ -59,14 +59,20 @@ test("keeps the line breaks between the classes it fixes", () => {
   ).toContain('className="flex size-4\n    p-2"');
 });
 
-test("reports a square it cannot safely fix and leaves it as written", () => {
-  for (const classes of [
-    "w-card h-card",
-    "w-lh h-lh",
-    "w-sm h-sm",
-    "size-8 w-4 h-4",
-    "h-[36px] w-4 h-4",
-  ]) {
+test("skips matching names without a known size utility", () => {
+  for (const classes of ["w-card h-card", "w-lh h-lh", "w-sm h-sm"]) {
+    const code = `export default () => <div className="${classes}" />;`;
+    expect(
+      lint("prefer-shorthand", { "src/app/page.tsx": code })[
+        "src/app/page.tsx"
+      ],
+    ).toStrictEqual([]);
+    expect(fixed("prefer-shorthand", code)).toBe(code);
+  }
+});
+
+test("reports matching dimensions without fixing conflicting classes", () => {
+  for (const classes of ["size-8 w-4 h-4", "h-[36px] w-4 h-4"]) {
     const code = `export default function Fixture() {\n  return <div className="${classes}" />;\n}\n`;
 
     expect(fixed("prefer-shorthand", code)).toBe(code);
@@ -75,7 +81,7 @@ test("reports a square it cannot safely fix and leaves it as written", () => {
       lint("prefer-shorthand", { "src/app/page.tsx": code })[
         "src/app/page.tsx"
       ]?.join("\n"),
-    ).toContain("is a square");
+    ).toContain("Use size-4");
   }
 });
 
@@ -250,4 +256,15 @@ test("only suggests square and z-index utilities available in Tailwind 3", () =>
       ],
     ).toHaveLength(expected === "size-4" ? 2 : 1);
   }
+});
+
+test("leaves custom dimensions and describes relative sizing without assuming a square", () => {
+  const code =
+    '<div className="w-40 h-20"><div className="w-full h-full" /><div className="w-sidebar h-sidebar" /></div>';
+  expect(
+    lint("prefer-shorthand", { "src/page.tsx": code })["src/page.tsx"],
+  ).toStrictEqual(["w-full h-full set both dimensions. Use size-full."]);
+  expect(fixed("prefer-shorthand", code)).toBe(
+    code.replace("w-full h-full", "size-full"),
+  );
 });

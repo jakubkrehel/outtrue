@@ -193,13 +193,13 @@ function shorthands(text: string, checks: Checks, version: () => Version) {
   for (const [key, { token, variant }] of checks.square ? widths : []) {
     const value = key.slice(variant.length);
     const height = heights.get(key);
-    if (height && value !== "screen" && hasSize(version())) {
-      const safe = SIZE_VALUE.test(value) && sized.get(variant) === 2;
+    if (height && SIZE_VALUE.test(value) && hasSize(version())) {
+      const safe = sized.get(variant) === 2;
       found.push({
         ...(safe && {
           edits: { [height]: "", [token]: `${variant}size-${value}` },
         }),
-        message: `${variant}w-${value} ${variant}h-${value} is a square. Use ${variant}size-${value}.`,
+        message: `${variant}w-${value} ${variant}h-${value} set both dimensions. Use ${variant}size-${value}.`,
       });
     }
   }

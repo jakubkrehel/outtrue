@@ -85,8 +85,8 @@ export const noDisabledSubmit = ratcheted(
       report({
         message:
           waiting === held
-            ? `disabled={${text}} keeps the submit button off until the form is valid, with nothing saying what is missing, and a disabled button can't be focused. Leave it enabled and show the errors on submit.`
-            : `${text} in disabled keeps the submit button off until the form is valid, with nothing saying what is missing, and a disabled button can't be focused. Remove ${text} from disabled and show the errors on submit.`,
+            ? `disabled={${text}} keeps the submit button off until the form is valid. Leave it enabled and show the errors on submit.`
+            : `${text} in disabled keeps the submit button off until the form is valid. Remove ${text} from disabled and show the errors on submit.`,
         node: disabled,
       });
     },

@@ -132,7 +132,7 @@ Every rule has options for your folders, names and exceptions. They are in [OPTI
 
 ## Rules outside the design system
 
-A second plugin, `outtrue`, holds seventy-two rules for accessibility, layout, type, color, UI, motion and the codebase itself. It is loaded from `outtrue/code` and its rules are `outtrue/<rule>`, so you turn it on separately from the design-system rules, or on its own:
+A second plugin, `outtrue`, holds sixty-nine rules for accessibility, layout, type, color, UI, motion and the codebase itself. It is loaded from `outtrue/code` and its rules are `outtrue/<rule>`, so you turn it on separately from the design-system rules, or on its own:
 
 ```json
 {
@@ -145,7 +145,7 @@ A second plugin, `outtrue`, holds seventy-two rules for accessibility, layout, t
 
 | Preset             | Turns on                                                                                                                                                                             |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `code-recommended` | Code that is broken, does nothing or fails WCAG 2.2 at level A or AA, such as `dialog-needs-name`. Safe on a codebase that has never seen these rules.                               |
+| `code-recommended` | Broken or ineffective code, WCAG 2.2 A and AA checks, and root-level font smoothing with `antialiased-on-root`.                                                                      |
 | `code-strict`      | Everything in `code-recommended`, and the practices that have one exact fix and rare exceptions, such as `min-hit-area`. On an existing codebase, run `--fix` and record a baseline. |
 | `code-opinionated` | House style that reasonable teams disagree on, such as `no-comments`. Extend it beside either preset above.                                                                          |
 | `code-all`         | Every rule, including the ones that report nothing until they are given the project's names.                                                                                         |
@@ -185,10 +185,10 @@ Each table gives a rule's smallest preset. `text-contrast` is a warning in every
 | `input-autocomplete`        | An email, password or phone `input` with no `autoComplete`.                                                                                                                       | strict      |
 | `link-for-navigation`       | A button whose `onClick` only navigates, such as `() => router.push("/settings")`, where a link belongs.                                                                          | strict      |
 | `min-hit-area`              | A button or link sized under 24px, such as `size-4`, with no padding and no `after:` hit area.                                                                                    | strict      |
-| `no-disabled-submit`        | A submit button disabled until the form is valid, such as `disabled={!isValid}`.                                                                                                  | strict      |
 | `no-redundant-aria-label`   | An `aria-label` that repeats the text its button, link or tab already shows, such as `<button aria-label="Save">Save</button>`.                                                   | strict      |
 | `reduced-motion-scroll`     | `behavior: "smooth"` in `scrollTo` or `scrollIntoView` with no reduced-motion check around it, and `scroll-smooth` without `motion-safe:`.                                        | strict      |
 | `stable-live-region`        | A `role="status"` or `aria-live="polite"` region rendered by a condition, such as `{message && <div role="status">}`.                                                             | strict      |
+| `no-disabled-submit`        | A submit button disabled until the form is valid, such as `disabled={!isValid}`.                                                                                                  | opinionated |
 
 ### Layout
 
@@ -204,18 +204,15 @@ Each table gives a rule's smallest preset. `text-contrast` is a warning in every
 
 | Rule                         | Reports                                                                                                                                                                    | Preset      |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| `antialiased-on-root`        | `antialiased` on anything but `<html>` or `<body>`.                                                                                                                        | recommended |
 | `complete-truncation`        | `text-ellipsis` without `overflow-hidden` and `whitespace-nowrap`, `WebkitLineClamp` without `display: -webkit-box`, and `truncate` text in a flex item with no `min-w-0`. | recommended |
 | `font-preload-crossorigin`   | A font preload `<link>` with no `crossOrigin`.                                                                                                                             | recommended |
 | `input-16px-on-mobile`       | An `input`, `textarea` or `select` under 16px on small screens, such as `text-sm`, which makes iOS Safari zoom the page.                                                   | recommended |
-| `antialiased-on-root`        | `antialiased` on anything but `<html>` or `<body>`.                                                                                                                        | strict      |
-| `heading-size-order`         | A heading larger than a higher-level heading in the same component, such as `<h3 className="text-lg">` beside `<h2 className="text-sm">`.                                  | strict      |
-| `no-light-small-text`        | A weight under 400 on text under 18px, such as `text-xs font-light`.                                                                                                       | strict      |
 | `no-low-level-font-settings` | `font-feature-settings` or `font-variation-settings` for a feature with its own property, such as `"tnum"` for `tabular-nums`.                                             | strict      |
-| `no-typed-uppercase`         | Copy typed in capitals, where the `uppercase` class belongs.                                                                                                               | strict      |
-| `tabular-numbers`            | A number from `toFixed()`, `toLocaleString()` or `padStart()` shown without `tabular-nums`.                                                                                | strict      |
+| `tabular-numbers`            | A formatted number in a timer or table cell without `tabular-nums`.                                                                                                        | strict      |
 | `woff2-fonts`                | A `.ttf`, `.otf` or `.woff` file loaded with `next/font/local`.                                                                                                            | strict      |
 | `smart-punctuation`          | `...`, straight quotes and apostrophes, a hyphen in a range such as `5-7` and `--` in copy. `oxlint --fix` writes `…`, `’`, `“ ”`, `–` and `—`.                            | opinionated |
-| `text-wrap`                  | A heading without `text-balance` or a paragraph without `text-pretty`.                                                                                                     | opinionated |
+| `text-wrap`                  | A heading without `text-balance` or a short description without `text-pretty`.                                                                                             | opinionated |
 | `uppercase-tracking`         | `uppercase` on text of 14px or less with no letter spacing, such as `text-xs uppercase`.                                                                                   | opinionated |
 
 ### Colors

@@ -6,6 +6,7 @@
     }
   ],
   "rules": {
+    "outtrue/antialiased-on-root": "error",
     "outtrue/aria-label-needs-role": "error",
     "outtrue/complete-truncation": "error",
     "outtrue/dark-variant-matches-theme": "error",

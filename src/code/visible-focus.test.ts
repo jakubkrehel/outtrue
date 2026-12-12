@@ -153,9 +153,6 @@ test("leaves an element the keyboard can't reach or can't see", () => {
   const result = lint(rule, {
     [path]: page(
       [
-        '<input className="outline-none" />',
-        '<input type="email" className="outline-none" />',
-        '<textarea className="outline-none" />',
         '<button disabled className="outline-none">Save</button>',
         '<button tabIndex={-1} className="outline-none">Undo</button>',
         '<div tabIndex={0} className="outline-none" />',
@@ -330,6 +327,48 @@ test("leaves every element when a stylesheet rule outside a layer draws the focu
   expect(result["apps/ring/src/app/page.tsx"]).toStrictEqual([]);
   expect(result["apps/shadow/src/app/page.tsx"]).toStrictEqual([]);
   expect(result["apps/base/src/app/page.tsx"]).toStrictEqual([
+    hidden("outline-none", "<button>"),
+  ]);
+});
+
+test("reports removed focus on text fields while preserving managed and styled fields", () => {
+  const result = lint(rule, {
+    [path]: page(
+      [
+        '<input className="outline-none" />',
+        '<input type="email" className="outline-none" />',
+        '<textarea className="outline-none" />',
+        '<input type="hidden" className="outline-none" />',
+        '<input type={kind} className="outline-none" />',
+        '<textarea disabled className="outline-none" />',
+        '<input role="combobox" className="outline-none" />',
+        '<input className="outline-none focus:border-blue-500" />',
+        '<div className="focus-within:ring-2"><input className="outline-none" /></div>',
+        '<input {...props} className="outline-none" />',
+      ].join("\n"),
+    ),
+  });
+  expect(result[path]).toStrictEqual([
+    hidden("outline-none", "<input>"),
+    hidden("outline-none", "<input>"),
+    hidden("outline-none", "<textarea>"),
+  ]);
+});
+
+test("keeps a field's focus border in the theme without exempting unrelated controls", () => {
+  const result = lint(rule, {
+    "src/app/globals.css":
+      '@import "tailwindcss";\ninput:focus-visible { border-color: blue; }\ntextarea:focus { outline: none; }\n',
+    [path]: page(
+      [
+        '<input className="outline-none" />',
+        '<textarea className="outline-none" />',
+        '<button className="outline-none">Save</button>',
+      ].join("\n"),
+    ),
+  });
+  expect(result[path]).toStrictEqual([
+    hidden("outline-none", "<textarea>"),
     hidden("outline-none", "<button>"),
   ]);
 });

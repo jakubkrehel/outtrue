@@ -1,4 +1,5 @@
 import { nameOf, type Node, valueNode, type Visitor } from "../lib/ast.ts";
+import { isShadowed } from "../lib/bindings.ts";
 import { keyOf } from "../lib/elements.ts";
 import { isDefault, localsOf, sourceOf } from "../lib/imports.ts";
 import { ratcheted } from "../lib/ratchet.ts";
@@ -30,7 +31,9 @@ export const woff2Fonts = ratcheted({}, ({ isTest, report }): Visitor => {
     CallExpression(node: Node) {
       const [options] = node.arguments ?? [];
       if (
+        node.callee?.type !== "Identifier" ||
         !loaders.has(nameOf(node.callee) ?? "") ||
+        isShadowed(node.callee) ||
         options?.type !== "ObjectExpression"
       ) {
         return;

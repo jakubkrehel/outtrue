@@ -113,3 +113,15 @@ test("README lists every rule once, under the smallest preset that turns it on",
     ].toSorted(),
   );
 });
+
+test("root smoothing is recommended and disabled submit is opt-in", () => {
+  for (const name of ["code-recommended", "code-strict", "code-all"]) {
+    expect(jsonConfig(name).rules["outtrue/antialiased-on-root"]).toBe("error");
+  }
+  expect(
+    jsonConfig("code-strict").rules["outtrue/no-disabled-submit"],
+  ).toBeUndefined();
+  expect(
+    jsonConfig("code-opinionated").rules["outtrue/no-disabled-submit"],
+  ).toBe("error");
+});

@@ -16,7 +16,6 @@ import { devOnlyImports } from "./code/dev-only-imports.ts";
 import { dialogNeedsName } from "./code/dialog-needs-name.ts";
 import { disableNeedsReason } from "./code/disable-needs-reason.ts";
 import { fontPreloadCrossorigin } from "./code/font-preload-crossorigin.ts";
-import { headingSizeOrder } from "./code/heading-size-order.ts";
 import { imageNeedsName } from "./code/image-needs-name.ts";
 import { inertWhenInvisible } from "./code/inert-when-invisible.ts";
 import { input16pxOnMobile } from "./code/input-16px-on-mobile.ts";
@@ -38,7 +37,6 @@ import { noHiddenFocusable } from "./code/no-hidden-focusable.ts";
 import { noHiddenLiveRegion } from "./code/no-hidden-live-region.ts";
 import { noLayoutAnimation } from "./code/no-layout-animation.ts";
 import { noLayoutIdEnterExit } from "./code/no-layout-id-enter-exit.ts";
-import { noLightSmallText } from "./code/no-light-small-text.ts";
 import { noLinkInButtonPart } from "./code/no-link-in-button-part.ts";
 import { noLowLevelFontSettings } from "./code/no-low-level-font-settings.ts";
 import { noMeasureOnAnimated } from "./code/no-measure-on-animated.ts";
@@ -50,7 +48,6 @@ import { noSquashedIcons } from "./code/no-squashed-icons.ts";
 import { noStickyHover } from "./code/no-sticky-hover.ts";
 import { noThemeSwitchTransition } from "./code/no-theme-switch-transition.ts";
 import { noTransitionAll } from "./code/no-transition-all.ts";
-import { noTypedUppercase } from "./code/no-typed-uppercase.ts";
 import { noWScreen } from "./code/no-w-screen.ts";
 import { noZoomLock } from "./code/no-zoom-lock.ts";
 import { originFromTrigger } from "./code/origin-from-trigger.ts";
@@ -102,7 +99,6 @@ const plugin = {
     "dialog-needs-name": dialogNeedsName,
     "disable-needs-reason": disableNeedsReason,
     "font-preload-crossorigin": fontPreloadCrossorigin,
-    "heading-size-order": headingSizeOrder,
     "image-needs-name": imageNeedsName,
     "inert-when-invisible": inertWhenInvisible,
     "input-16px-on-mobile": input16pxOnMobile,
@@ -124,7 +120,6 @@ const plugin = {
     "no-hidden-live-region": noHiddenLiveRegion,
     "no-layout-animation": noLayoutAnimation,
     "no-layout-id-enter-exit": noLayoutIdEnterExit,
-    "no-light-small-text": noLightSmallText,
     "no-link-in-button-part": noLinkInButtonPart,
     "no-low-level-font-settings": noLowLevelFontSettings,
     "no-measure-on-animated": noMeasureOnAnimated,
@@ -136,7 +131,6 @@ const plugin = {
     "no-sticky-hover": noStickyHover,
     "no-theme-switch-transition": noThemeSwitchTransition,
     "no-transition-all": noTransitionAll,
-    "no-typed-uppercase": noTypedUppercase,
     "no-w-screen": noWScreen,
     "no-zoom-lock": noZoomLock,
     "origin-from-trigger": originFromTrigger,

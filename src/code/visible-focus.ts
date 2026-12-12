@@ -22,6 +22,7 @@ import {
   variantOf,
   variantsOf,
 } from "../lib/classes.ts";
+import { splitTop, walk } from "../lib/css.ts";
 import {
   attributeOf,
   describe,
@@ -32,6 +33,7 @@ import {
   isOn,
   keyOf,
   textOf,
+  TYPED_INPUTS,
   writtenClasses,
 } from "../lib/elements.ts";
 import {
@@ -45,6 +47,30 @@ import { isDefault, localsOf, sourceOf } from "../lib/imports.ts";
 import { list } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 import { tailwindMajor } from "../lib/tailwind.ts";
+import { themed } from "../lib/theme.ts";
+
+const fieldFeedback = themed((sheets) => {
+  const fields = new Set<string>();
+  for (const sheet of sheets) {
+    for (const { context, property, value } of walk(sheet).declarations) {
+      if (
+        !/^(?:border(?:-.+)?|background(?:-color)?|color|box-shadow)$/.test(
+          property,
+        ) ||
+        /^(?:none|transparent|0(?:px)?)$/.test(value)
+      ) {
+        continue;
+      }
+      for (const selector of splitTop(context.at(-1) ?? "")) {
+        const tag = /^(input|textarea):focus(?:-visible)?$/.exec(selector)?.[1];
+        if (tag) {
+          fields.add(tag);
+        }
+      }
+    }
+  }
+  return fields;
+});
 
 const BUTTON_INPUTS = new Set([
   "button",
@@ -114,7 +140,10 @@ function isReachable(opening: Node, tag: string | null, link: boolean) {
     return attributeOf(opening, "legacyBehavior") === undefined;
   }
   if (
-    (tag === "button" || tag === "input" || tag === "select") &&
+    (tag === "button" ||
+      tag === "input" ||
+      tag === "select" ||
+      tag === "textarea") &&
     isOnLiterally(attributeOf(opening, "disabled"))
   ) {
     return false;
@@ -128,8 +157,20 @@ function isReachable(opening: Node, tag: string | null, link: boolean) {
     case "summary": {
       return true;
     }
-    case "input": {
-      return BUTTON_INPUTS.has(textOf(attributeOf(opening, "type")) ?? "");
+    case "input":
+    case "textarea": {
+      const attribute = tag === "input" && attributeOf(opening, "type");
+      const type = attribute ? textOf(attribute)?.toLowerCase() : "text";
+      if (!type) {
+        return false;
+      }
+      return (
+        BUTTON_INPUTS.has(type) ||
+        (TYPED_INPUTS.has(type) &&
+          textOf(attributeOf(opening, "role")) !== "combobox" &&
+          !attributeOf(opening, "aria-activedescendant") &&
+          !attributeOf(opening, "list"))
+      );
     }
     case null: {
       return false;
@@ -468,6 +509,13 @@ export const visibleFocus = ratcheted(
       },
       "Program:exit"() {
         for (const { opening, report: found, tokens } of candidates) {
+          const tag = hostTag(opening);
+          if (
+            (tag === "input" || tag === "textarea") &&
+            fieldFeedback(project, theme, true, file).has(tag)
+          ) {
+            continue;
+          }
           if (!around.drawn(opening, tokens) && !sheets.styles(tokens)) {
             report(found);
           }

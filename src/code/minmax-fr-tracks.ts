@@ -7,6 +7,7 @@ import {
   lastName,
   type Node,
   statementsOf,
+  stringOf,
   valueNode,
   type Visitor,
 } from "../lib/ast.ts";
@@ -18,7 +19,12 @@ import {
   utilityOf,
   variantsOf,
 } from "../lib/classes.ts";
-import { holders, keyOf, writtenClasses } from "../lib/elements.ts";
+import {
+  childElements,
+  holders,
+  keyOf,
+  writtenClasses,
+} from "../lib/elements.ts";
 import { unvaried } from "../lib/flex.ts";
 import { sentence } from "../lib/messages.ts";
 import { list } from "../lib/options.ts";
@@ -38,9 +44,12 @@ const SCROLLS = /^overflow-(?:x-)?(?:auto|scroll)$/;
 const WIDE = /^(?:w-max|min-w-(?:max|min|fit|\d.*|\[.+\]))$/;
 
 const ITEM_HELD =
-  /^(?:min-w-0|truncate|line-clamp-\d+|overflow-(?:x-|y-)?(?:hidden|auto|scroll))$/;
+  /^(?:min-w-0|break-all|wrap-anywhere|truncate|line-clamp-\d+|overflow-(?:x-|y-)?(?:hidden|auto|scroll))$/;
 
 const CHILDREN = /^(?:\*|\[&>\*\])$/;
+
+const PLACED =
+  /^(?:col-|row-|order-|absolute$|fixed$|hidden$|contents$|grid-flow-)/;
 
 const MOST_COLUMNS = 12;
 
@@ -199,6 +208,57 @@ function itemsOf(nodes: (Node | undefined)[]): Node[] {
   });
 }
 
+function growingText(node: Node): boolean {
+  switch (node.type) {
+    case "JSXText":
+    case "Literal": {
+      return /\S{16}/.test(stringOf(node) ?? "");
+    }
+    case "JSXExpressionContainer": {
+      return !!node.expression && growingText(node.expression);
+    }
+    case "Identifier":
+    case "MemberExpression": {
+      return true;
+    }
+    case "TemplateLiteral": {
+      return !!node.expressions?.length;
+    }
+    default: {
+      return (node.children ?? []).some(growingText);
+    }
+  }
+}
+
+function atRisk(opening: Node, value: string, separators: RegExp) {
+  const grid = opening.parent;
+  if (!grid) {
+    return false;
+  }
+  const tracks = tracksOf(value, separators)
+    .map(([start, end]) => value.slice(start, end))
+    .filter((track) => !track.startsWith("["));
+  if (
+    tracks.every(
+      (track) =>
+        BARE.test(track) || /^repeat\([^,]+,[\s_]*[\d.]+fr\)$/.test(track),
+    )
+  ) {
+    return itemsOf(grid.children ?? []).some(
+      (item) => item.parent && growingText(item.parent),
+    );
+  }
+  if (tracks.some((track) => track.startsWith("repeat("))) {
+    return false;
+  }
+  return (
+    childElements(grid)?.some(
+      (item, index) =>
+        BARE.test(tracks[index % tracks.length] ?? "") && growingText(item),
+    ) ?? false
+  );
+}
+
 function styled(property: Node) {
   const container = property.parent?.parent;
   const attribute = container?.parent;
@@ -233,19 +293,23 @@ export const minmaxFrTracks = ratcheted(
           ),
         ));
 
-    const itemsHeld = (opening: Node | undefined, own: string[]) =>
+    const itemsHeld = (opening: Node, own: string[]) =>
       own.some(
         (token) =>
-          utilityOf(token) === "min-w-0" &&
-          variantsOf(token).some((variant) => CHILDREN.test(variant)),
+          utilityOf(token).startsWith("grid-flow-") ||
+          (utilityOf(token) === "min-w-0" &&
+            variantsOf(token).some((variant) => CHILDREN.test(variant))),
       ) ||
-      itemsOf(opening?.parent?.children ?? []).some((item) =>
-        unvaried(writtenClasses(item, functions) ?? []).some((utility) =>
-          ITEM_HELD.test(utility),
-        ),
-      );
+      itemsOf(opening.parent?.children ?? []).some((item) => {
+        const classes = writtenClasses(item, functions);
+        return (
+          !classes ||
+          classes.some((token) => PLACED.test(utilityOf(token))) ||
+          unvaried(classes).some((utility) => ITEM_HELD.test(utility))
+        );
+      });
 
-    const rewrite = (token: string) => {
+    const rewrite = (token: string, opening: Node) => {
       const utility = utilityOf(token);
       const [, columns] = CLASS_TRACKS.exec(utility) ?? [];
       const [, property] = PROPERTY_TRACKS.exec(utility) ?? [];
@@ -262,7 +326,7 @@ export const minmaxFrTracks = ratcheted(
         separators = /[_,]/;
       }
       const { bare, ones } = scan(value, 0, separators);
-      if (bare.length === 0) {
+      if (bare.length === 0 || !atRisk(opening, value, separators)) {
         return null;
       }
       const start = token.lastIndexOf(`${value}]`);
@@ -281,14 +345,18 @@ export const minmaxFrTracks = ratcheted(
 
     const sites = classSites(functions, (strings, { attribute, tokens }) => {
       if (
-        scrolls(attribute?.parent, tokens) ||
-        itemsHeld(attribute?.parent, tokens)
+        !tokens.some((token) => utilityOf(token).includes("fr")) ||
+        !attribute?.parent ||
+        !["className", "class"].includes(attributeName(attribute) ?? "") ||
+        !writtenClasses(attribute.parent, functions) ||
+        scrolls(attribute.parent, tokens) ||
+        itemsHeld(attribute.parent, tokens)
       ) {
         return;
       }
       for (const string of strings) {
         for (const token of tokensOf(string.text)) {
-          const found = rewrite(token);
+          const found = rewrite(token, attribute.parent);
           if (!found) {
             continue;
           }
@@ -313,17 +381,18 @@ export const minmaxFrTracks = ratcheted(
         }
         const raw = source.getText(value);
         const inner = raw.slice(1, -1);
-        const { bare } = scan(staticTracks(value, inner), 0, /\s/);
+        const tracks = staticTracks(value, inner);
+        const { bare } = scan(tracks, 0, /\s/);
         const opening = styled(node);
-        const own =
-          opening === undefined
-            ? []
-            : (writtenClasses(opening, functions) ?? []);
+        const own = opening && writtenClasses(opening, functions);
         if (
+          !opening ||
+          !own ||
           bare.length === 0 ||
           (value.type === "Literal" && typeof value.value !== "string") ||
-          (opening !== undefined &&
-            (scrolls(opening, own) || itemsHeld(opening, own)))
+          scrolls(opening, own) ||
+          itemsHeld(opening, own) ||
+          !atRisk(opening, tracks, /\s/)
         ) {
           return;
         }

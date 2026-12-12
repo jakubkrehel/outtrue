@@ -1,4 +1,4 @@
-import { type Node, stringOf, type Visitor } from "../lib/ast.ts";
+import { cookedOf, type Node, stringOf, type Visitor } from "../lib/ast.ts";
 import { CLASS_FUNCTIONS, tokensOf, utilityOf } from "../lib/classes.ts";
 import { elementStyles } from "../lib/css.ts";
 import { holders, styleSets, tagOf, writtenClasses } from "../lib/elements.ts";
@@ -32,59 +32,86 @@ const WRAP_STYLES = new Set([
 
 const SHORT = 3;
 
-function added(words: number, text: string) {
-  const total = words + text.split(/\s+/).filter(Boolean).length;
-  return total > SHORT ? null : total;
+const PROSE_WORDS = 50;
+const PROSE_CHARACTERS = 300;
+
+interface Length {
+  words: number;
+  characters: number;
+  line: number;
+  longest: number;
 }
 
-function wordsAfter(
-  node: Node | null | undefined,
-  words: number,
-): number | null {
+function measure(node: Node | undefined, prior: Length): Length {
   switch (node?.type) {
-    case "JSXText": {
-      return added(words, stringOf(node) ?? "");
-    }
-    case "Literal": {
-      return added(words, typeof node.value === "string" ? node.value : "");
-    }
-    case "JSXEmptyExpression": {
-      return words;
+    case "JSXText":
+    case "Literal":
+    case "TemplateElement": {
+      const raw =
+        node.type === "TemplateElement" ? cookedOf(node) : stringOf(node);
+      const text = raw?.trim().replaceAll(/\s+/g, " ");
+      if (!text) {
+        return prior;
+      }
+      const words = text.split(" ").length;
+      const line = prior.line + words;
+      return {
+        words: prior.words + words,
+        characters: prior.characters + text.length + (prior.words ? 1 : 0),
+        line,
+        longest: Math.max(line, prior.longest),
+      };
     }
     case "JSXExpressionContainer": {
-      return wordsAfter(node.expression, words);
+      return measure(node.expression, prior);
     }
-    case "ConditionalExpression": {
-      const consequent = wordsAfter(node.consequent, words);
-      const alternate = wordsAfter(node.alternate, words);
-      return consequent === null || alternate === null
-        ? null
-        : Math.max(consequent, alternate);
-    }
+    case "ConditionalExpression":
     case "LogicalExpression": {
       const left =
-        node.operator === "&&" ? words : wordsAfter(node.left, words);
-      const right = wordsAfter(node.right, words);
-      return left === null || right === null ? null : Math.max(left, right);
+        node.operator === "&&"
+          ? prior
+          : measure(node.left ?? node.consequent, prior);
+      const right = measure(node.right ?? node.alternate, prior);
+      return {
+        words: Math.max(left.words, right.words),
+        characters: Math.max(left.characters, right.characters),
+        line: Math.max(left.line, right.line),
+        longest: Math.max(left.longest, right.longest),
+      };
     }
     case "JSXElement":
     case "JSXFragment": {
       if (node.openingElement && tagOf(node.openingElement) === "br") {
-        return 0;
+        return { ...prior, line: 0 };
       }
-      let line: number | null = words;
-      for (const child of node.children ?? []) {
-        line = wordsAfter(child, line);
-        if (line === null) {
-          return null;
-        }
-      }
-      return line;
+      return (node.children ?? []).reduce(
+        (size, child) => measure(child, size),
+        prior,
+      );
+    }
+    case "TemplateLiteral": {
+      return (node.quasis ?? []).reduce(
+        (total, part) => measure(part, total),
+        prior,
+      );
     }
     default: {
-      return null;
+      return prior;
     }
   }
+}
+
+function proseMarker(token: string) {
+  return token === "prose" || token === "not-prose";
+}
+
+function needsWrap(node: Node, heading: boolean) {
+  const size = measure(node, { words: 0, characters: 0, line: 0, longest: 0 });
+  return (
+    size.longest > SHORT &&
+    (heading ||
+      (size.words < PROSE_WORDS && size.characters < PROSE_CHARACTERS))
+  );
 }
 
 export const textWrap = ratcheted(
@@ -116,23 +143,30 @@ export const textWrap = ratcheted(
         const opening = node.openingElement;
         const tag = (opening && tagOf(opening)) ?? "";
         const heading = HEADING.test(tag);
-        const own = opening && read(opening);
         if (
           image ||
           !opening ||
-          !own ||
           !(heading || tag === "p") ||
-          wordsAfter(node, 0) !== null ||
+          !needsWrap(node, heading)
+        ) {
+          return;
+        }
+        const own = read(opening);
+        let prose = own?.find(proseMarker);
+        if (
+          !own ||
           styleSets(opening, WRAP_STYLES) ||
           own.some((utility) => SETTLED.test(utility)) ||
           holders(opening).some((holder) => {
             const outer = read(holder);
+            prose ??= outer?.find(proseMarker);
             return (
               !outer ||
               styleSets(holder, WRAP_STYLES) ||
               outer.some((utility) => INHERITED.test(utility))
             );
           }) ||
+          (!heading && prose === "prose") ||
           wrappedInStylesheet(tag)
         ) {
           return;
