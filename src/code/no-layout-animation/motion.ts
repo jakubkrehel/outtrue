@@ -34,14 +34,7 @@ function advise(advice: string, keys: string[]) {
 const MOTION_KEYS = new Map([
   ...advise(
     "Animate scaleX or clipPath instead, or set the size in className and add the layout prop.",
-    [
-      "width",
-      "minWidth",
-      "maxWidth",
-      "inlineSize",
-      "minInlineSize",
-      "maxInlineSize",
-    ],
+    ["minWidth", "maxWidth", "minInlineSize", "maxInlineSize"],
   ),
   ...advise("Animate height to a measured value instead.", [
     "maxHeight",

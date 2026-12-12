@@ -1,6 +1,6 @@
 {
   "name": "outtrue",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "description": "Oxlint and ESLint rules for React, Tailwind and design systems.",
   "keywords": [
     "agents",

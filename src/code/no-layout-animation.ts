@@ -193,12 +193,12 @@ function adviceFor(atoms: string[]) {
   const moves = atoms.some(
     (atom) => POSITION.has(atom) || atom.startsWith("margin-"),
   );
-  const sizes = atoms.some((atom) => /^(?:min-|max-)?width$/.test(atom));
+  const sizes = atoms.some((atom) => /^(?:min|max)-width$/.test(atom));
   const other = atoms.some(
     (atom) =>
       !POSITION.has(atom) &&
       !atom.startsWith("margin-") &&
-      !/^(?:min-|max-)?width$/.test(atom),
+      !/^(?:min|max)-width$/.test(atom),
   );
   if (other) {
     return "Animate transform, opacity or clip-path instead, or give the element Motion's layout prop.";

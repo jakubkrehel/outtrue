@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.9.2
+
+`no-layout-animation` now allows width and inline size in CSS transitions and Motion targets. It still flags min/max constraints and ineffective `will-change` hints.
+
 ## 0.9.1
 
 `text-contrast` now uses APCA by default. It considers text size, weight and whether the text is a short control label. Set `level` to `"AA"` to keep the previous WCAG check. Explicit `"AAA"` checks are unchanged.
