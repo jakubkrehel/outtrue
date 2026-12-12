@@ -1,8 +1,17 @@
 import { expect, test } from "vitest";
 
-import { lint } from "../rules/rule.test-utils.ts";
+import { lint as runLint } from "../rules/rule.test-utils.ts";
 
 const rule = "outtrue/text-contrast";
+
+// Keep the full WCAG regression suite on its original level.
+function lint(
+  id: string,
+  files: Record<string, string>,
+  options?: Record<string, unknown>,
+) {
+  return runLint(id, files, { level: "AA", ...options });
+}
 
 const path = "src/app/page.tsx";
 
@@ -684,4 +693,77 @@ test("keeps small inherited text and responsive content in scope", () => {
       ),
     ),
   ).toHaveLength(2);
+});
+
+test("uses signed APCA contrast by default for the same colors in both polarities", () => {
+  const result = runLint(rule, {
+    "src/app/globals.css": STYLES,
+    [path]: page(
+      lines(
+        '<button className="bg-sky-400 font-semibold text-white">Continue</button>',
+        '<button className="bg-green-500 font-semibold text-white">Complete</button>',
+        '<span className="select-none bg-sky-400 font-semibold text-white">Connect Wallet</span>',
+        '<button className="bg-[#008fff] text-sm font-semibold text-white">Buy Now</button>',
+        '<button className="bg-red-500 text-sm font-medium text-white">Delete</button>',
+        '<p className="bg-[#008fff] text-black">Read more</p>',
+        '<p className="bg-white text-[#008fff]">Read more</p>',
+        '<p className="bg-sky-400 text-white">Read more</p>',
+        '<p className="bg-white text-black/20">Read more</p>',
+        '<p className="bg-white text-white">Read more</p>',
+      ),
+    ),
+  });
+  expect(result[path]).toStrictEqual([
+    expect.stringContaining("text-black on bg-[#008fff] measures 44.56 Lc"),
+    "text-white on bg-sky-400 measures -46.90 Lc, under Outtrue’s APCA warning threshold of 55 Lc in magnitude. bg-sky-500 measures a magnitude of 57.04 Lc.",
+    expect.stringContaining("text-black/20 on bg-white measures 27.29 Lc"),
+    expect.stringContaining("text-white on bg-white measures 0.00 Lc"),
+  ]);
+});
+
+test("applies the APCA label floor only to readable control sizes and short copy", () => {
+  const result = runLint(
+    rule,
+    {
+      "src/app/globals.css": STYLES,
+      [path]: page(
+        lines(
+          '<button className="bg-sky-400 text-sm text-white">Save</button>',
+          '<button className="bg-sky-400 text-sm font-medium text-white">Save</button>',
+          '<Button className="bg-sky-400 text-white">Save</Button>',
+          '<UnstyledButton className="bg-sky-400 text-white">Save</UnstyledButton>',
+          '<m.button className="bg-sky-400 text-white">Save</m.button>',
+          '<label className="bg-sky-400 text-white">This label contains a complete paragraph of instructions for readers.</label>',
+          '<p className="bg-sky-400 text-white text-2xl">Title</p>',
+          '<p className="bg-[#008fff] text-black text-2xl font-bold">Title</p>',
+          '<p className="bg-[#008fff] text-black text-2xl">Title</p>',
+          '<p className="bg-white text-black/20 text-4xl">Title</p>',
+        ),
+      ),
+    },
+    { level: "APCA" },
+  );
+  expect(result[path]).toStrictEqual([
+    expect.stringContaining("55 Lc in magnitude"),
+    expect.stringContaining("55 Lc in magnitude"),
+    expect.stringContaining("45 Lc in magnitude"),
+    expect.stringContaining("30 Lc in magnitude"),
+  ]);
+});
+
+test("keeps opposite APCA polarities distinct when both themes fail", () => {
+  const result = runLint(rule, {
+    "src/app/globals.css":
+      STYLES +
+      `
+    :root { --ink: #fff; --paper: #aaa; }
+    .dark { --ink: #aaa; --paper: #fff; }
+    @theme inline { --color-ink: var(--ink); --color-paper: var(--paper); }`,
+    [path]: page('<p className="bg-paper text-ink">Copy</p>'),
+  });
+  expect(result[path]).toStrictEqual([
+    expect.stringMatching(
+      /measures -[\d.]+ Lc in the light theme and [\d.]+ Lc in the dark theme/,
+    ),
+  ]);
 });

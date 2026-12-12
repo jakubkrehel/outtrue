@@ -15,6 +15,7 @@ import {
   expressionOf,
   hasSpread,
   holders,
+  hostTag,
   isOn,
   styleSets,
   tagOf,
@@ -366,7 +367,37 @@ function possible(reading: Reading, parts: Part[], opening: Node, kind: Kind) {
 
 const WEIGHT_WORDS: Record<string, number> = { bold: 700, bolder: 700 };
 
-export function largeOf(reading: Reading, parts: Part[], opening: Node) {
+function isControlLabel(opening: Node, parts: Part[]) {
+  const tag = hostTag(opening);
+  if (
+    tag !== "button" &&
+    tag !== "label" &&
+    tag !== "option" &&
+    tag !== "kbd" &&
+    !(
+      tag === "span" &&
+      parts.some((part) => !isGroup(part) && part.text === "select-none")
+    ) &&
+    !/(?:Button|Badge|Label)$/.test(nameOf(elementOf(opening)) ?? "")
+  ) {
+    return false;
+  }
+  // An entire paragraph can be clickable too. Count visible literal copy,
+  // leaving room for icons and dynamic values alongside a short label.
+  const text = (opening.parent?.children ?? [])
+    .map(
+      (child) =>
+        stringOf(
+          child.type === "JSXExpressionContainer" ? child.expression : child,
+        ) ?? "",
+    )
+    .join("")
+    .trim()
+    .replace(/\s+/g, " ");
+  return text.length <= 40;
+}
+
+export function typeOfText(reading: Reading, parts: Part[], opening: Node) {
   if (styleSets(opening, FONT_STYLES)) {
     return null;
   }
@@ -382,5 +413,10 @@ export function largeOf(reading: Reading, parts: Part[], opening: Node) {
       (value) => WEIGHT_WORDS[value ?? ""] ?? (Number(value) || 0),
     ),
   );
-  return smallest >= 24 || (smallest >= 18.66 && lightest >= 700);
+  return {
+    control: reading.level === "APCA" && isControlLabel(opening, parts),
+    large: smallest >= 24 || (smallest >= 18.66 && lightest >= 700),
+    size: smallest,
+    weight: lightest,
+  };
 }

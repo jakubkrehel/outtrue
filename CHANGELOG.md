@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.9.1
+
+`text-contrast` now uses APCA by default. It considers text size, weight and whether the text is a short control label. Set `level` to `"AA"` to keep the previous WCAG check. Explicit `"AAA"` checks are unchanged.
+
 ## 0.9.0
 
 ### Breaking change

@@ -2,14 +2,22 @@ import { utilityOf, variantOf, variantsOf } from "../../lib/classes.ts";
 import { type Color, encoded, luminance } from "../../lib/palette.ts";
 import { type Reading } from "./conditions.ts";
 import { colorsOf, measure, type Measured, type Paint } from "./measure.ts";
+import type { typeOfText } from "./render.ts";
 import { type Appearance, type Model, rolesOf, type Side } from "./theme.ts";
 
-function ratioText(ratio: number, ceiling?: number) {
+function scoreText(
+  reading: Reading,
+  ratio: number,
+  ceiling?: number,
+  reverse = false,
+) {
   const rounded =
     ceiling === undefined
       ? Math.floor(ratio * 100) / 100
       : Math.min(Math.round(ratio * 100) / 100, ceiling - 0.01);
-  return rounded.toFixed(2);
+  return reading.level === "APCA"
+    ? `${reverse ? "-" : ""}${rounded.toFixed(2)} Lc`
+    : `${rounded.toFixed(2)}:1`;
 }
 
 function distance(first: Color, second: Color) {
@@ -219,6 +227,10 @@ function suggestionOf(
   measured: Measured[],
   need: number,
 ) {
+  const result = (score: number) =>
+    reading.level === "APCA"
+      ? `a magnitude of ${scoreText(reading, score)}`
+      : scoreText(reading, score);
   const [first] = failing;
   if (!first) {
     return "";
@@ -245,7 +257,7 @@ function suggestionOf(
         other.appearance,
       );
       if (found) {
-        return ` ${found.paint.written.text} changes with the theme and measures ${ratioText(found.worst)}:1.`;
+        return ` ${found.paint.written.text} changes with the theme and measures ${result(found.worst)}.`;
       }
     }
   }
@@ -261,7 +273,7 @@ function suggestionOf(
     const family = familyOf(reading.model, side, pair[side].name);
     const found = nearest(reading, pair[side], family, using(side), need);
     if (found) {
-      return ` ${found.paint.written.text} measures ${ratioText(found.worst)}:1${on(side)}.`;
+      return ` ${found.paint.written.text} measures ${result(found.worst)}${on(side)}.`;
     }
     const shared =
       failing.length < using(side).length &&
@@ -282,7 +294,7 @@ function suggestionOf(
         first.appearance === "light"
           ? `${utility} dark:${utilityOf((darkFix?.paint ?? pair[side]).written.text)}`
           : `dark:${utility}`;
-      return ` ${written} measures ${ratioText(scoped.worst)}:1${on(side)}.`;
+      return ` ${written} measures ${result(scoped.worst)}${on(side)}.`;
     }
   }
   for (const side of sides) {
@@ -290,7 +302,7 @@ function suggestionOf(
     const found =
       pointer && nearest(reading, pair[side], pointer.steps, using(side), need);
     if (pointer && found) {
-      return ` ${pointer.key} points at --color-${pointer.step}, and --color-${found.paint.name} measures ${ratioText(found.worst)}:1${on(side)}.`;
+      return ` ${pointer.key} points at --color-${pointer.step}, and --color-${found.paint.name} measures ${result(found.worst)}${on(side)}.`;
     }
   }
   return lighter
@@ -298,15 +310,48 @@ function suggestionOf(
     : " Use a darker text color or a lighter background.";
 }
 
+type Typography = ReturnType<typeof typeOfText>;
+
+// Outtrue warning floors, not APCA conformance criteria. Avoid guessing a
+// reading size for headings and styles the static analysis cannot resolve.
+function apcaFloor(type: Typography) {
+  if (!type || type.size >= 36 || (type.size >= 24 && type.weight >= 700)) {
+    return 30;
+  }
+  if (
+    type.large ||
+    (type.control &&
+      (type.size >= 16 || (type.size >= 14 && type.weight >= 500)))
+  ) {
+    return 45;
+  }
+  // Allow a 5 Lc margin around 60 for borderline body copy.
+  return 55;
+}
+
 export function reportsOf(
   reading: Reading,
   measured: Measured[],
   attempted: number,
-  large: boolean | null,
+  typography: Typography,
 ) {
+  const large = typography?.large ?? null;
+  const perceptual = reading.level === "APCA";
   const aaa = reading.level === "AAA";
-  const need = aaa ? (large === false ? 7 : 4.5) : large === false ? 4.5 : 3;
+  const normal = aaa ? 7 : 4.5;
+  const big = aaa ? 4.5 : 3;
+  const need = perceptual
+    ? apcaFloor(typography)
+    : large === false
+      ? normal
+      : big;
+  const target = !typography ? (perceptual ? 55 : normal) : need;
   const needs = `${large === null ? "even large text" : large ? "large text" : "text"} needs${aaa ? " at AAA" : ""}`;
+  const limit = perceptual
+    ? `Outtrue’s APCA warning threshold of ${need} Lc in magnitude`
+    : `the ${need}:1 that ${needs}`;
+  const format = (entry: Measured) =>
+    scoreText(reading, entry.best, need, entry.reverse);
   const failing = measured.filter(({ best }) => best < need);
   // At most one pair per appearance. Combine identical diagnostics across themes.
   const [light, dark] = failing;
@@ -324,12 +369,12 @@ export function reportsOf(
       return [];
     }
     const { pair } = first;
-    const ratio = ratioText(first.best, need);
+    const ratio = format(first);
     const qualifier =
-      attempted < 2 || (second && ratioText(second.best, need) === ratio)
+      attempted < 2 || (second && format(second) === ratio)
         ? ""
         : second
-          ? ` in the light theme and ${ratioText(second.best, need)}:1 in the dark theme`
+          ? ` in the light theme and ${format(second)} in the dark theme`
           : ` in the ${first.appearance} theme`;
     const other = measured.find(
       (entry) =>
@@ -345,7 +390,7 @@ export function reportsOf(
         : "";
     return [
       {
-        message: `${pair.text.written.text} on ${pair.bg.written.text} measures ${ratio}:1${qualifier}, under the ${need}:1 that ${needs}${because}.${suggestionOf(reading, group, measured, large === null ? (aaa ? 7 : 4.5) : need)}`,
+        message: `${pair.text.written.text} on ${pair.bg.written.text} measures ${ratio}${qualifier}, under ${limit}${because}.${suggestionOf(reading, group, measured, target)}`,
         node:
           pair.text.written.node === pair.bg.written.node
             ? pair.text.written.node
