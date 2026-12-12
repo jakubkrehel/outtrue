@@ -138,7 +138,7 @@ The tables list the smallest preset that enables each rule. `text-contrast` is a
 | Rule                         | Reports                                                                                                                                                                     | Preset      |
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
 | `dark-variant-matches-theme` | A `dark:` class when `@custom-variant dark` and the theme's dark color tokens switch on different things, such as a `.dark` class over tokens under `prefers-color-scheme`. | recommended |
-| `text-contrast`              | Text and background colors on one element that measure under 4.5:1, or 3:1 for large text, in the light or dark theme, such as `bg-red-500 text-white` at 3.82:1.           | recommended |
+| `text-contrast`              | Low text contrast in either theme. Uses APCA with separate thresholds for body text, control labels and display type. WCAG AA and AAA are opt-in.                           | recommended |
 
 ### UI
 

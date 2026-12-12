@@ -20,7 +20,7 @@ import { measure, paintsOf, pairsOf } from "./text-contrast/measure.ts";
 import {
   forcedOf,
   isCovered,
-  largeOf,
+  typeOfText,
   rendersText,
 } from "./text-contrast/render.ts";
 import { reportsOf } from "./text-contrast/reports.ts";
@@ -68,7 +68,9 @@ export const textContrast = ratcheted(
       type: "array",
     })(["light", "dark"]),
     functions: list(CLASS_FUNCTIONS),
-    level: option<string>({ enum: ["AA", "AAA"], type: "string" })("AA"),
+    level: option<string>({ enum: ["APCA", "AA", "AAA"], type: "string" })(
+      "APCA",
+    ),
     theme: list(),
   },
   ({ file, isTest, options, project, report, source }): Visitor => {
@@ -117,7 +119,7 @@ export const textContrast = ratcheted(
       if (walk.unreadable) {
         return;
       }
-      const large = largeOf(reading, parts, opening);
+      const typography = typeOfText(reading, parts, opening);
       const forced = forcedOf(reading, opening);
       for (const state of statesOf(reading, parts, walk.facts)) {
         const paints =
@@ -145,7 +147,7 @@ export const textContrast = ratcheted(
           reading,
           measured,
           attempted.length,
-          large,
+          typography,
         )) {
           const at = node ?? attribute;
           const key = `${at.range?.join(":")}\n${message}`;

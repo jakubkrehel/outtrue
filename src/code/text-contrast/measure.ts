@@ -1,6 +1,11 @@
 import { utilityOf } from "../../lib/classes.ts";
 import { revealsHidden } from "../../lib/flex.ts";
-import { type Color, contrast, parseColor } from "../../lib/palette.ts";
+import {
+  type Color,
+  contrast,
+  encoded,
+  parseColor,
+} from "../../lib/palette.ts";
 import { type Reading, type Written } from "./conditions.ts";
 import {
   type Appearance,
@@ -151,9 +156,37 @@ export function pairsOf(
   };
 }
 
+// APCA 0.0.98G-4g, sRGB. Composite translucent glyphs before applying
+// APCA's display exponent, which differs from WCAG's linearization.
+function channel(value: number) {
+  return encoded(Math.min(1, Math.max(0, value)));
+}
+
+function brightness(color: Color, under: Color) {
+  const power = (key: "red" | "green" | "blue") =>
+    (channel(color[key]) * color.alpha +
+      channel(under[key]) * (1 - color.alpha)) **
+    2.4;
+  const y =
+    0.2126729 * power("red") +
+    0.7151522 * power("green") +
+    0.072175 * power("blue");
+  return y < 0.022 ? y + (0.022 - y) ** (1414 / 1000) : y;
+}
+
+function apca(text: Color, background: Color) {
+  const ink = brightness(text, background);
+  const paper = brightness(background, background);
+  const difference =
+    paper > ink ? paper ** 0.56 - ink ** 0.57 : paper ** 0.65 - ink ** 0.62;
+  const score = 1.14 * difference;
+  return Math.abs(score) < 0.1 ? 0 : (score - Math.sign(score) * 0.027) * 100;
+}
+
 export interface Measured {
   appearance: Appearance;
   best: number;
+  reverse?: boolean;
   bg: Color[];
   pair: Pair;
   text: Color[];
@@ -169,6 +202,24 @@ export function measure(
   const bg = colorsOf(reading, pair.bg, appearance);
   if (!text || !bg || bg.some(({ alpha }) => alpha < 0.999)) {
     return null;
+  }
+  if (reading.level === "APCA") {
+    const scores = text.flatMap((shown) =>
+      bg.map((under) => apca(shown, under)),
+    );
+    const best = scores.reduce(
+      (a, b) => (Math.abs(a) >= Math.abs(b) ? a : b),
+      0,
+    );
+    return {
+      appearance,
+      best: Math.abs(best),
+      bg,
+      pair,
+      text,
+      reverse: best < 0,
+      worst: Math.min(...scores.map(Math.abs)),
+    };
   }
   const ratios = text.flatMap((shown) =>
     bg.map((under) => contrast(shown, under)),
