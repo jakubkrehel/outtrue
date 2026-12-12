@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.9.0
+
 ### Breaking change
 
 Outtrue now exports one plugin from `outtrue`. Use `outtrue/` for all rule IDs and `settings.outtrue` for shared options. The 15 design-system checks in `recommended` now run alongside 32 general checks. Rules that need primitives skip missing default folders and still report invalid configured paths. `strict` includes all 47 recommended checks. The `outtrue/code` entry point, `base` and `code-*` presets have been removed. See the [migration guide](README.md#migrating-from-08x) for replacements, disable comments and baseline keys.
