@@ -249,3 +249,14 @@ test("follows a function variant by its decoded name and ignores shadowed motion
     "animate changes left on <motion.div>, which runs layout on every frame. Animate x instead.",
   ]);
 });
+
+const panel = (value: string) =>
+  page(
+    `export const Panel = ({active}: {active: boolean}) => <div className={cn("transition-[width,opacity]", {"w-12": ${value}, "opacity-50": active})} />;`,
+  );
+
+test("only treats conditional object keys as changing layout", () => {
+  expect(messages(panel("false"))).toStrictEqual([]);
+  expect(messages(panel("true"))).toStrictEqual([]);
+  expect(messages(panel("active"))).toHaveLength(1);
+});

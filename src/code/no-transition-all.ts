@@ -19,7 +19,6 @@ import {
   isSlotAttribute,
   tokensOf,
   utilityOf,
-  variantsOf,
 } from "../lib/classes.ts";
 import { attributeOf, expressionOf, keyOf, MOTION } from "../lib/elements.ts";
 import { list } from "../lib/options.ts";
@@ -27,13 +26,12 @@ import { sentence } from "../lib/messages.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 import { tailwindMajor } from "../lib/tailwind.ts";
 
+import { boxOf, statesOf, toggled } from "../lib/transition-classes.ts";
+
 const SIZE = /^(?:\d|\[\d|px$|xs$|sm$|base$|md$|lg$|\d?xl$)/;
 
 const SETTING =
   /^(?:sm|md|lg|\d*xl|(?:max|min)-.+|@.+|\[@.+|dark|print|portrait|landscape|ltr|rtl|motion-safe|motion-reduce|contrast-more|contrast-less|forced-colors)$/;
-
-const ELSEWHERE =
-  /^(?:before|after|placeholder|file|marker|selection|first-line|first-letter|backdrop|details-content|\*{1,2}|\[&.*[_>+~].*)$/;
 
 const COLORS = new Map<string, [string, RegExp]>([
   [
@@ -203,49 +201,6 @@ function changeOf(
   return property && other && !SIZE.test(value) && !other.test(value)
     ? ["transition-colors", [property]]
     : undefined;
-}
-
-function toggled(node: Node | null | undefined): string[] {
-  switch (node?.type) {
-    case "ConditionalExpression":
-    case "LogicalExpression": {
-      return classStrings(node, constantsOf(node)).flatMap(({ text }) =>
-        tokensOf(text),
-      );
-    }
-    case "ObjectExpression": {
-      return (node.properties ?? []).flatMap((property) =>
-        tokensOf(keyOf(property) ?? ""),
-      );
-    }
-    case "CallExpression": {
-      return (node.arguments ?? []).flatMap(toggled);
-    }
-    case "ArrayExpression": {
-      return (node.elements ?? []).flatMap(toggled);
-    }
-    case "TemplateLiteral": {
-      return (node.expressions ?? []).flatMap(toggled);
-    }
-    case "JSXExpressionContainer":
-    case "TSAsExpression":
-    case "TSSatisfiesExpression": {
-      return toggled(node.expression);
-    }
-    default: {
-      return [];
-    }
-  }
-}
-
-function boxOf(token: string) {
-  return variantsOf(token)
-    .filter((variant) => ELSEWHERE.test(variant))
-    .join(":");
-}
-
-function statesOf(token: string) {
-  return variantsOf(token).filter((variant) => !ELSEWHERE.test(variant));
 }
 
 function changesOf(tokens: string[], root: Node | undefined, box: string) {
@@ -430,7 +385,6 @@ export const noTransitionAll = ratcheted(
     report,
     source,
   }): Visitor => {
-    let call: Node | undefined;
     let major: [number | undefined] | undefined;
     const majorOf = () => {
       major ??= [tailwindMajor(join(root, file))];
@@ -500,46 +454,44 @@ export const noTransitionAll = ratcheted(
         });
       }
     };
-    const sites = classSites(functions, (strings, { attribute, tokens }) => {
-      const found = strings.flatMap(({ node, text }) =>
-        tokensOf(text)
-          .filter((token) => isAll(utilityOf(token)))
-          .map((token) => ({ node, token })),
-      );
-      if (found.length === 0) {
-        return;
-      }
-      const opening = attribute?.parent;
-      const style = isSlotAttribute(attribute)
-        ? null
-        : opening && !MOTION.includes(rootOf(elementOf(opening)) ?? "")
-          ? styleOf(expressionOf(attributeOf(opening, "style")))
-          : [];
-      const site = attribute ? valueNode(attribute) : call;
-      for (const { node, token } of found) {
-        const box = boxOf(token);
-        const advise = ARBITRARY.test(utilityOf(token))
-          ? arbitraryAdvice
-          : adviceFor;
-        const advice = advise(
-          token,
-          changesOf(tokens, site, box),
-          // The other box inherits from this style, so the rule cannot tell what it changes there.
-          box && style?.length ? null : style,
-          majorOf(),
+    const sites = classSites(
+      functions,
+      (strings, { attribute, root: site, tokens }) => {
+        const found = strings.flatMap(({ node, text }) =>
+          tokensOf(text)
+            .filter((token) => isAll(utilityOf(token)))
+            .map((token) => ({ node, token })),
         );
-        report({
-          message: `${token} transitions every property, so a layout property that changes by accident animates too. ${advice}`,
-          node,
-        });
-      }
-    });
+        if (found.length === 0) {
+          return;
+        }
+        const opening = attribute?.parent;
+        const style = isSlotAttribute(attribute)
+          ? null
+          : opening && !MOTION.includes(rootOf(elementOf(opening)) ?? "")
+            ? styleOf(expressionOf(attributeOf(opening, "style")))
+            : [];
+        for (const { node, token } of found) {
+          const box = boxOf(token);
+          const advise = ARBITRARY.test(utilityOf(token))
+            ? arbitraryAdvice
+            : adviceFor;
+          const advice = advise(
+            token,
+            changesOf(tokens, site, box),
+            // The other box inherits from this style, so the rule cannot tell what it changes there.
+            box && style?.length ? null : style,
+            majorOf(),
+          );
+          report({
+            message: `${token} transitions every property, so a layout property that changes by accident animates too. ${advice}`,
+            node,
+          });
+        }
+      },
+    );
     return {
       ...sites,
-      CallExpression(node: Node) {
-        call = node;
-        sites["CallExpression"]?.(node);
-      },
       JSXAttribute(node: Node) {
         sites["JSXAttribute"]?.(node);
         if (attributeName(node) === "style") {

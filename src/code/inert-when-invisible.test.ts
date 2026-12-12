@@ -29,10 +29,10 @@ test("reports a control that fades out and keeps focus", () => {
   });
 
   expect(result["src/app/page.tsx"]).toStrictEqual([
-    "<m.button> fades to opacity 0 when isOpen is true but stays in the tab order, so keyboard focus can land on a button nobody sees. Add inert={isOpen}.",
+    "<m.button> fades to opacity 0 when isOpen is true but stays in the tab order, so keyboard focus can land on a button nobody sees. Add inert={!!isOpen}.",
     "<motion.button> fades to opacity 0 when isVisible is false but stays in the tab order, so keyboard focus can land on a button nobody sees. Add inert={!isVisible}.",
     "<motion.a> fades to opacity 0 when show is false but stays in the tab order, so keyboard focus can land on a link nobody sees. Add inert={!show}.",
-    "<motion.input> fades to opacity 0 when isOpen is true but stays in the tab order, so keyboard focus can land on a field nobody sees. Add inert={isOpen}.",
+    "<motion.input> fades to opacity 0 when isOpen is true but stays in the tab order, so keyboard focus can land on a field nobody sees. Add inert={!!isOpen}.",
     "<motion.textarea> fades to opacity 0 when !isVisible is true but stays in the tab order, so keyboard focus can land on a field nobody sees. Add inert={!isVisible}.",
     "<m.select> fades to opacity 0 when a && b is false but stays in the tab order, so keyboard focus can land on a field nobody sees. Add inert={!(a && b)}.",
     "<m.button> sits at opacity 0 but stays in the tab order, so keyboard focus can land on a button nobody sees. Add inert.",
@@ -51,8 +51,8 @@ test("writes disabled before React 19, which drops a boolean inert", () => {
   });
 
   expect(result["src/app/page.tsx"]).toStrictEqual([
-    "<m.button> fades to opacity 0 when isOpen is true but stays in the tab order, so keyboard focus can land on a button nobody sees. Add disabled={isOpen}.",
-    '<m.a> fades to opacity 0 when isOpen is true but stays in the tab order, so keyboard focus can land on a link nobody sees. Add inert={isOpen ? "" : undefined}.',
+    "<m.button> fades to opacity 0 when isOpen is true but stays in the tab order, so keyboard focus can land on a button nobody sees. Add disabled={!!isOpen}.",
+    "<m.a> fades to opacity 0 when isOpen is true but stays in the tab order, so keyboard focus can land on a link nobody sees. Remove it from the tab order with tabIndex={-1} while invisible.",
   ]);
 });
 
@@ -122,7 +122,7 @@ test("adds disabled before React 19 and nothing when the version is unknown", ()
 
   expect(fixed(rule, before, undefined, react("18.3.1"))).toBe(
     page(
-      '<m.button animate={{ opacity: isOpen ? 0 : 1 }} disabled={isOpen} type="button" />',
+      '<m.button animate={{ opacity: isOpen ? 0 : 1 }} disabled={!!isOpen} type="button" />',
     ),
   );
   expect(fixed(rule, before)).toBe(before);
@@ -211,4 +211,29 @@ test("keeps invisible form values in the submitted data", () => {
     ).toStrictEqual({ sku: "abc", note: "Hi", qty: "2" });
     window.close();
   }
+});
+
+test("keeps numeric and logical opacity conditions boolean in JSX", () => {
+  const before = page(`<motion.button animate={{ opacity: count ? 0 : 1 }} />
+<motion.button animate={{ opacity: !count ? 1 : 0 }} />
+<motion.button animate={{ opacity: show && count ? 0 : 1 }} />`);
+  for (const [version, prop] of [
+    ["19.2.0", "inert"],
+    ["18.3.1", "disabled"],
+  ] as const) {
+    const after = fixed(rule, before, undefined, react(version));
+    expect(after).toContain(`${prop}={!!count}`);
+    expect(after).toContain(`${prop}={!(!count)}`);
+    expect(after).toContain(`${prop}={!!(show && count)}`);
+  }
+});
+
+test("does not add unsupported inert props to React 18 links", () => {
+  const before = page(
+    '<motion.a href="/" animate={{ opacity: show ? 0 : 1 }} />',
+  );
+  expect(fixed(rule, before, undefined, react("18.3.1"))).toBe(before);
+  expect(fixed(rule, before, undefined, react("19.2.0"))).toContain(
+    "inert={!!show}",
+  );
 });

@@ -237,3 +237,14 @@ test("leaves a style that names what it transitions", () => {
 
   expect(result["src/app/page.tsx"]).toHaveLength(0);
 });
+
+test("ignores static class keys when naming the changing property", () => {
+  const result = lint(rule, {
+    "src/app/page.tsx": `import { cn } from "./cn";
+      export const Panel = ({active}: {active: boolean}) =>
+        <div className={cn("transition-all", {"bg-red-500": false, "scale-100": true, "opacity-50": active})} />;`,
+  });
+  expect(result["src/app/page.tsx"]?.[0]).toContain(
+    "Only opacity changes here",
+  );
+});

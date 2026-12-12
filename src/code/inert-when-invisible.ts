@@ -203,25 +203,20 @@ function reusable(test: Node | undefined): boolean {
   }
 }
 
-function focusAttribute(
-  tag: string | null,
-  modern: boolean,
-  condition: string | null,
-) {
-  if (!modern && tag !== "button") {
-    return `inert={${condition === null ? '""' : `${condition} ? "" : undefined`}}`;
+function hiddenWhen(fade: Fade, text: (node: Node) => string) {
+  if (!fade.test) return null;
+  const expression = text(fade.test);
+  if (
+    fade.when &&
+    fade.test.type === "UnaryExpression" &&
+    fade.test.operator === "!"
+  ) {
+    return expression;
   }
-  const name = modern ? "inert" : "disabled";
-  return condition === null ? name : `${name}={${condition}}`;
-}
-
-function negated(test: Node, text: (node: Node) => string) {
-  if (test.type === "UnaryExpression" && test.operator === "!") {
-    return test.argument ? text(test.argument) : `!(${text(test)})`;
-  }
-  return /^(?:Identifier|MemberExpression|CallExpression)$/.test(test.type)
-    ? `!${text(test)}`
-    : `!(${text(test)})`;
+  // A truthy value (for example a count) need not be a boolean JSX prop.
+  const operand =
+    fade.test.type === "Identifier" ? expression : `(${expression})`;
+  return fade.when ? `!!${operand}` : `!${operand}`;
 }
 
 export const inertWhenInvisible = ratcheted(
@@ -250,16 +245,12 @@ export const inertWhenInvisible = ratcheted(
           return;
         }
         const safe = reusable(fade.test);
-        const condition =
-          fade.test === undefined
-            ? null
-            : fade.when
-              ? text(fade.test)
-              : negated(fade.test, text);
+        const condition = hiddenWhen(fade, text);
         major ??= [packageVersion(join(root, file), "react")?.[0]];
         const modern = (major[0] ?? 19) >= 19;
-        const field = FIELDS.has(tag ?? "");
-        const attribute = focusAttribute(tag, modern, condition);
+        const legacyControl = !modern && tag !== "button";
+        const name = modern ? "inert" : "disabled";
+        const attribute = condition === null ? name : `${name}={${condition}}`;
         const when =
           fade.test === undefined
             ? "sits at opacity 0"
@@ -271,12 +262,15 @@ export const inertWhenInvisible = ratcheted(
         );
         const remedy = hover
           ? "Show it on focus as well, with whileFocus={{ opacity: 1 }}"
-          : safe
-            ? `Add ${attribute}`
-            : `Store the condition in a boolean and use it for both opacity and ${modern || tag !== "button" ? "inert" : "disabled"}`;
+          : legacyControl
+            ? "Remove it from the tab order with tabIndex={-1} while invisible"
+            : safe
+              ? `Add ${attribute}`
+              : `Store the condition in a boolean and use it for both opacity and ${name}`;
         report({
           fix:
-            field ||
+            FIELDS.has(tag ?? "") ||
+            legacyControl ||
             !safe ||
             hover ||
             end === undefined ||

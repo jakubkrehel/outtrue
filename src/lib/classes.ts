@@ -296,6 +296,7 @@ export function isSlotAttribute(node: Node | undefined) {
 }
 
 export interface Site {
+  root: Node;
   attribute: Node | undefined;
   tokens: string[];
 }
@@ -312,6 +313,7 @@ export function classSites(
     const strings = classStrings(root, constantsOf(root), functions);
     inspect(strings, {
       attribute,
+      root,
       tokens: strings.flatMap(({ text }) => tokensOf(text)),
     });
   };
