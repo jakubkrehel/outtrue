@@ -10,7 +10,7 @@ import {
   valueNode,
 } from "./ast.ts";
 import { isShadowed } from "./bindings.ts";
-import { classAttribute, constantsOf, tokensOf } from "./classes.ts";
+import { classAttribute, constantsOf, isApart, tokensOf } from "./classes.ts";
 
 export function attributeOf(opening: Node, name: string) {
   return (opening.attributes ?? []).find(
@@ -22,6 +22,14 @@ export function attributeOf(opening: Node, name: string) {
 export function hasSpread(opening: Node) {
   return (opening.attributes ?? []).some(
     (candidate) => candidate.type === "JSXSpreadAttribute",
+  );
+}
+
+export function hasSpreadAfter(attribute: Node) {
+  const attributes = attribute.parent?.attributes ?? [];
+  return (
+    attributes.findLastIndex((item) => item.type === "JSXSpreadAttribute") >
+    attributes.indexOf(attribute)
   );
 }
 
@@ -39,15 +47,6 @@ export function keyOf(property: Node) {
     return key.value;
   }
   return property.computed ? null : nameOf(key);
-}
-
-function isApart(quasis: string[], index: number) {
-  const before = quasis[index] ?? "";
-  const after = quasis[index + 1] ?? "";
-  return (
-    (before === "" ? index === 0 : /\s$/.test(before)) &&
-    (after === "" ? index === quasis.length - 2 : /^\s/.test(after))
-  );
 }
 
 export function tagOf(opening: Node) {

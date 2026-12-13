@@ -14,7 +14,9 @@ export const noDeprecated = ratcheted(
   ({ options: { components, imports, props }, report }) => ({
     ...importSites((from, node) => {
       const { source } = node;
-      const replacement = imports[from];
+      const replacement = Object.hasOwn(imports, from)
+        ? imports[from]
+        : undefined;
       if (!(source && replacement)) {
         return;
       }
@@ -29,7 +31,9 @@ export const noDeprecated = ratcheted(
     }),
     JSXOpeningElement(node: Node) {
       const name = elementName(elementOf(node));
-      const component = components[name];
+      const component = Object.hasOwn(components, name)
+        ? components[name]
+        : undefined;
       if (component) {
         report({
           message: `<${name}> is deprecated. Use ${component}.`,

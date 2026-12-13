@@ -78,3 +78,13 @@ test("leaves a file that reads the paste through a listener of its own", () => {
 
   expect(result["src/app/page.tsx"]).toHaveLength(0);
 });
+
+test("only checks a paste handler after the last spread", () => {
+  const result = lint(rule, {
+    "src/page.tsx": page(`
+    <input onPaste={e=>e.preventDefault()} {...{onPaste:undefined}} />
+    <input {...props} onPaste={e=>e.preventDefault()} />
+  `),
+  });
+  expect(result["src/page.tsx"]).toHaveLength(1);
+});

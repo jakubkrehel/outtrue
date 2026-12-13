@@ -7,7 +7,12 @@ import {
   statementsOf,
   type Visitor,
 } from "../lib/ast.ts";
-import { attributeOf, expressionOf, holders } from "../lib/elements.ts";
+import {
+  attributeOf,
+  expressionOf,
+  hasSpreadAfter,
+  holders,
+} from "../lib/elements.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 function handledElsewhere(opening: Node | undefined) {
@@ -44,6 +49,7 @@ export const noPasteBlock = ratcheted({}, ({ report, source }): Visitor => {
         !handler ||
         !FUNCTIONS.has(handler.type) ||
         !event ||
+        hasSpreadAfter(node) ||
         handledElsewhere(node.parent) ||
         (listened ??= LISTENED.test(source.getText()))
       ) {

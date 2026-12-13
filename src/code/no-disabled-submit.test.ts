@@ -109,3 +109,14 @@ test("reports a submit button whose appearance is not destructive", () => {
 
   expect(result["src/app/page.tsx"]).toHaveLength(2);
 });
+
+test("only checks type and disabled when both follow the last spread", () => {
+  const result = lint(rule, {
+    "src/page.tsx": page(`
+    <button type="submit" disabled={!isValid} {...{disabled:false}} />
+    <button type="submit" {...props} disabled={!isValid} />
+    <button {...props} type="submit" disabled={!isValid} />
+  `),
+  });
+  expect(result["src/page.tsx"]).toHaveLength(1);
+});

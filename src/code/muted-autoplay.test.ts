@@ -69,3 +69,19 @@ test("leaves a muted video and what it cannot read", () => {
 
   expect(result["src/app/page.tsx"]).toHaveLength(0);
 });
+
+test("distinguishes disabled autoplay from disabled muting", () => {
+  const result = lint(rule, {
+    "src/page.tsx": page(`
+    <video autoPlay={null} />
+    <video autoPlay={undefined} />
+    <video autoPlay={enabled} />
+    <video autoPlay muted={false} />
+    <video autoplay={true} muted={null} controls={undefined} playsinline />
+  `),
+  });
+  expect(result["src/page.tsx"]).toEqual([
+    "<video autoPlay> with muted={false} is blocked by browsers until someone interacts with the page. Replace muted={false} with muted, and add playsInline so iOS plays it in place.",
+    "<video autoplay> with muted={null} is blocked by browsers until someone interacts with the page. Replace muted={null} with muted.",
+  ]);
+});

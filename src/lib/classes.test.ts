@@ -258,3 +258,60 @@ test("leaves the variant names of tailwind-variants and of a constant passed to 
     ),
   );
 });
+
+test("leaves conditions and disabled keys untouched in class dictionaries", () => {
+  const code = `export const el = <div className={cn(
+    {"p-4": "p-[16px]", "p-[12px]": false},
+    clsx({active: "p-[8px]"}),
+    "p-[4px]" && "p-1",
+    {"p-[20px]": active}
+  )} />;`;
+  expect(
+    lint("no-raw-values", { "src/page.tsx": code })["src/page.tsx"],
+  ).toEqual([expect.stringContaining("p-[20px]")]);
+  expect(fixed("no-raw-values", code)).toBe(code);
+});
+
+test("only reads the selected class in a module object", () => {
+  const code = `const styles = {safe:"p-2", bad:"p-[16px]", other:"p-[8px]"} as const;
+  export const el = <><div className={styles.safe} /><div className={styles["bad"]} /><div className={styles[key]} /></>;`;
+  expect(
+    lint("no-raw-values", { "src/page.tsx": code })["src/page.tsx"],
+  ).toEqual([expect.stringContaining("p-[16px]")]);
+  expect(fixed("no-raw-values", code)).toBe(code);
+});
+
+test("reads class calls inside className and class callbacks once", () => {
+  const result = lint("no-important", {
+    "src/page.tsx": `export const el = <>
+    <NavLink className={() => cn("!mt-0")} />
+    <NavLink class={() => clsx("!mb-0")} />
+    <NavLink className={cn("!mx-0")} />
+  </>;`,
+  });
+  expect(result["src/page.tsx"]).toHaveLength(3);
+});
+
+test("only reads whole tokens around template expressions", () => {
+  const code =
+    'export const el = <div className={`p-[16px]${suffix} p-[8px] ${prefix}p-[12px] pre-${"p-[4px]"} ${"p-[20px]"}`} />;';
+  expect(
+    lint("no-raw-values", { "src/page.tsx": code })["src/page.tsx"],
+  ).toEqual([
+    expect.stringContaining("p-[8px]"),
+    expect.stringContaining("p-[20px]"),
+  ]);
+});
+
+test("keeps static array selections and variant definitions separate from conditions", () => {
+  const code = `const sizes = ["!mt-1", "!mt-2"];
+    const card = cva({base: "!mt-3", variants: {size: {sm: "!mt-4"}}});
+    export const el = <div className={cn(sizes[1], {base: "!mt-5"})} />;`;
+  expect(
+    lint("no-important", { "src/page.tsx": code })["src/page.tsx"],
+  ).toEqual([
+    expect.stringContaining("!mt-2"),
+    expect.stringContaining("!mt-3"),
+    expect.stringContaining("!mt-4"),
+  ]);
+});
