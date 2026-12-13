@@ -1,5 +1,11 @@
 import { cookedOf, lastName, type Node, type Visitor } from "../lib/ast.ts";
-import { attributeOf, expressionOf, isOn, textOf } from "../lib/elements.ts";
+import {
+  attributeOf,
+  expressionOf,
+  hasSpreadAfter,
+  isOn,
+  textOf,
+} from "../lib/elements.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 const VALID = /^(?:is)?valid$/i;
@@ -70,13 +76,17 @@ export const noDisabledSubmit = ratcheted(
   {},
   ({ report, source }): Visitor => ({
     JSXOpeningElement(node: Node) {
+      const type = attributeOf(node, "type");
       const disabled = attributeOf(node, "disabled");
       const held = expressionOf(disabled);
       const waiting = validityOf(held);
       if (
         !disabled ||
         !waiting ||
-        textOf(attributeOf(node, "type")) !== "submit" ||
+        !type ||
+        textOf(type) !== "submit" ||
+        hasSpreadAfter(type) ||
+        hasSpreadAfter(disabled) ||
         isDestructive(node)
       ) {
         return;

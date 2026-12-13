@@ -92,3 +92,15 @@ test("reads member, namespaced and bare elements and an empty file", () => {
 
   expect(result["src/app/empty.tsx"]).toHaveLength(0);
 });
+
+test("only deprecates names the project mapped itself", () => {
+  const code =
+    'import thing from "constructor"; export const el = <toString />;';
+  expect(
+    lint("no-deprecated", { "src/page.tsx": code })["src/page.tsx"],
+  ).toEqual([]);
+  expect(fixed("no-deprecated", code)).toBe(code);
+  expect(
+    fixed("no-deprecated", code, { imports: { constructor: "builder" } }),
+  ).toBe(code.replace("constructor", "builder"));
+});

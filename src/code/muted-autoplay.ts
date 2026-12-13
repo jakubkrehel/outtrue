@@ -1,29 +1,45 @@
-import { attributeName, type Node, type Visitor } from "../lib/ast.ts";
-import { attributeOf, hasSpread, isOn, tagOf } from "../lib/elements.ts";
+import { attributeName, nameOf, type Node, type Visitor } from "../lib/ast.ts";
+import {
+  attributeOf,
+  expressionOf,
+  hasSpread,
+  tagOf,
+} from "../lib/elements.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
-export const mutedAutoplay = ratcheted({}, ({ report }): Visitor => ({
+function enabled(attribute: Node | undefined) {
+  if (!attribute) return false;
+  const value = expressionOf(attribute);
+  if (!value) return true;
+  if (value.type === "Literal") return Boolean(value.value);
+  return nameOf(value) === "undefined" ? false : undefined;
+}
+
+export const mutedAutoplay = ratcheted({}, ({ report, source }): Visitor => ({
   JSXOpeningElement(node: Node) {
     const autoPlay =
       attributeOf(node, "autoPlay") ?? attributeOf(node, "autoplay");
+    const muted = attributeOf(node, "muted");
     if (
       tagOf(node) !== "video" ||
       !autoPlay ||
-      !isOn(autoPlay) ||
+      !enabled(autoPlay) ||
       hasSpread(node) ||
-      attributeOf(node, "muted") ||
-      isOn(attributeOf(node, "controls"))
+      enabled(muted) !== false ||
+      enabled(attributeOf(node, "controls")) !== false
     ) {
       return;
     }
     const name = attributeName(autoPlay) ?? "autoPlay";
     const inline = name === "autoplay" ? "playsinline" : "playsInline";
-    const fix =
+    const written = muted && source.getText(muted);
+    const fix = written ? `Replace ${written} with muted` : "Add muted";
+    const extra =
       attributeOf(node, "playsInline") || attributeOf(node, "playsinline")
-        ? "Add muted."
-        : `Add muted, and ${inline} so iOS plays it in place.`;
+        ? ""
+        : `, and ${written ? "add " : ""}${inline} so iOS plays it in place`;
     report({
-      message: `<video ${name}> with no muted is blocked by browsers until someone interacts with the page. ${fix}`,
+      message: `<video ${name}> with ${written ?? "no muted"} is blocked by browsers until someone interacts with the page. ${fix}${extra}.`,
       node: autoPlay,
     });
   },

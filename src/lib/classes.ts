@@ -10,6 +10,7 @@ import {
   type Node,
   programOf,
   stringOf,
+  unwrapped,
   valueNode,
   type Visitor,
 } from "./ast.ts";
@@ -90,11 +91,13 @@ export function constantsOf(node: Node) {
   return constants;
 }
 
-type Reading = "classes" | "props" | "variants";
+type Reading = "classes" | "config" | "props" | "variants";
 
 const CLASS_KEYS = new Set(["class", "className"]);
 
 const VARIANT_KEYS = new Map<string, Reading>([
+  ["base", "classes"],
+  ["slots", "variants"],
   ["compoundSlots", "props"],
   ["compoundVariants", "props"],
   ["variants", "variants"],
@@ -105,6 +108,37 @@ function keyName({ computed, key }: Node) {
     return key.value;
   }
   return computed ? "" : (nameOf(key) ?? "");
+}
+
+function selectedMember(held: Node, member: Node) {
+  const { computed, property } = member;
+  if (held.type === "ArrayExpression") {
+    const index = property?.value;
+    if (
+      typeof index !== "number" ||
+      held.elements?.some((item) => item?.type === "SpreadElement")
+    )
+      return undefined;
+    return held.elements?.[index];
+  }
+  if (held.type !== "ObjectExpression") return undefined;
+  const properties = held.properties ?? [];
+  if (properties.some((item) => !keyName(item))) return undefined;
+  const name = computed ? stringOf(property) : nameOf(property);
+  const selected =
+    name === null && property?.type === "Identifier" && properties.length === 1
+      ? properties[0]
+      : properties.findLast((item) => keyName(item) === name);
+  return valueNode(selected);
+}
+
+export function isApart(quasis: string[], index: number) {
+  const before = quasis[index] ?? "";
+  const after = quasis[index + 1] ?? "";
+  return (
+    (before === "" ? index === 0 : /\s$/.test(before)) &&
+    (after === "" ? index === quasis.length - 2 : /^\s/.test(after))
+  );
 }
 
 export function classStrings(
@@ -130,12 +164,19 @@ export function classStrings(
         return text === null ? [] : [{ node, text }];
       }
       case "TemplateLiteral": {
+        const quasis = (node.quasis ?? []).map(
+          (quasi) => cookedOf(quasi) ?? "",
+        );
         return [
-          ...(node.quasis ?? []).flatMap((quasi) => {
-            const cooked = cookedOf(quasi);
-            return cooked ? [{ node: quasi, text: cooked }] : [];
+          ...(node.quasis ?? []).flatMap((quasi, index) => {
+            let text = quasis[index] ?? "";
+            if (index > 0) text = text.replace(/^\S+/, "");
+            if (index < quasis.length - 1) text = text.replace(/\S+$/, "");
+            return text ? [{ node: quasi, text }] : [];
           }),
-          ...(node.expressions ?? []).flatMap(each),
+          ...(node.expressions ?? []).flatMap((expression, index) =>
+            isApart(quasis, index) ? each(expression) : [],
+          ),
         ];
       }
       case "JSXExpressionContainer":
@@ -147,18 +188,23 @@ export function classStrings(
         if (!calls) {
           return [];
         }
-        const given = classFunctions.has(nameOf(node.callee) ?? "")
-          ? "classes"
-          : "props";
-        return (node.arguments ?? []).flatMap((argument) =>
-          read(argument, calls, given),
-        );
+        const name = nameOf(node.callee) ?? "";
+        const known = classFunctions.has(name);
+        return (node.arguments ?? []).flatMap((argument, index) => {
+          if (!known) return read(argument, calls, "props");
+          const config =
+            name === "tv" ||
+            (name === "cva" && (index === 1 || node.arguments?.length === 1));
+          return read(argument, calls, config ? "config" : "classes");
+        });
       }
       case "ConditionalExpression": {
         return [...each(node.consequent), ...each(node.alternate)];
       }
       case "LogicalExpression": {
-        return [...each(node.left), ...each(node.right)];
+        return node.operator === "&&"
+          ? each(node.right)
+          : [...each(node.left), ...each(node.right)];
       }
       case "ArrayExpression": {
         return (node.elements ?? []).flatMap(each);
@@ -174,21 +220,28 @@ export function classStrings(
           if (reading === "variants") {
             return each(value);
           }
+          if (value?.type === "Literal" && !value.value) return [];
           if (reading === "props") {
             // A call it does not know may be clsx under another name, such as cx, whose keys are classes.
             return CLASS_KEYS.has(name) ? read(value, calls) : key();
           }
-          if (name === "defaultVariants") {
-            return [];
+          if (reading === "config") {
+            const field = VARIANT_KEYS.get(name);
+            return field ? read(value, calls, field) : [];
           }
-          const variants = VARIANT_KEYS.get(name);
-          return variants
-            ? read(value, calls, variants)
-            : key().concat(each(value));
+          return key();
         });
       }
       case "MemberExpression": {
-        return read(node.object, calls);
+        const object = node.object;
+        if (object?.type !== "Identifier" || isShadowed(object)) return [];
+        const held = unwrapped(constants.get(nameOf(object) ?? ""));
+        if (!held || open.has(held)) return [];
+        const selected = selectedMember(held, node);
+        open.add(held);
+        const strings = lock(read(selected, false, reading));
+        open.delete(held);
+        return strings;
       }
       case "Identifier": {
         const constant = constants.get(nameOf(node) ?? "");
@@ -324,12 +377,11 @@ export function classSites(
       }
       let enclosed = false;
       for (let current = node.parent; current; current = current.parent) {
-        // A slot prop such as getRowClassName can hold a function, which it does not read, so a call inside that function is a site of its own.
+        // The attribute reader stops at callbacks, so visit calls inside them separately.
         enclosed ||= FUNCTIONS.has(current.type);
         if (
-          isClassAttribute(current) ||
           isClassCall(current) ||
-          (isSlotAttribute(current) && !enclosed)
+          (!enclosed && (isClassAttribute(current) || isSlotAttribute(current)))
         ) {
           return;
         }
