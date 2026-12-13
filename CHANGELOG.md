@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.10.0
+
+`no-deprecated` only rewrites imports listed in your configuration. An import named `constructor` no longer crashes ESLint or gets rewritten by Oxlint.
+
+Class rules now read helper calls inside `className` and `class` callbacks. They leave conditions, disabled keys, unrelated object members and incomplete template tokens alone.
+
+`muted-autoplay` now reports `muted={false}` when autoplay is on and controls are off. It skips disabled or uncertain autoplay. `no-disabled-submit` and `no-paste-block` skip props that a later spread could override.
+
 ## 0.9.3
 
 `visible-focus` now allows text inputs and textareas with `bg-transparent` to omit their inner outline. It still checks fields with another background utility or an inline background.
