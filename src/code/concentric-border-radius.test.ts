@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import { lint } from "../rules/rule.test-utils.ts";
 
-const rule = "outtrue/concentric-radius";
+const rule = "outtrue/concentric-border-radius";
 
 const page = (body: string) =>
   `export default function Fixture({ children }: { children: string }) {\n  return (\n    <section>\n      ${body}\n      {children}\n    </section>\n  );\n}\n`;

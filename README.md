@@ -2,7 +2,7 @@
 
 [![npm downloads](https://img.shields.io/npm/dt/outtrue)](https://www.npmjs.com/package/outtrue)
 
-Outtrue checks React and Tailwind code with Oxlint or ESLint. One plugin provides 92 rules. Every rule starts with `outtrue/` and tells you what to change.
+Outtrue checks React and Tailwind code with Oxlint or ESLint. One plugin provides 82 rules. Every rule starts with `outtrue/` and tells you what to change.
 
 ## Get started
 
@@ -24,12 +24,12 @@ Start with this in `.oxlintrc.json`:
 
 Start with `recommended` or `strict`. Add `opinionated` to either for house style.
 
-| Preset        | Rules | When to use it                                                                                      |
-| ------------- | ----: | --------------------------------------------------------------------------------------------------- |
-| `recommended` |    47 | Check accessibility, broken behavior, root font smoothing and design-system conventions.            |
-| `strict`      |    73 | Includes `recommended` and 26 more checks for practices with few exceptions.                        |
-| `opinionated` |     7 | Add house style such as logical properties, smart punctuation and text wrapping.                    |
-| `all`         |    92 | Run every rule, including eight more design-system checks and four rules that need project options. |
+| Preset        | Rules | When to use it                                                                                       |
+| ------------- | ----: | ---------------------------------------------------------------------------------------------------- |
+| `recommended` |    43 | Check accessibility, broken behavior, root font smoothing and design-system conventions.             |
+| `strict`      |    65 | Includes `recommended` and 22 more checks for practices with few exceptions.                         |
+| `opinionated` |     6 | Add house style such as logical properties, smart punctuation and text wrapping.                     |
+| `all`         |    82 | Run every rule, including eight more design-system checks and three rules that need project options. |
 
 For stricter checks and house style with a custom primitives folder, use this configuration.
 
@@ -63,9 +63,9 @@ This is a breaking change. Import only `outtrue`, remove `outtrue/code` and regi
 
 | Previous preset    | Replacement                                                                                                                      |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| `recommended`      | Keep `recommended`. It includes the original 15 design-system checks plus 32 general checks.                                     |
+| `recommended`      | Keep `recommended`. It includes the original 15 design-system checks plus 28 general checks.                                     |
 | `base`             | Enable `outtrue/no-raw-values`, `outtrue/layout-only-classname` and `outtrue/one-way-imports` individually.                      |
-| `all`              | `all` now includes all 92 rules. For the original scope, select the 23 [design-system rules](#design-system-rules) individually. |
+| `all`              | `all` now includes all 82 rules. For the original scope, select the 23 [design-system rules](#design-system-rules) individually. |
 | `code-recommended` | Use `recommended` once, even if you previously extended both recommended presets.                                                |
 | `code-strict`      | `strict` now includes `recommended`. Remove the extra preset if you used both.                                                   |
 | `code-all`         | Use `all` for both groups or select the [general rules](#general-rules) individually.                                            |
@@ -77,7 +77,7 @@ This is a breaking change. Import only `outtrue`, remove `outtrue/code` and regi
 
 ## General rules
 
-The tables list the smallest preset that enables each rule. `text-contrast` is a warning wherever it is enabled. The four rules marked `options` need [project-specific settings](OPTIONS.md#general-rules).
+The tables list the smallest preset that enables each rule. `text-contrast` is a warning wherever it is enabled. The three rules marked `options` need [project-specific settings](OPTIONS.md#general-rules).
 
 ### Accessibility
 
@@ -95,7 +95,6 @@ The tables list the smallest preset that enables each rule. `text-contrast` is a
 | `no-link-in-button-part`    | A Base UI `Close` part rendered as a link.                                                                                                                                        | recommended |
 | `no-number-input-for-codes` | `type="number"` on a one-time code, card number, postcode or phone field.                                                                                                         | recommended |
 | `no-paste-block`            | An `onPaste` handler that only calls `preventDefault()`.                                                                                                                          | recommended |
-| `no-zoom-lock`              | `maximumScale: 1` or `userScalable: false` in a viewport.                                                                                                                         | recommended |
 | `pausable-video`            | A `<video autoPlay loop>` with no `controls`, `ref`, `id` or handler that could pause it.                                                                                         | recommended |
 | `reveal-on-focus`           | A control, or an element holding one, hidden with `opacity-0` until hover, such as `group-hover:opacity-100`, with no class that shows it on focus.                               | recommended |
 | `visible-focus`             | `outline-none` on a control Tab reaches with no other focus style in its place. On Tailwind 4 an outline width alone, such as `focus-visible:outline-2`, draws nothing beside it. | recommended |
@@ -114,7 +113,6 @@ The tables list the smallest preset that enables each rule. `text-contrast` is a
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
 | `minmax-fr-tracks`      | A bare `1fr` track in `grid-cols-[...]` or a `gridTemplateColumns` style, which grows to fit a long word where `minmax(0,1fr)` lets it shrink.           | strict      |
 | `no-squashed-icons`     | An icon, `svg`, dot or checkbox without `shrink-0` in a one-line flex row beside text that can grow and squash it.                                       | strict      |
-| `no-w-screen`           | `w-screen` on an element that is not fixed, capped or clipped.                                                                                           | strict      |
 | `overlay-fits-viewport` | A `fixed` panel centered with `top-1/2 -translate-y-1/2` or by a `fixed inset-0` wrapper, with no height cap and no scroll, so a tall dialog is cut off. | strict      |
 | `logical-properties`    | A class that names a physical side, such as `ml-4` or `text-left`. `oxlint --fix` writes `ms-4` and `text-start`.                                        | opinionated |
 
@@ -125,13 +123,10 @@ The tables list the smallest preset that enables each rule. `text-contrast` is a
 | `antialiased-on-root`        | `antialiased` on anything but `<html>` or `<body>`.                                                                                                                        | recommended |
 | `complete-truncation`        | `text-ellipsis` without `overflow-hidden` and `whitespace-nowrap`, `WebkitLineClamp` without `display: -webkit-box`, and `truncate` text in a flex item with no `min-w-0`. | recommended |
 | `font-preload-crossorigin`   | A font preload `<link>` with no `crossOrigin`.                                                                                                                             | recommended |
-| `input-16px-on-mobile`       | An `input`, `textarea` or `select` under 16px on small screens, such as `text-sm`, which makes iOS Safari zoom the page.                                                   | recommended |
 | `no-low-level-font-settings` | `font-feature-settings` or `font-variation-settings` for a feature with its own property, such as `"tnum"` for `tabular-nums`.                                             | strict      |
 | `tabular-numbers`            | A formatted number in a timer or table cell without `tabular-nums`.                                                                                                        | strict      |
-| `woff2-fonts`                | A `.ttf`, `.otf` or `.woff` file loaded with `next/font/local`.                                                                                                            | strict      |
 | `smart-punctuation`          | `...`, straight quotes and apostrophes, a hyphen in a range such as `5-7` and `--` in copy. `oxlint --fix` writes `…`, `’`, `“ ”`, `–` and `—`.                            | opinionated |
 | `text-wrap`                  | A heading without `text-balance` or a short description without `text-pretty`.                                                                                             | opinionated |
-| `uppercase-tracking`         | `uppercase` on text of 14px or less with no letter spacing, such as `text-xs uppercase`.                                                                                   | opinionated |
 
 ### Colors
 
@@ -142,36 +137,31 @@ The tables list the smallest preset that enables each rule. `text-contrast` is a
 
 ### UI
 
-| Rule                     | Reports                                                                                                                                        | Preset      |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| `no-dead-variants`       | A variant the element can never match, such as `before:` on an `input` or `disabled:` on a link.                                               | recommended |
-| `concentric-radius`      | Mismatched radii within 8px of a rounded corner, or uneven insets on a sized first child in a flex or grid layout.                             | strict      |
-| `contain-overlay-scroll` | A menu, select, popover or fixed panel that scrolls with no `overscroll-contain`, such as `<Menu.Popup className="max-h-80 overflow-y-auto">`. | strict      |
-| `no-sticky-hover`        | A state set to `true` in `onMouseEnter` and `false` in `onMouseLeave`, such as `setIsHovered(true)`, which a tap on a touch screen leaves on.  | strict      |
-| `sized-next-image`       | A `next/image` with `fill` and no `sizes`, or a `width` far above the size it renders at.                                                      | strict      |
+| Rule                       | Reports                                                                                                                                        | Preset      |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| `no-dead-variants`         | A variant the element can never match, such as `before:` on an `input` or `disabled:` on a link.                                               | recommended |
+| `concentric-border-radius` | Mismatched radii within 8px of a rounded corner, or uneven insets on a sized first child in a flex or grid layout.                             | strict      |
+| `contain-overlay-scroll`   | A menu, select, popover or fixed panel that scrolls with no `overscroll-contain`, such as `<Menu.Popup className="max-h-80 overflow-y-auto">`. | strict      |
+| `no-sticky-hover`          | A state set to `true` in `onMouseEnter` and `false` in `onMouseLeave`, such as `setIsHovered(true)`, which a tap on a touch screen leaves on.  | strict      |
+| `sized-next-image`         | A `next/image` with `fill` and no `sizes`, or a `width` far above the size it renders at.                                                      | strict      |
 
 ### Motion
 
 | Rule                         | Reports                                                                                                                                                                                                 | Preset      |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
 | `inert-when-invisible`       | A Motion button, field or link whose `animate` fades it to `opacity: 0` while it stays in the tab order, with no `inert`.                                                                               | recommended |
-| `keyed-presence-children`    | A ternary inside `AnimatePresence` whose branches share a `key` or have none, or a Motion element with `exit` that always renders inside it, so its exit never plays.                                   | recommended |
 | `lazy-motion-features`       | `layout`, `layoutId`, `drag` or a pan handler such as `onPan` on an `m` element where `LazyMotion` loads `domAnimation`.                                                                                | recommended |
 | `no-measure-on-animated`     | A `useMeasure` ref on the element whose height or width is set from that measurement.                                                                                                                   | recommended |
 | `no-press-when-disabled`     | An `active:scale-*` press on a `button` or a Base UI or Radix part that can be disabled, with no `not-disabled:` or `not-data-disabled:` guard.                                                         | recommended |
 | `transition-covers-change`   | `transition-[transform]` beside `hover:scale-105`, which Tailwind 4 writes as its own property.                                                                                                         | recommended |
 | `unique-layout-id`           | One literal `layoutId` on every item a `map` renders.                                                                                                                                                   | recommended |
 | `valid-transition-list`      | A `transition-[...]` or `will-change-[...]` list that writes no CSS, such as `transition-[transform, colors]`.                                                                                          | recommended |
-| `while-drag-needs-drag`      | `whileDrag` on an element with no `drag`.                                                                                                                                                               | recommended |
-| `no-layout-animation`        | A transition or Motion target that animates min/max sizes, positions, margins, gaps or padding. Allows width and height. Also flags ineffective `will-change` hints.                                    | strict      |
-| `no-layout-id-enter-exit`    | `initial` or `exit` on an element with `layoutId`.                                                                                                                                                      | strict      |
 | `no-theme-switch-transition` | A next-themes `ThemeProvider` without `disableTransitionOnChange`.                                                                                                                                      | strict      |
 | `no-transition-all`          | `transition-all` or a style `transition: "all …"`, with the class or property that covers what changes.                                                                                                 | strict      |
 | `origin-from-trigger`        | A Base UI or Radix popup that scales in with no `origin-*` class, or with `origin-center`.                                                                                                              | strict      |
 | `reduced-motion-guard`       | A Motion element that moves, scales, blurs or animates `layout` in a project with no `<MotionConfig reducedMotion="user">`, and a `transform` string that changes, which `MotionConfig` leaves running. | strict      |
 | `touch-action-on-drag`       | An element that follows a drag and sets no `touch-action`.                                                                                                                                              | strict      |
 | `cross-fade-will-change`     | An icon swapped inside `AnimatePresence` without `will-change-transform`.                                                                                                                               | opinionated |
-| `spring-tokens`              | `type: "spring"` written inline instead of imported from the motion tokens.                                                                                                                             | options     |
 
 ### Codebase
 

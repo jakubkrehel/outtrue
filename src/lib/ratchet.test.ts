@@ -529,16 +529,16 @@ test("skips a file in a test folder", () => {
 
 test("skips a package of its own inside a test folder", () => {
   const font =
-    'import localFont from "next/font/local";\n\nexport const inter = localFont({ src: "./Inter.ttf" });\n';
-  const result = lint("outtrue/woff2-fonts", {
+    'export const preload = <link rel="preload" as="font" href="/Inter.woff2" />;\n';
+  const result = lint("outtrue/font-preload-crossorigin", {
     "packages/registry/test/fixtures/app/package.json": "{}",
-    "packages/registry/test/fixtures/app/src/app/fonts.ts": font,
-    "src/app/fonts.ts": font,
+    "packages/registry/test/fixtures/app/src/app/fonts.tsx": font,
+    "src/app/fonts.tsx": font,
   });
 
-  expect(result["src/app/fonts.ts"]).toHaveLength(1);
+  expect(result["src/app/fonts.tsx"]).toHaveLength(1);
 
   expect(
-    result["packages/registry/test/fixtures/app/src/app/fonts.ts"],
+    result["packages/registry/test/fixtures/app/src/app/fonts.tsx"],
   ).toHaveLength(0);
 });

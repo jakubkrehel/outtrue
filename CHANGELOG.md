@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Breaking changes
+
+Rename `outtrue/concentric-radius` to `outtrue/concentric-border-radius` in configs, disable comments and baseline keys. Its behavior and options are unchanged.
+
+Outtrue no longer ships these ten rules. Remove their IDs from configs, disable comments and baselines.
+
+| Smallest previous preset | Removed rules |
+| --- | --- |
+| `recommended` | `outtrue/input-16px-on-mobile`, `outtrue/keyed-presence-children`, `outtrue/no-zoom-lock`, `outtrue/while-drag-needs-drag` |
+| `strict` | `outtrue/no-layout-animation`, `outtrue/no-layout-id-enter-exit`, `outtrue/no-w-screen`, `outtrue/woff2-fonts` |
+| `opinionated` | `outtrue/uppercase-tracking` |
+| `all` | `outtrue/spring-tokens` |
+
 ## 0.10.0
 
 `no-deprecated` only rewrites imports listed in your configuration. An import named `constructor` no longer crashes ESLint or gets rewritten by Oxlint.

@@ -7,7 +7,7 @@ import strict from "../configs/strict.json" with { type: "json" };
 import { antialiasedOnRoot } from "./code/antialiased-on-root.ts";
 import { ariaLabelNeedsRole } from "./code/aria-label-needs-role.ts";
 import { completeTruncation } from "./code/complete-truncation.ts";
-import { concentricRadius } from "./code/concentric-radius.ts";
+import { concentricBorderRadius } from "./code/concentric-border-radius.ts";
 import { containOverlayScroll } from "./code/contain-overlay-scroll.ts";
 import { crossFadeWillChange } from "./code/cross-fade-will-change.ts";
 import { darkVariantMatchesTheme } from "./code/dark-variant-matches-theme.ts";
@@ -18,9 +18,7 @@ import { disableNeedsReason } from "./code/disable-needs-reason.ts";
 import { fontPreloadCrossorigin } from "./code/font-preload-crossorigin.ts";
 import { imageNeedsName } from "./code/image-needs-name.ts";
 import { inertWhenInvisible } from "./code/inert-when-invisible.ts";
-import { input16pxOnMobile } from "./code/input-16px-on-mobile.ts";
 import { inputAutocomplete } from "./code/input-autocomplete.ts";
-import { keyedPresenceChildren } from "./code/keyed-presence-children.ts";
 import { labelInName } from "./code/label-in-name.ts";
 import { lazyMotionFeatures } from "./code/lazy-motion-features.ts";
 import { linkForNavigation } from "./code/link-for-navigation.ts";
@@ -35,8 +33,6 @@ import { noDisabledSubmit } from "./code/no-disabled-submit.ts";
 import { noDoubleDisabled } from "./code/no-double-disabled.ts";
 import { noHiddenFocusable } from "./code/no-hidden-focusable.ts";
 import { noHiddenLiveRegion } from "./code/no-hidden-live-region.ts";
-import { noLayoutAnimation } from "./code/no-layout-animation.ts";
-import { noLayoutIdEnterExit } from "./code/no-layout-id-enter-exit.ts";
 import { noLinkInButtonPart } from "./code/no-link-in-button-part.ts";
 import { noLowLevelFontSettings } from "./code/no-low-level-font-settings.ts";
 import { noMeasureOnAnimated } from "./code/no-measure-on-animated.ts";
@@ -48,8 +44,6 @@ import { noSquashedIcons } from "./code/no-squashed-icons.ts";
 import { noStickyHover } from "./code/no-sticky-hover.ts";
 import { noThemeSwitchTransition } from "./code/no-theme-switch-transition.ts";
 import { noTransitionAll } from "./code/no-transition-all.ts";
-import { noWScreen } from "./code/no-w-screen.ts";
-import { noZoomLock } from "./code/no-zoom-lock.ts";
 import { originFromTrigger } from "./code/origin-from-trigger.ts";
 import { overlayFitsViewport } from "./code/overlay-fits-viewport.ts";
 import { pausableVideo } from "./code/pausable-video.ts";
@@ -60,7 +54,6 @@ import { revealOnFocus } from "./code/reveal-on-focus.ts";
 import { scopedImports } from "./code/scoped-imports.ts";
 import { sizedNextImage } from "./code/sized-next-image.ts";
 import { smartPunctuation } from "./code/smart-punctuation.ts";
-import { springTokens } from "./code/spring-tokens.ts";
 import { stableLiveRegion } from "./code/stable-live-region.ts";
 import { tabularNumbers } from "./code/tabular-numbers.ts";
 import { textContrast } from "./code/text-contrast.ts";
@@ -68,11 +61,8 @@ import { textWrap } from "./code/text-wrap.ts";
 import { touchActionOnDrag } from "./code/touch-action-on-drag.ts";
 import { transitionCoversChange } from "./code/transition-covers-change.ts";
 import { uniqueLayoutId } from "./code/unique-layout-id.ts";
-import { uppercaseTracking } from "./code/uppercase-tracking.ts";
 import { validTransitionList } from "./code/valid-transition-list.ts";
 import { visibleFocus } from "./code/visible-focus.ts";
-import { whileDragNeedsDrag } from "./code/while-drag-needs-drag.ts";
-import { woff2Fonts } from "./code/woff2-fonts.ts";
 import { classNamePassthrough } from "./rules/classname-passthrough.ts";
 import { closedVariants } from "./rules/closed-variants.ts";
 import { completeComposition } from "./rules/complete-composition.ts";
@@ -116,7 +106,7 @@ const plugin = {
     "closed-variants": closedVariants,
     "complete-composition": completeComposition,
     "complete-truncation": completeTruncation,
-    "concentric-radius": concentricRadius,
+    "concentric-border-radius": concentricBorderRadius,
     "contain-overlay-scroll": containOverlayScroll,
     "cross-fade-will-change": crossFadeWillChange,
     "dark-variant-matches-theme": darkVariantMatchesTheme,
@@ -129,9 +119,7 @@ const plugin = {
     "image-needs-name": imageNeedsName,
     "index-in-sync": indexInSync,
     "inert-when-invisible": inertWhenInvisible,
-    "input-16px-on-mobile": input16pxOnMobile,
     "input-autocomplete": inputAutocomplete,
-    "keyed-presence-children": keyedPresenceChildren,
     "known-tokens": knownTokens,
     "label-in-name": labelInName,
     "layout-only-classname": layoutOnlyClassName,
@@ -154,8 +142,6 @@ const plugin = {
     "no-hidden-live-region": noHiddenLiveRegion,
     "no-important": noImportant,
     "no-inline-style": noInlineStyle,
-    "no-layout-animation": noLayoutAnimation,
-    "no-layout-id-enter-exit": noLayoutIdEnterExit,
     "no-link-in-button-part": noLinkInButtonPart,
     "no-low-level-font-settings": noLowLevelFontSettings,
     "no-measure-on-animated": noMeasureOnAnimated,
@@ -172,8 +158,6 @@ const plugin = {
     "no-theme-overrides": noThemeOverrides,
     "no-theme-switch-transition": noThemeSwitchTransition,
     "no-transition-all": noTransitionAll,
-    "no-w-screen": noWScreen,
-    "no-zoom-lock": noZoomLock,
     "one-way-imports": oneWayImports,
     "origin-from-trigger": originFromTrigger,
     "overlay-fits-viewport": overlayFitsViewport,
@@ -188,7 +172,6 @@ const plugin = {
     "semantic-tokens-only": semanticTokensOnly,
     "sized-next-image": sizedNextImage,
     "smart-punctuation": smartPunctuation,
-    "spring-tokens": springTokens,
     "stable-live-region": stableLiveRegion,
     "tabular-numbers": tabularNumbers,
     "text-contrast": textContrast,
@@ -196,11 +179,8 @@ const plugin = {
     "touch-action-on-drag": touchActionOnDrag,
     "transition-covers-change": transitionCoversChange,
     "unique-layout-id": uniqueLayoutId,
-    "uppercase-tracking": uppercaseTracking,
     "valid-transition-list": validTransitionList,
     "visible-focus": visibleFocus,
-    "while-drag-needs-drag": whileDragNeedsDrag,
-    "woff2-fonts": woff2Fonts,
     "wrapped-libraries": wrappedLibraries,
   },
 };

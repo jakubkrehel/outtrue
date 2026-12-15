@@ -213,7 +213,7 @@ function only(tokens: string[], pattern: RegExp, absent: string | null = null) {
     : null;
 }
 
-export const concentricRadius = ratcheted(
+export const concentricBorderRadius = ratcheted(
   { functions: list(CLASS_FUNCTIONS), spacing: number(4), theme: list() },
   ({
     file,

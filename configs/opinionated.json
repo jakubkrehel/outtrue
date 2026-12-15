@@ -11,7 +11,6 @@
     "outtrue/no-comments": "error",
     "outtrue/no-disabled-submit": "error",
     "outtrue/smart-punctuation": "error",
-    "outtrue/text-wrap": "error",
-    "outtrue/uppercase-tracking": "error"
+    "outtrue/text-wrap": "error"
   }
 }
