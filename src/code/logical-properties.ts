@@ -10,7 +10,6 @@ import {
   valueNode,
 } from "../lib/ast.ts";
 import {
-  CLASS_FUNCTIONS,
   classSites,
   tokenFix,
   tokensOf,
@@ -21,7 +20,7 @@ import {
 import { attributeOf, expressionOf, keyOf, textOf } from "../lib/elements.ts";
 import { isFrom, sourceOf } from "../lib/imports.ts";
 import { list } from "../lib/options.ts";
-import { ratcheted } from "../lib/ratchet.ts";
+import { markupRule } from "../lib/template.ts";
 import { tailwindVersion } from "../lib/tailwind.ts";
 
 const SIDES: [RegExp, string, string, string, number][] = [
@@ -429,8 +428,8 @@ function twinsOf(
     .map(wordsOf);
 }
 
-export const logicalProperties = ratcheted(
-  { functions: list(CLASS_FUNCTIONS) },
+export const logicalProperties = markupRule(
+  { functions: list() },
   ({ file, options: { functions }, project: { root }, report, source }) => {
     let email: boolean | undefined;
     let level: number | undefined;
@@ -501,5 +500,4 @@ export const logicalProperties = ratcheted(
       }
     });
   },
-  "classes",
 );

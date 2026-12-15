@@ -7,13 +7,13 @@ import {
   lastName,
   type Node,
   openingOf,
+  markupKind,
   statementsOf,
   stringOf,
   valueNode,
   type Visitor,
 } from "../lib/ast.ts";
 import {
-  CLASS_FUNCTIONS,
   classSites,
   tokenFix,
   tokensOf,
@@ -29,7 +29,7 @@ import {
 import { unvaried } from "../lib/flex.ts";
 import { sentence } from "../lib/messages.ts";
 import { list } from "../lib/options.ts";
-import { ratcheted } from "../lib/ratchet.ts";
+import { markupRule } from "../lib/template.ts";
 import { tailwindMajor } from "../lib/tailwind.ts";
 
 const BARE = /^(?:\d+(?:\.\d+)?|\.\d+)fr$/;
@@ -170,18 +170,15 @@ function named(bare: Bare[]) {
 
 function itemsOf(nodes: (Node | undefined)[]): Node[] {
   return nodes.flatMap((node): Node[] => {
-    switch (node?.type) {
-      case "SvelteElement":
-      case "VElement":
-      case "JSXElement": {
-        const opening = openingOf(node);
-        return opening ? [opening] : [];
-      }
+    if (!node) return [];
+    const opening = openingOf(node);
+    if (opening) return [opening];
+    if (markupKind(node) === "expression") return itemsOf([node.expression]);
+    switch (node.type) {
       case "JSXFragment": {
         return itemsOf(node.children ?? []);
       }
       case "ChainExpression":
-      case "JSXExpressionContainer":
       case "ParenthesizedExpression": {
         return itemsOf([node.expression]);
       }
@@ -213,18 +210,11 @@ function itemsOf(nodes: (Node | undefined)[]): Node[] {
 }
 
 function growingText(node: Node): boolean {
+  if (markupKind(node) === "text" || node.type === "Literal")
+    return /\S{16}/.test(stringOf(node) ?? "");
+  if (markupKind(node) === "expression")
+    return !!node.expression && growingText(node.expression);
   switch (node.type) {
-    case "VText":
-    case "SvelteText":
-    case "JSXText":
-    case "Literal": {
-      return /\S{16}/.test(stringOf(node) ?? "");
-    }
-    case "VExpressionContainer":
-    case "SvelteMustacheTag":
-    case "JSXExpressionContainer": {
-      return !!node.expression && growingText(node.expression);
-    }
     case "Identifier":
     case "MemberExpression": {
       return true;
@@ -279,8 +269,8 @@ function styled(property: Node) {
 const OVERFLOW =
   "so a long word or URL pushes the grid past its container. Write";
 
-export const minmaxFrTracks = ratcheted(
-  { functions: list(CLASS_FUNCTIONS) },
+export const minmaxFrTracks = markupRule(
+  { functions: list() },
   ({
     file,
     options: { functions },
@@ -423,5 +413,4 @@ export const minmaxFrTracks = ratcheted(
       },
     };
   },
-  "classes",
 );

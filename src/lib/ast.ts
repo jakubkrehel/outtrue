@@ -55,6 +55,7 @@ export interface Node {
   type: string;
   typeAnnotation?: Node;
   types?: Node[];
+  variables?: { id: Node }[];
   value?:
     | Node
     | Node[]
@@ -104,6 +105,17 @@ export function nameOf(node: Node | undefined) {
   return typeof node?.name === "string" ? node.name : null;
 }
 
+export function keyOf(property: Node) {
+  if (property.type !== "Property") {
+    return null;
+  }
+  const { key } = property;
+  if (typeof key?.value === "string") {
+    return key.value;
+  }
+  return property.computed ? null : nameOf(key);
+}
+
 export function stringOf(node: Node | undefined) {
   const value = node?.value;
   if (typeof value !== "string") {
@@ -131,6 +143,56 @@ export function declarationsOf(program: Node) {
   );
 }
 
+// Keep parser nodes intact for ESLint ranges and scope lookups. Consumers
+// only need these four kinds when reading markup children and attributes.
+export function markupKind(node: Node | undefined) {
+  switch (node?.type) {
+    case "JSXElement":
+    case "VElement":
+    case "SvelteElement":
+      return "element";
+    case "JSXText":
+    case "VText":
+    case "SvelteText":
+      return "text";
+    case "JSXExpressionContainer":
+    case "VExpressionContainer":
+    case "SvelteMustacheTag":
+      return "expression";
+    case "Literal":
+    case "VLiteral":
+    case "SvelteLiteral":
+      return "literal";
+    default:
+      return undefined;
+  }
+}
+
+export function isSpread(node: Node) {
+  return (
+    node.type === "JSXSpreadAttribute" ||
+    node.type === "SvelteSpreadAttribute" ||
+    (node.type === "VAttribute" &&
+      nameOf(directiveOf(node)) === "bind" &&
+      node.key?.argument?.type !== "VIdentifier")
+  );
+}
+
+export function isContentOutlet(node: Node, name: string) {
+  return (
+    (name === "slot" && (node.type !== "JSXElement" || inAstro(node))) ||
+    name === "svelte:component" ||
+    (name === "component" && node.type === "VElement")
+  );
+}
+
+function inAstro(node: Node) {
+  for (let parent = node.parent; parent; parent = parent.parent) {
+    if (parent.type === "AstroFragment") return true;
+  }
+  return false;
+}
+
 export function directiveOf(node: Node) {
   return typeof node.key?.name === "object" ? node.key.name : undefined;
 }
@@ -141,6 +203,8 @@ export function attributeName(node: Node | undefined) {
     node?.type === "SvelteShorthandAttribute"
   )
     return nameOf(node.key);
+  if (node?.type === "SvelteStyleDirective")
+    return `style:${nameOf(directiveOf(node))}`;
   if (node?.type === "SvelteDirective") {
     const name = nameOf(directiveOf(node));
     if (node.kind === "Class" && name) return `class:${name}`;
@@ -157,12 +221,10 @@ export function attributeName(node: Node | undefined) {
   if (
     typeof node?.name === "object" &&
     node.name.type === "JSXNamespacedName" &&
-    elementName(node.name) === "class:list"
-  ) {
-    for (let parent = node.parent; parent; parent = parent.parent) {
-      if (parent.type === "AstroFragment") return "class:list";
-    }
-  }
+    elementName(node.name) === "class:list" &&
+    inAstro(node)
+  )
+    return "class:list";
   return typeof node?.name === "object" ? nameOf(node.name) : null;
 }
 

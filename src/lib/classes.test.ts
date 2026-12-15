@@ -332,7 +332,7 @@ test("checks Solid classList keys on intrinsic elements and leaves conditions an
 test("reads tv slot classes by default without treating variant selectors as classes", () => {
   const file = "src/styles.ts";
   const code =
-    'const button = tv({ slots: { icon: "p-[16px]" }, variants: { size: { "h-[9px]": { icon: "size-4" } } }, defaultVariants: { size: "h-[9px]" } });';
+    'import { tv } from "tailwind-variants"; const button = tv({ slots: { icon: "p-[16px]" }, variants: { size: { "h-[9px]": { icon: "size-4" } } }, defaultVariants: { size: "h-[9px]" } });';
   expect(lint("no-raw-values", { [file]: code })[file]).toStrictEqual([
     "p-[16px] hardcodes a length. 16px is p-4 on the spacing scale.",
   ]);
@@ -350,6 +350,7 @@ test("leaves a tv lookup unrelated to tailwind-variants alone", () => {
 test("reads tv configs held in constants and skips string lookups and merge options", () => {
   const file = "src/styles.ts";
   const code = [
+    'import {tv} from "tailwind-variants";',
     'const config = { base: "p-[16px]" } as const;',
     'const channel = "p-[24px]";',
     'tv(config, { "m-[8px]": true });',
@@ -365,4 +366,44 @@ test("does not infer hidden text from an unrelated tv helper", () => {
   const code =
     'const tv = key => dict[key]; const el = <Button><XIcon/><span className={tv("hidden")}>Save</span></Button>;';
   expect(lint("icon-button-label", { [file]: code })[file]).toStrictEqual([]);
+});
+
+test("follows imported tv aliases without changing unrelated or shadowed lookup keys", () => {
+  const page = [
+    'import { tv as variants } from "tailwind-variants";',
+    'import { tv } from "./channels";',
+    'tv({base:"p-[16px]"});',
+    'function render(variants) { return variants({base:"m-[8px]"}) }',
+    'variants({base:"p-[12px]"});',
+  ].join("\n");
+  expect(fixed("no-raw-values", page)).toBe(page.replace("p-[12px]", "p-3"));
+  const lookup = 'const tv=({base})=>dict[base]; tv({base:"p-[16px]"});';
+  expect(fixed("no-raw-values", lookup)).toBe(lookup);
+});
+
+test("ignores an unrelated tv lookup even inside a JSX class helper", () => {
+  const code =
+    'const tv = key=>dict[key];const el=<div className={cn(tv("p-[16px]"))}/>';
+  expect(lint("no-raw-values", { "src/App.tsx": code })["src/App.tsx"]).toEqual(
+    [],
+  );
+});
+
+test("only reads explicit class props in compound variants, even with quoted selectors", () => {
+  const page = [
+    'import { tv } from "tailwind-variants/lite";',
+    'tv({ compoundVariants: [{ "w-[44px]": "blue", class: "p-[16px]" }] });',
+    'cva("block", { compoundVariants: [{ "m-[8px]": true, className: "p-[12px]" }] });',
+  ].join("\n");
+  expect(
+    lint("no-raw-values", { "src/page.ts": page })["src/page.ts"]?.map(
+      (message) => message.split(" ")[0],
+    ),
+  ).toEqual(["p-[16px]", "p-[12px]"]);
+});
+
+test("checks nested class helpers in callbacks and leaves lookup arguments alone", () => {
+  const page =
+    'const styles = cn(lookup("m-[8px]"), items.map(x => cn("p-[16px]", x)));';
+  expect(fixed("no-raw-values", page)).toBe(page.replace("p-[16px]", "p-4"));
 });

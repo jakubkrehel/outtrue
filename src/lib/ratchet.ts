@@ -25,7 +25,6 @@ import {
   TEST_FILE,
 } from "./paths.ts";
 import { primitivesWarning } from "./primitives-warning.ts";
-import { templateVisitor } from "./template.ts";
 
 export interface Context extends Source {
   cwd: string;
@@ -180,17 +179,18 @@ function fromTop(node: Node): Node {
       };
 }
 
+export type RuleCreator<Given extends Shape> = (rule: {
+  file: string;
+  isTest: boolean;
+  options: Options<Given>;
+  project: Project;
+  report: (report: Report) => void;
+  source: Context["sourceCode"];
+}) => Visitor;
+
 export function ratcheted<Given extends Shape>(
   shape: Given,
-  create: (rule: {
-    file: string;
-    isTest: boolean;
-    options: Options<Given>;
-    project: Project;
-    report: (report: Report) => void;
-    source: Context["sourceCode"];
-  }) => Visitor,
-  markup?: "classes" | "elements",
+  create: RuleCreator<Given>,
 ) {
   return {
     create(host: Host): Visitor {
@@ -206,7 +206,7 @@ export function ratcheted<Given extends Shape>(
       // A shared constant can produce the same diagnostic at several use sites.
       const messages = new WeakMap<Node, Set<string>>();
 
-      const handlers = create({
+      const visitor = create({
         file: pathFrom(project.root, context.filename),
         isTest: TEST_FILE.test(counted),
         options: options as Options<Given>,
@@ -221,9 +221,6 @@ export function ratcheted<Given extends Shape>(
         source: context.sourceCode,
       });
 
-      const visitor = markup
-        ? templateVisitor(handlers, context.sourceCode, markup)
-        : handlers;
       return {
         ...visitor,
         Program(program) {

@@ -1,7 +1,6 @@
 import { join } from "node:path";
 
 import {
-  CLASS_FUNCTIONS,
   classSites,
   COLOR_ROOTS,
   PALETTE,
@@ -11,7 +10,7 @@ import {
 } from "../lib/classes.ts";
 import { readFresh } from "../lib/files.ts";
 import { boolean, list } from "../lib/options.ts";
-import { ratcheted } from "../lib/ratchet.ts";
+import { markupRule } from "../lib/template.ts";
 import { tailwindMajor } from "../lib/tailwind.ts";
 import { styleFiles, themed, uncommented } from "../lib/theme.ts";
 
@@ -291,8 +290,8 @@ function colorsFor(theme: Theme, base: string) {
   return colors;
 }
 
-export const knownTokens = ratcheted(
-  { defaults: boolean(true), functions: list(CLASS_FUNCTIONS), theme: list() },
+export const knownTokens = markupRule(
+  { defaults: boolean(true), functions: list(), theme: list() },
   ({
     file,
     options: { defaults, functions, theme: given },
@@ -396,5 +395,4 @@ export const knownTokens = ratcheted(
       }
     });
   },
-  "classes",
 );

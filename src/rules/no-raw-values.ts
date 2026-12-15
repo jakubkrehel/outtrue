@@ -9,7 +9,6 @@ import {
   valueNode,
 } from "../lib/ast.ts";
 import {
-  CLASS_FUNCTIONS,
   classSites,
   PLACEMENT_ROOTS,
   tokenFix,
@@ -23,7 +22,7 @@ import { themed } from "../lib/theme.ts";
 import { holders } from "../lib/elements.ts";
 import { isFrom, STATIC_RENDERERS } from "../lib/imports.ts";
 import { list, number } from "../lib/options.ts";
-import { ratcheted } from "../lib/ratchet.ts";
+import { markupRule } from "../lib/template.ts";
 import { tailwindVersion } from "../lib/tailwind.ts";
 import { COLOR, COLOR_FUNCTIONS, pixels } from "../lib/values.ts";
 
@@ -346,10 +345,10 @@ const TEXT_ATTRIBUTES = [
   "value",
 ];
 
-export const noRawValues = ratcheted(
+export const noRawValues = markupRule(
   {
     exempt: list(STATIC_RENDERERS),
-    functions: list(CLASS_FUNCTIONS),
+    functions: list(),
     spacing: number(),
     theme: list(),
     text: list(TEXT_ATTRIBUTES),
@@ -437,5 +436,4 @@ export const noRawValues = ratcheted(
       },
     };
   },
-  "classes",
 );

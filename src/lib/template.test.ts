@@ -163,7 +163,7 @@ test("uses the same theme, shorthand and palette checks in all three templates",
 
 test("counts script and template reports together once per file", () => {
   const script =
-    'const styles=tv({base:"p-[4px]",defaultVariants:{size:"w-[9px]"}})';
+    'import {tv} from "tailwind-variants"; const styles=tv({base:"p-[4px]",defaultVariants:{size:"w-[9px]"}})';
   const markup = '<div class="w-[8px]"></div>';
   const files = {
     [SVELTE]: `<script>${script}</script>${markup}`,
@@ -641,4 +641,143 @@ test("guards disabled presses in literal bindings and leaves encoded attributes 
     svelte.replace("active:", "not-disabled:active:"),
     1,
   ]);
+});
+
+test("finds helpers under unknown calls and leaves lookup arguments alone", () => {
+  const script = 'const styles = cn(buttonVariants({class:"p-[16px]"}));';
+  const expr = "wrap(cn('m-[8px]'), 'h-[12px]')";
+  const files = {
+    [SVELTE]: `<script>${script}</script><div class={${expr}}></div>`,
+    [VUE]: `<script setup>${script}</script><template><div :class="${expr}"/></template>`,
+    [ASTRO]: `---\n${script}\n---\n<div class:list={${expr}}></div>`,
+  };
+  expect(findings(files).map((line) => line.split(" ").at(-1))).toEqual(
+    Object.keys(files).flatMap(() => ["p-[16px]", "m-[8px]"]),
+  );
+});
+
+test("resolves primitive imports before markup and respects template component bindings", () => {
+  const button = '<Button class="bg-red-500 [&_svg]:size-4"></Button>';
+  const script = 'import {Button} from "$lib/components/ui/button";';
+  const files = {
+    [SVELTE]: `${button}\n{#each buttons as Button}${button}{/each}\n<script>${script}</script>`,
+    [VUE]: `<script setup>${script}</script><template>\n${button}\n<div v-for="Button in buttons">${button}</div></template>`,
+  };
+  const reports = eslint(
+    {
+      files,
+      folders: ["src/components/ui"],
+      settings,
+      rules: {
+        "layout-only-classname": undefined,
+        "no-reach-in-selectors": undefined,
+        "complete-composition": { parts: { Button: ["Header"] } },
+      },
+    },
+    (_, ds) => ds,
+  );
+  for (const [file, line] of [
+    [SVELTE, 1],
+    [VUE, 2],
+  ] as const) {
+    expect(
+      reports.filter((d) => d.filename === file).map((d) => [d.line, d.code]),
+    ).toEqual([
+      [line, "outtrue(complete-composition)"],
+      [line, "outtrue(layout-only-classname)"],
+      [line, "outtrue(no-reach-in-selectors)"],
+    ]);
+  }
+});
+
+test("checks all class sources together before fixing a disabled press", () => {
+  const files = {
+    [ASTRO]:
+      "<button disabled class:list={['active:scale-95']} class=\"disabled:pointer-events-none\">Push</button>",
+    [SVELTE]:
+      '<button disabled class="active:scale-95" class:disabled:pointer-events-none={true}>Push</button>',
+    [VUE]:
+      '<template><button disabled :class="[\'active:scale-95\']" class="disabled:scale-100">Push</button></template>',
+  };
+  expect(
+    eslint(
+      { files, rules: { "no-press-when-disabled": undefined } },
+      (_, ds) => ds,
+    ),
+  ).toEqual([]);
+});
+
+const visibleLabels = (style: string) =>
+  `<Button><XIcon/><span class="hidden" ${style}>Save</span></Button><span role="status" class="hidden" ${style}>Hi</span>`;
+
+test("does not hide visible labels or flag live regions with display overrides", () => {
+  const files = {
+    [SVELTE]:
+      visibleLabels('style:display="block"') +
+      visibleLabels('style:display={expanded ? "block" : "none"}'),
+    [VUE]: `<template>${visibleLabels(":style=\"{ display: 'block' }\"")}</template>`,
+    [ASTRO]: visibleLabels('style="display:block"'),
+  };
+  expect(
+    eslint(
+      {
+        files,
+        args: ["--fix"],
+        rules: {
+          "icon-button-label": undefined,
+          "no-hidden-live-region": undefined,
+        },
+      },
+      (root, ds) => [
+        ds,
+        ...Object.keys(files).map((f) => readFileSync(join(root, f), "utf8")),
+      ],
+    ),
+  ).toEqual([[], ...Object.values(files)]);
+});
+
+test("only checks whole rendered tokens in mixed text and toggled classes", () => {
+  expect(
+    findings({
+      [SVELTE]: [
+        "<div class=\"block {{'p-[16px]':true}}\"></div>",
+        "<div class=\"block {['p-[16px]','px-[8px]']}\"></div>",
+        '<div class="p-[16px]" class:p-[16px]={false}></div>',
+      ].join("\n"),
+    }),
+  ).toEqual([]);
+});
+
+test("uses the imported tv binding in component scripts", () => {
+  const script =
+    'import { tv as variant } from "tailwind-variants"; variant({base:"p-[8px]"});const tv=({base})=>dict[base];tv({base:"p-[16px]"});';
+  const files = {
+    [SVELTE]: `<script>${script}</script>`,
+    [VUE]: `<script setup>${script}</script><template><div/></template>`,
+    [ASTRO]: `---\n${script}\n---\n<div/>`,
+  };
+  expect(findings(files).map((line) => line.split(" ").at(-1))).toEqual(
+    Array(3).fill("p-[8px]"),
+  );
+});
+
+test("keeps the element's edit restrictions on nested helpers and icon labels", () => {
+  const page = [
+    '<div class={wrap(cn("p-[16px]"))} class:p-4={false}></div>',
+    '<div class={false && wrap(cn("p-[4px]"))}></div>',
+    '<Button><XIcon/><span class="hidden" class:sr-only={false}>Save</span></Button>',
+  ].join("\n");
+  expect(
+    eslint(
+      {
+        args: ["--fix"],
+        files: { [SVELTE]: page },
+        rules: { ...rules, "icon-button-label": undefined },
+      },
+      (root, ds) => [
+        readFileSync(join(root, SVELTE), "utf8"),
+        ds.map((d) => d.line),
+      ],
+    ),
+  ).toEqual([page, [1, 3]]);
 });

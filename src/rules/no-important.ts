@@ -1,17 +1,12 @@
-import {
-  CLASS_FUNCTIONS,
-  classSites,
-  tokensOf,
-  variantOf,
-} from "../lib/classes.ts";
+import { classSites, tokensOf, variantOf } from "../lib/classes.ts";
 import { list } from "../lib/options.ts";
-import { ratcheted } from "../lib/ratchet.ts";
+import { markupRule } from "../lib/template.ts";
 
 // Shiki writes each token's color inline, and its dual-theme docs switch themes with !important.
 const SHIKI = /--shiki-/;
 
-export const noImportant = ratcheted(
-  { allow: list([]), functions: list(CLASS_FUNCTIONS) },
+export const noImportant = markupRule(
+  { allow: list([]), functions: list() },
   ({ options: { allow, functions }, report }) => {
     const allowed = allow.map((pattern) => new RegExp(pattern));
     return classSites(functions, (strings) => {
@@ -32,5 +27,4 @@ export const noImportant = ratcheted(
       }
     });
   },
-  "classes",
 );

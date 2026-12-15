@@ -6,11 +6,9 @@ import {
   elementOf,
   isClassAttribute,
   type Node,
-  rootOf,
 } from "../lib/ast.ts";
 import {
   classStrings,
-  classValue,
   isSlotAttribute,
   PLACEMENT_ROOTS,
   tokensOf,
@@ -20,7 +18,7 @@ import { readFresh } from "../lib/files.ts";
 import { importedFrom, resolveImport } from "../lib/imports.ts";
 import { boolean, folders, list, option } from "../lib/options.ts";
 import { isUnder, primitiveFiles, PRIMITIVE_FILE } from "../lib/paths.ts";
-import { ratcheted } from "../lib/ratchet.ts";
+import { importedRoot, markupRule } from "../lib/template.ts";
 
 const LAYOUT_ROOTS = [
   ...PLACEMENT_ROOTS,
@@ -67,7 +65,7 @@ function isStateSlot(attribute: Node) {
     .some((word) => STATE.test(word.toLowerCase()));
 }
 
-export const layoutOnlyClassName = ratcheted(
+export const layoutOnlyClassName = markupRule(
   {
     allow: list([]),
     allowFor: option<Record<string, string[]>>({
@@ -125,7 +123,7 @@ export const layoutOnlyClassName = ratcheted(
       JSXOpeningElement(node: Node) {
         const element = elementOf(node);
         const name = elementName(element);
-        const source = sources.get(rootOf(element) ?? "");
+        const source = sources.get(importedRoot(element) ?? "");
         const attributes = [
           ...(node.attributes ?? []).filter(isClassAttribute),
           ...(slots
@@ -146,7 +144,7 @@ export const layoutOnlyClassName = ratcheted(
         }
         const permitted = [...allowed, ...(allowedFor.get(name) ?? [])];
         for (const attribute of attributes) {
-          const restyles = classStrings(classValue(attribute))
+          const restyles = classStrings(attribute)
             .flatMap(({ text }) => tokensOf(text))
             .filter((token) => {
               const utility = utilityOf(token);
@@ -172,5 +170,4 @@ export const layoutOnlyClassName = ratcheted(
       },
     };
   },
-  "elements",
 );

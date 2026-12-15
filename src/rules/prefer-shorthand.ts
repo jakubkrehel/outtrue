@@ -2,7 +2,6 @@ import { join } from "node:path";
 
 import { attributeName, type Node, valueNode } from "../lib/ast.ts";
 import {
-  CLASS_FUNCTIONS,
   classSites,
   type Site,
   tokenFix,
@@ -12,7 +11,7 @@ import {
 } from "../lib/classes.ts";
 import { expressionOf, keyOf, writtenClasses } from "../lib/elements.ts";
 import { boolean, list } from "../lib/options.ts";
-import { ratcheted } from "../lib/ratchet.ts";
+import { markupRule } from "../lib/template.ts";
 import { tailwindVersion } from "../lib/tailwind.ts";
 
 type Version = [number, number] | undefined;
@@ -226,10 +225,10 @@ function isDecorativeStyle(properties: Node[]) {
   );
 }
 
-export const preferShorthand = ratcheted(
+export const preferShorthand = markupRule(
   {
     dvh: boolean(true),
-    functions: list(CLASS_FUNCTIONS),
+    functions: list(),
     square: boolean(true),
     zIndex: boolean(true),
   },
@@ -301,5 +300,4 @@ export const preferShorthand = ratcheted(
       },
     };
   },
-  "classes",
 );

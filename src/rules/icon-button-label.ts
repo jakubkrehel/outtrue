@@ -6,15 +6,11 @@ import {
   elementOf,
   type Node,
   openingOf,
-  rootOf,
+  markupKind,
   stringOf,
-  valueNode,
 } from "../lib/ast.ts";
 import {
   CLASS_FUNCTIONS,
-  classAttribute,
-  classStrings,
-  constantsOf,
   tokenFix,
   tokensOf,
   utilityOf,
@@ -23,18 +19,20 @@ import {
 import {
   attributeOf,
   certainClasses,
+  classesOn,
   childElements,
   expressionOf,
   hasSpread,
   hasText,
   holders,
+  overridesVisibility,
   NAMING,
   tagOf,
   textOf,
 } from "../lib/elements.ts";
 import { importedFrom } from "../lib/imports.ts";
 import { list, string } from "../lib/options.ts";
-import { ratcheted } from "../lib/ratchet.ts";
+import { importedRoot, markupRule } from "../lib/template.ts";
 import { tailwindVersion } from "../lib/tailwind.ts";
 
 const INTERACTIVE = new Set(["a", "button", "summary"]);
@@ -151,10 +149,8 @@ function isCovered(opening: Node, text: Hiding) {
 }
 
 function isDecoration(opening: Node) {
-  return (opening.attributes ?? []).every(
-    (attribute) =>
-      attribute.type === "JSXAttribute" &&
-      DECORATION.test(attributeName(attribute) ?? ""),
+  return (opening.attributes ?? []).every((attribute) =>
+    DECORATION.test(attributeName(attribute) ?? ""),
   );
 }
 
@@ -163,6 +159,7 @@ function hidingIn(child: Node): Hiding | "decoration" | "visible" | null {
   if (
     !opening ||
     !tagOf(opening) ||
+    overridesVisibility(opening) ||
     attributeOf(opening, "aria-hidden") ||
     attributeOf(opening, "hidden")
   ) {
@@ -191,10 +188,9 @@ function hiddenText(children: Node[]) {
 }
 
 function fixOf(opening: Node, { fix, token }: Hiding) {
-  const strings = classStrings(
-    valueNode(classAttribute(opening)),
-    constantsOf(opening),
-  ).filter(({ text }) => tokensOf(text).includes(token));
+  const strings = classesOn(opening, CLASS_FUNCTIONS).strings.filter(
+    ({ text }) => tokensOf(text).includes(token),
+  );
   const [held] = strings;
   return strings.length === 1 && held
     ? tokenFix(held, { [token]: fix })
@@ -241,11 +237,7 @@ function isEmpty(attribute: Node) {
   if (!value) {
     return !Array.isArray(attribute.value) || attribute.value.length === 0;
   }
-  if (
-    value.type === "Literal" ||
-    value.type === "SvelteLiteral" ||
-    value.type === "VLiteral"
-  ) {
+  if (markupKind(value) === "literal") {
     return (stringOf(value) ?? "").trim() === "";
   }
   if (value.type === "TemplateLiteral" && !value.expressions?.length) {
@@ -256,7 +248,7 @@ function isEmpty(attribute: Node) {
   return false;
 }
 
-export const iconButtonLabel = ratcheted(
+export const iconButtonLabel = markupRule(
   {
     components: list(["Button"]),
     icons: string("^Icon|Icon$|^svg$"),
@@ -282,7 +274,8 @@ export const iconButtonLabel = ratcheted(
     const { collect, sources } = importedFrom(libraries, file, alias, root);
     let legacy: boolean | undefined;
     const isIcon = (element: Node | undefined) =>
-      icon.test(elementName(element)) || sources.has(rootOf(element) ?? "");
+      icon.test(elementName(element)) ||
+      sources.has(importedRoot(element) ?? "");
     const labelsOf = (opening: Node) =>
       (opening.attributes ?? []).filter((attribute) =>
         accepted.has(plain(attributeName(attribute) ?? "")),
@@ -355,5 +348,4 @@ export const iconButtonLabel = ratcheted(
       },
     };
   },
-  "elements",
 );

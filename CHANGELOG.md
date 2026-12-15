@@ -4,7 +4,7 @@
 
 ESLint now checks Svelte and Vue templates and Astro `class:list` with the project's framework parser. Class, primitive, composition and accessibility checks share the existing Outtrue rule IDs. Oxlint continues to check script code in these files.
 
-Class rules now read Tailwind Variants `tv` configurations by default and literal keys in Solid 1 `classList` objects on host elements.
+Class rules now read configurations passed to `tv` imported from Tailwind Variants, including aliases, and literal keys in Solid 1 `classList` objects on host elements.
 
 ## 0.10.0
 

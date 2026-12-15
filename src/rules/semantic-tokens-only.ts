@@ -1,6 +1,5 @@
 import { type Node, type Visitor } from "../lib/ast.ts";
 import {
-  CLASS_FUNCTIONS,
   classSites,
   COLOR_ROOTS,
   PALETTE,
@@ -12,14 +11,14 @@ import {
 import { isFrom, STATIC_RENDERERS } from "../lib/imports.ts";
 import { folders, list, map } from "../lib/options.ts";
 import { isUnder } from "../lib/paths.ts";
-import { ratcheted } from "../lib/ratchet.ts";
+import { markupRule } from "../lib/template.ts";
 
 const MODIFIED = /^([^/]*)(.*)$/;
 
-export const semanticTokensOnly = ratcheted(
+export const semanticTokensOnly = markupRule(
   {
     exempt: list(STATIC_RENDERERS),
-    functions: list(CLASS_FUNCTIONS),
+    functions: list(),
     primitives: folders("design-system"),
     scales: list(PALETTE),
     suggest: map({}),
@@ -74,5 +73,4 @@ export const semanticTokensOnly = ratcheted(
       },
     };
   },
-  "classes",
 );

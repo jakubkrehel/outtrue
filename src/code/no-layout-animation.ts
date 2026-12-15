@@ -9,17 +9,12 @@ import {
   type Visitor,
 } from "../lib/ast.ts";
 import { bindingOf, constantOf } from "../lib/bindings.ts";
-import {
-  CLASS_FUNCTIONS,
-  classSites,
-  tokensOf,
-  utilityOf,
-} from "../lib/classes.ts";
+import { classSites, tokensOf, utilityOf } from "../lib/classes.ts";
 import { attributeOf, expressionOf, keyOf } from "../lib/elements.ts";
 import { list } from "../lib/options.ts";
 import { isMotionMember } from "../lib/motion.ts";
 import { sentence } from "../lib/messages.ts";
-import { ratcheted } from "../lib/ratchet.ts";
+import { markupRule } from "../lib/template.ts";
 import { boxOf, statesOf, toggled } from "../lib/transition-classes.ts";
 import { motionCheck } from "./no-layout-animation/motion.ts";
 import {
@@ -219,8 +214,8 @@ function entriesOf(utility: string, prefix: string) {
     : undefined;
 }
 
-export const noLayoutAnimation = ratcheted(
-  { functions: list(CLASS_FUNCTIONS), measured: list(MEASURED) },
+export const noLayoutAnimation = markupRule(
+  { functions: list(), measured: list(MEASURED) },
   ({ options: { functions, measured }, report, source }): Visitor => {
     const isMeasured = (value: string) =>
       variablesIn(value).some((name) =>
@@ -232,11 +227,11 @@ export const noLayoutAnimation = ratcheted(
       token: string,
       {
         opening,
-        site,
+        flipped,
         tokens,
       }: {
         opening: Node | undefined;
-        site: Node | undefined;
+        flipped: Set<string>;
         tokens: string[];
       },
     ) => {
@@ -245,7 +240,6 @@ export const noLayoutAnimation = ratcheted(
         return;
       }
       const box = boxOf(token);
-      const flipped = new Set(toggled(site));
       const name = opening ? elementName(elementOf(opening)) : "";
       const style =
         opening && box === "" && !isMotionMember(opening)
@@ -293,32 +287,30 @@ export const noLayoutAnimation = ratcheted(
 
     const animates = motionCheck(report, source, isMeasured);
     const { promotes, willChange } = willChangeCheck(report, source);
-    const sites = classSites(
-      functions,
-      (strings, { attribute, root: site, tokens }) => {
-        const opening = attribute?.parent;
-        for (const { node, text } of strings) {
-          for (const token of tokensOf(text)) {
-            const utility = utilityOf(token);
-            if (utility.startsWith("transition-[")) {
-              transitions(node, token, { opening, site, tokens });
-            } else if (utility.startsWith("will-change-[")) {
-              const entries = entriesOf(utility, "will-change");
-              const at = token.lastIndexOf(utility);
-              if (entries) {
-                promotes(
-                  node,
-                  token,
-                  entries,
-                  (kept) =>
-                    `${token.slice(0, at)}will-change-[${kept.join(",")}]${token.slice(at + utility.length)}`,
-                );
-              }
+    const sites = classSites(functions, (strings, { attribute, tokens }) => {
+      const opening = attribute?.parent;
+      const flipped = toggled(strings);
+      for (const { node, text } of strings) {
+        for (const token of tokensOf(text)) {
+          const utility = utilityOf(token);
+          if (utility.startsWith("transition-[")) {
+            transitions(node, token, { opening, flipped, tokens });
+          } else if (utility.startsWith("will-change-[")) {
+            const entries = entriesOf(utility, "will-change");
+            const at = token.lastIndexOf(utility);
+            if (entries) {
+              promotes(
+                node,
+                token,
+                entries,
+                (kept) =>
+                  `${token.slice(0, at)}will-change-[${kept.join(",")}]${token.slice(at + utility.length)}`,
+              );
             }
           }
         }
-      },
-    );
+      }
+    });
 
     return {
       ...sites,
@@ -331,5 +323,4 @@ export const noLayoutAnimation = ratcheted(
       JSXOpeningElement: animates,
     };
   },
-  "classes",
 );

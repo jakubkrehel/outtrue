@@ -1,15 +1,15 @@
 import {
   elementName,
+  isContentOutlet,
   elementOf,
   nameOf,
   type Node,
   openingOf,
-  rootOf,
 } from "../lib/ast.ts";
 import { attributeOf, expressionOf, hasSpread } from "../lib/elements.ts";
 import { importedFrom } from "../lib/imports.ts";
 import { folders, option } from "../lib/options.ts";
-import { ratcheted } from "../lib/ratchet.ts";
+import { importedRoot, markupRule } from "../lib/template.ts";
 
 type Part = string | string[];
 
@@ -93,7 +93,7 @@ function couldRenderPart(node: Node | null | undefined): boolean {
   return !TEXT.has(node.type);
 }
 
-export const completeComposition = ratcheted(
+export const completeComposition = markupRule(
   {
     parts: option<Record<string, Part[]>>({
       additionalProperties: {
@@ -142,12 +142,7 @@ export const completeComposition = ratcheted(
         const opening = openingOf(node);
         const name = nameIn(opening);
         for (const composition of open) {
-          if (
-            (name === "slot" &&
-              (node.type !== "JSXElement" || file.endsWith(".astro"))) ||
-            name === "svelte:component" ||
-            (name === "component" && node.type === "VElement")
-          ) {
+          if (isContentOutlet(node, name)) {
             composition.opaque = true;
           }
           composition.missing = composition.missing.filter(
@@ -169,7 +164,7 @@ export const completeComposition = ratcheted(
         if (
           opening &&
           required &&
-          sources.has(rootOf(elementOf(opening)) ?? "")
+          sources.has(importedRoot(elementOf(opening)) ?? "")
         ) {
           open.push({
             missing: [...required],
@@ -200,7 +195,7 @@ export const completeComposition = ratcheted(
           node: composition.opening,
         });
       },
-      SvelteRenderTag() {
+      TemplateContent() {
         for (const composition of open) composition.opaque = true;
       },
       JSXExpressionContainer(node: Node) {
@@ -221,13 +216,6 @@ export const completeComposition = ratcheted(
           }
         }
       },
-      JSXSpreadAttribute(node: Node) {
-        const composition = open.at(-1);
-        if (composition && node.parent === composition.opening) {
-          composition.opaque = true;
-        }
-      },
     };
   },
-  "elements",
 );

@@ -3,6 +3,7 @@ import {
   attributeName,
   type Node,
   openingOf,
+  markupKind,
   type Visitor,
 } from "../lib/ast.ts";
 import {
@@ -30,7 +31,7 @@ import {
   primitivesByName,
   sameFramework,
 } from "../lib/paths.ts";
-import { ratcheted } from "../lib/ratchet.ts";
+import { markupRule } from "../lib/template.ts";
 
 const ELEMENTS: Record<string, string> = {
   button: "Button",
@@ -101,20 +102,8 @@ function isString(node: Node | undefined): boolean {
 }
 
 function isPhrase(node: Node): boolean {
-  if (
-    node.type === "JSXText" ||
-    node.type === "SvelteText" ||
-    node.type === "VText"
-  ) {
-    return true;
-  }
-  if (
-    node.type === "JSXExpressionContainer" ||
-    node.type === "SvelteMustacheTag" ||
-    node.type === "VExpressionContainer"
-  ) {
-    return isString(node.expression);
-  }
+  if (markupKind(node) === "text") return true;
+  if (markupKind(node) === "expression") return isString(node.expression);
   const opening = openingOf(node);
   return (
     opening !== undefined &&
@@ -173,7 +162,7 @@ function isRendered(opening: Node) {
   );
 }
 
-export const noRebuiltPrimitives = ratcheted(
+export const noRebuiltPrimitives = markupRule(
   { elements: map(), overlay: string(), primitives: folders("design-system") },
   ({
     file,
@@ -264,5 +253,4 @@ export const noRebuiltPrimitives = ratcheted(
       },
     };
   },
-  "elements",
 );

@@ -9,7 +9,6 @@ import {
   type Visitor,
 } from "../lib/ast.ts";
 import {
-  CLASS_FUNCTIONS,
   classSites,
   tokenFix,
   tokensOf,
@@ -19,7 +18,7 @@ import {
 import { bindingOf } from "../lib/bindings.ts";
 import { keyOf } from "../lib/elements.ts";
 import { list } from "../lib/options.ts";
-import { ratcheted } from "../lib/ratchet.ts";
+import { markupRule } from "../lib/template.ts";
 import { tailwindMajor } from "../lib/tailwind.ts";
 import { themed } from "../lib/theme.ts";
 
@@ -158,8 +157,8 @@ function instantFix(literal: Node) {
         );
 }
 
-export const reducedMotionScroll = ratcheted(
-  { functions: list(CLASS_FUNCTIONS), theme: list() },
+export const reducedMotionScroll = markupRule(
+  { functions: list(), theme: list() },
   ({
     file,
     isTest,
@@ -247,5 +246,4 @@ export const reducedMotionScroll = ratcheted(
       },
     };
   },
-  "classes",
 );

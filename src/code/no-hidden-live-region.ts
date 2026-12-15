@@ -5,21 +5,19 @@ import {
   certainClasses,
   expressionOf,
   hasSpread,
-  styleSets,
+  overridesVisibility,
   tagOf,
   textOf,
 } from "../lib/elements.ts";
 import { revealsHidden } from "../lib/flex.ts";
 import { list } from "../lib/options.ts";
-import { ratcheted } from "../lib/ratchet.ts";
+import { markupRule } from "../lib/template.ts";
 
 const LIVE = new Set(["assertive", "polite"]);
 
 const ROLES = new Set(["alert", "log", "status"]);
 
-const SHOWING = new Set(["display", "visibility"]);
-
-export const noHiddenLiveRegion = ratcheted(
+export const noHiddenLiveRegion = markupRule(
   { functions: list(CLASS_FUNCTIONS) },
   ({ options: { functions }, report }): Visitor => ({
     JSXOpeningElement(node: Node) {
@@ -33,7 +31,7 @@ export const noHiddenLiveRegion = ratcheted(
         !tagOf(node) ||
         hasSpread(node) ||
         !isLive ||
-        styleSets(node, SHOWING)
+        overridesVisibility(node)
       ) {
         return;
       }
@@ -60,5 +58,4 @@ export const noHiddenLiveRegion = ratcheted(
       });
     },
   }),
-  "elements",
 );

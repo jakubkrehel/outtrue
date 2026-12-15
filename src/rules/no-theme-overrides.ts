@@ -1,6 +1,5 @@
 import { type Visitor } from "../lib/ast.ts";
 import {
-  CLASS_FUNCTIONS,
   classSites,
   COLOR_ROOTS,
   PALETTE,
@@ -10,7 +9,7 @@ import {
 } from "../lib/classes.ts";
 import { folders, list } from "../lib/options.ts";
 import { isUnder } from "../lib/paths.ts";
-import { ratcheted } from "../lib/ratchet.ts";
+import { markupRule } from "../lib/template.ts";
 import { COLOR_FUNCTIONS } from "../lib/values.ts";
 
 const ROOTS = COLOR_ROOTS.split("|")
@@ -69,9 +68,9 @@ function isColor(root: string, value: string, sizes: string[]) {
   return !SHADOW.test(root) || plain !== value || NAMED_COLOR.test(plain);
 }
 
-export const noThemeOverrides = ratcheted(
+export const noThemeOverrides = markupRule(
   {
-    functions: list(CLASS_FUNCTIONS),
+    functions: list(),
     primitives: folders("design-system"),
     sizes: list(["hairline", "thin", "thick"]),
     variants: list(["dark"]),
@@ -102,5 +101,4 @@ export const noThemeOverrides = ratcheted(
       }
     });
   },
-  "classes",
 );

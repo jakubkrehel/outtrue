@@ -87,14 +87,14 @@ The tables list the smallest preset that enables each rule. `text-contrast` is a
 | `dialog-needs-name`         | A `role="dialog"` element or `<dialog>` with no accessible name.                                                                                                                  | recommended |
 | `image-needs-name`          | An element with `role="img"` or `role="graphics-symbol"`, such as an `svg`, that has no accessible name.                                                                          | recommended |
 | `label-in-name`             | An `aria-label` on a button or link that leaves out its visible text.                                                                                                             | recommended |
-| `muted-autoplay`            | `<video autoPlay>` with no `muted` or `controls`.                                                                                                                                 | recommended |
+| `muted-autoplay`            | A video set to autoplay with both `muted` and `controls` off, including `muted={false}`.                                                                                          | recommended |
 | `no-dangling-label`         | A label whose `htmlFor` matches no id in its file, such as `<Label htmlFor="radius-x">` beside `<Input id="radius">`.                                                             | recommended |
 | `no-double-disabled`        | `disabled` and `aria-disabled` with the same value on one control.                                                                                                                | recommended |
 | `no-hidden-focusable`       | `aria-hidden` on an element that holds a control Tab still reaches, such as `<div aria-hidden><Switch /></div>`.                                                                  | recommended |
 | `no-hidden-live-region`     | A live region hidden with `hidden` or `invisible`, where `sr-only` belongs.                                                                                                       | recommended |
 | `no-link-in-button-part`    | A Base UI `Close` part rendered as a link.                                                                                                                                        | recommended |
 | `no-number-input-for-codes` | `type="number"` on a one-time code, card number, postcode or phone field.                                                                                                         | recommended |
-| `no-paste-block`            | An `onPaste` handler that only calls `preventDefault()`.                                                                                                                          | recommended |
+| `no-paste-block`            | An `onPaste` handler that only calls `preventDefault()`, alone or with `stopPropagation()`.                                                                                       | recommended |
 | `no-zoom-lock`              | `maximumScale: 1` or `userScalable: false` in a viewport.                                                                                                                         | recommended |
 | `pausable-video`            | A `<video autoPlay loop>` with no `controls`, `ref`, `id` or handler that could pause it.                                                                                         | recommended |
 | `reveal-on-focus`           | A control, or an element holding one, hidden with `opacity-0` until hover, such as `group-hover:opacity-100`, with no class that shows it on focus.                               | recommended |
@@ -211,7 +211,7 @@ The tables list the smallest preset that enables each rule. `text-contrast` is a
 | `complete-composition`    | A composable component used without a required part.                                                                                                                     | all         |
 | `index-in-sync`           | A component missing from the index, an index line with no description, or a line whose file is gone.                                                                     | all         |
 | `no-boolean-variants`     | A primitive prop such as `isPrimary` or `large` where a `variant` or `size` value belongs.                                                                               | all         |
-| `no-deprecated`           | A deprecated component, prop or import path.                                                                                                                             | all         |
+| `no-deprecated`           | A component, prop or import path listed in your deprecation settings.                                                                                                    | all         |
 
 ### Imports
 
