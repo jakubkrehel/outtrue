@@ -1,4 +1,5 @@
 import { type Node } from "./ast.ts";
+import { type TemplateSource } from "./template.ts";
 
 interface Directive {
   node: Node;
@@ -9,9 +10,8 @@ interface Directive {
 export interface Source {
   id: string;
   languageOptions?: { parser?: { name?: string } };
-  sourceCode: {
+  sourceCode: TemplateSource & {
     getAllComments: () => Node[];
-    getText: (node?: Node) => string;
     getDisableDirectives: () => { directives: Directive[] };
   };
 }

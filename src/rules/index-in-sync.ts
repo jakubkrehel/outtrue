@@ -7,7 +7,7 @@ import {
   folderOf,
   isUnder,
   primitiveFiles,
-  SOURCE_FILE,
+  PRIMITIVE_FILE,
 } from "../lib/paths.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 import { escaped } from "../lib/text.ts";
@@ -32,14 +32,14 @@ function label(name: string) {
 
 function lists(text: string, name: string) {
   return new RegExp(
-    `${ROW}${label(name)}(?:[^\\w-]|$)|\`(?:[\\w@.-]+/)*${escaped(name)}(?:\\.[jt]sx?)?\``,
+    `${ROW}${label(name)}(?:[^\\w-]|$)|\`(?:[\\w@.-]+/)*${escaped(name)}(?:\\.(?:[jt]sx?|svelte|vue|astro))?\``,
     "im",
   ).test(text);
 }
 
 const INDEX_ENTRY = /^\s*[-*]\s+[\w<*][^:`]*:\s.*`([\w@./-]+)`\s*$/;
 
-const FILE_ENTRY = /\/|\.[jt]sx?$/;
+const FILE_ENTRY = /\/|\.(?:[jt]sx?|svelte|vue|astro)$/;
 
 function isEntry(line: string, name: string) {
   return new RegExp(`${ROW}${label(name)}${CLOSE}(?::|\\||$)`, "i").test(line);
@@ -144,7 +144,7 @@ export const indexInSync = ratcheted(
           }
           return;
         }
-        const stem = file.replace(SOURCE_FILE, "");
+        const stem = file.replace(PRIMITIVE_FILE, "");
         const base = posix.basename(stem);
         const spellings = [base, pascalCase(base)];
         if (!spellings.some((name) => lists(text, name))) {
@@ -163,7 +163,7 @@ export const indexInSync = ratcheted(
         }
         const names = new Set(
           files.map((candidate) =>
-            posix.basename(candidate.replace(SOURCE_FILE, "")),
+            posix.basename(candidate.replace(PRIMITIVE_FILE, "")),
           ),
         );
         const exists = (entry: string) =>
@@ -171,7 +171,16 @@ export const indexInSync = ratcheted(
             folderOf(entry, alias),
             posix.join(posix.dirname(index), entry),
           ].some((candidate) =>
-            ["", ".ts", ".tsx", ".js", ".jsx"].some(
+            [
+              "",
+              ".ts",
+              ".tsx",
+              ".js",
+              ".jsx",
+              ".svelte",
+              ".vue",
+              ".astro",
+            ].some(
               (extension) =>
                 statSync(join(cwd, `${candidate}${extension}`), {
                   throwIfNoEntry: false,
@@ -184,7 +193,7 @@ export const indexInSync = ratcheted(
             entry &&
             FILE_ENTRY.test(entry) &&
             !exists(entry) &&
-            !names.has(posix.basename(entry).replace(SOURCE_FILE, ""))
+            !names.has(posix.basename(entry).replace(PRIMITIVE_FILE, ""))
           ) {
             report({
               message: `${index} lists ${entry} and no component file matches it. Remove the line or fix the path.`,

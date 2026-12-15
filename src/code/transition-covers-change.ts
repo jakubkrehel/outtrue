@@ -85,4 +85,5 @@ export const transitionCoversChange = ratcheted(
       }
     });
   },
+  "classes",
 );

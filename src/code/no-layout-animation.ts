@@ -331,4 +331,5 @@ export const noLayoutAnimation = ratcheted(
       JSXOpeningElement: animates,
     };
   },
+  "classes",
 );

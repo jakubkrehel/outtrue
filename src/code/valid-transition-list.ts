@@ -201,4 +201,5 @@ export const validTransitionList = ratcheted(
         }
       }
     }),
+  "classes",
 );

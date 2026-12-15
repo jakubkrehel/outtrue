@@ -22,6 +22,7 @@ import {
 } from "../lib/classes.ts";
 import {
   attributeOf,
+  certainClasses,
   describe,
   hasSpread,
   isOn,
@@ -146,6 +147,8 @@ function piecesOf(root: Node, functions: Set<string>): Piece[] {
     const each = (child: Node | null | undefined, held = conditional) =>
       read(child, held, locked);
     switch (node?.type) {
+      case "VLiteral":
+      case "SvelteLiteral":
       case "Literal": {
         const text = stringOf(node);
         return text === null
@@ -163,6 +166,8 @@ function piecesOf(root: Node, functions: Set<string>): Piece[] {
           ...(node.expressions ?? []).flatMap((expression) => each(expression)),
         ];
       }
+      case "VExpressionContainer":
+      case "SvelteMustacheTag":
       case "JSXExpressionContainer":
       case "TSAsExpression":
       case "TSSatisfiesExpression": {
@@ -239,12 +244,16 @@ function isSeen(
     return true;
   }
   switch (node.type) {
+    case "VExpressionContainer":
+    case "SvelteMustacheTag":
     case "JSXExpressionContainer":
     case "TSAsExpression":
     case "TSNonNullExpression":
     case "TSSatisfiesExpression": {
       return seen(node.expression);
     }
+    case "VLiteral":
+    case "SvelteLiteral":
     case "Literal": {
       return true;
     }
@@ -353,6 +362,12 @@ export const noPressWhenDisabled = ratcheted(
       const presses = tokens.filter(isPress);
       const site = attribute ? valueNode(attribute) : call;
       if (
+        attribute &&
+        attribute.type !== "JSXAttribute" &&
+        (!attribute.parent || !certainClasses(attribute.parent, functions))
+      )
+        return;
+      if (
         presses.length === 0 ||
         !site ||
         tokens.some(isGuard) ||
@@ -376,7 +391,7 @@ export const noPressWhenDisabled = ratcheted(
       if (!target) {
         return;
       }
-      const fresh = new Set(strings.map(({ node }) => node));
+      const fresh = new Map(strings.map((string) => [string.node, string]));
       const found = piecesOf(site, classFunctions).flatMap(
         ({ conditional, string }) =>
           !conditional && fresh.has(string.node)
@@ -418,7 +433,9 @@ export const noPressWhenDisabled = ratcheted(
         const written = guarded(token, guard);
         report({
           fix:
-            others.length === 0 && presses.length === found.length
+            !fresh.get(string.node)?.locked &&
+            others.length === 0 &&
+            presses.length === found.length
               ? tokenFix(string, { [token]: written })
               : undefined,
           message: `${token} still scales ${target.subject} while it is disabled, because ${REASONS[target.kind]}${shown}. Write ${written}${kept}.`,
@@ -450,4 +467,5 @@ export const noPressWhenDisabled = ratcheted(
       },
     };
   },
+  "classes",
 );

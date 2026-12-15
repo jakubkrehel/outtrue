@@ -437,4 +437,5 @@ export const noRawValues = ratcheted(
       },
     };
   },
+  "classes",
 );

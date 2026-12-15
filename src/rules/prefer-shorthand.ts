@@ -301,4 +301,5 @@ export const preferShorthand = ratcheted(
       },
     };
   },
+  "classes",
 );

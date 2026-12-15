@@ -1,6 +1,6 @@
 import { join } from "node:path";
 
-import { type Node, type Visitor } from "../lib/ast.ts";
+import { type Node, openingOf, type Visitor } from "../lib/ast.ts";
 import {
   CLASS_FUNCTIONS,
   classSites,
@@ -131,11 +131,8 @@ function isDark(token: string) {
 
 function insideDarkClass(node: Node, functions: string[]) {
   for (let current = node.parent; current; current = current.parent) {
-    if (
-      current.type === "JSXElement" &&
-      current.openingElement &&
-      writtenClasses(current.openingElement, functions)?.includes("dark")
-    ) {
+    const opening = openingOf(current);
+    if (opening && writtenClasses(opening, functions)?.includes("dark")) {
       return true;
     }
   }
@@ -175,4 +172,5 @@ export const darkVariantMatchesTheme = ratcheted(
       }
     });
   },
+  "classes",
 );

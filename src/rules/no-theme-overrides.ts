@@ -102,4 +102,5 @@ export const noThemeOverrides = ratcheted(
       }
     });
   },
+  "classes",
 );

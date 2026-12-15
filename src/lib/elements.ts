@@ -1,27 +1,43 @@
 import {
   attributeName,
   cookedOf,
+  directiveOf,
   elementName,
   elementOf,
+  isClassAttribute,
   nameOf,
   type Node,
+  openingOf,
   rootOf,
   stringOf,
   valueNode,
 } from "./ast.ts";
 import { isShadowed } from "./bindings.ts";
-import { classAttribute, constantsOf, isApart, tokensOf } from "./classes.ts";
+import {
+  CLASS_FUNCTIONS,
+  classAttribute,
+  constantsOf,
+  isApart,
+  tokensOf,
+} from "./classes.ts";
+import { matchesBinding } from "./template.ts";
 
 export function attributeOf(opening: Node, name: string) {
   return (opening.attributes ?? []).find(
-    (candidate) =>
-      candidate.type === "JSXAttribute" && attributeName(candidate) === name,
+    (candidate) => attributeName(candidate) === name,
   );
 }
 
 export function hasSpread(opening: Node) {
   return (opening.attributes ?? []).some(
-    (candidate) => candidate.type === "JSXSpreadAttribute",
+    (candidate) =>
+      candidate.type === "JSXSpreadAttribute" ||
+      candidate.type === "SvelteSpreadAttribute" ||
+      (candidate.type === "VAttribute" &&
+        candidate.directive &&
+        candidate.key &&
+        nameOf(directiveOf(candidate)) === "bind" &&
+        candidate.key.argument?.type !== "VIdentifier"),
   );
 }
 
@@ -35,7 +51,11 @@ export function hasSpreadAfter(attribute: Node) {
 
 export function expressionOf(attribute: Node | undefined) {
   const held = valueNode(attribute);
-  return held?.type === "JSXExpressionContainer" ? held.expression : held;
+  return held?.type === "JSXExpressionContainer" ||
+    held?.type === "SvelteMustacheTag" ||
+    held?.type === "VExpressionContainer"
+    ? held.expression
+    : held;
 }
 
 export function keyOf(property: Node) {
@@ -50,7 +70,8 @@ export function keyOf(property: Node) {
 }
 
 export function tagOf(opening: Node) {
-  const name = nameOf(elementOf(opening));
+  const element = elementOf(opening);
+  const name = element?.type === "VElement" ? element.rawName : nameOf(element);
   return name && name === name.toLowerCase() ? name : null;
 }
 
@@ -74,7 +95,15 @@ export function hostTag(opening: Node, roots: string[] = MOTION) {
 function readClasses(opening: Node, functions: string[], certain: boolean) {
   const attribute = classAttribute(opening);
   const tokens: string[] = [];
-  if (hasSpread(opening) || attributeOf(opening, "classList")) {
+  if (
+    hasSpread(opening) ||
+    attributeOf(opening, "classList") ||
+    (opening.attributes ?? []).some(
+      (item) => item !== attribute && isClassAttribute(item),
+    ) ||
+    attribute?.type === "SvelteDirective" ||
+    (attribute?.type === "SvelteAttribute" && !valueNode(attribute))
+  ) {
     return null;
   }
   if (!attribute) {
@@ -82,12 +111,16 @@ function readClasses(opening: Node, functions: string[], certain: boolean) {
   }
   const constants = constantsOf(opening);
   const classFunctions = new Set(functions);
+  // tv defines a variant function. Its arguments aren't the classes on this element.
+  if (functions === CLASS_FUNCTIONS) classFunctions.delete("tv");
   const open = new Set<Node>();
   const collect = (node: Node | null | undefined): boolean => {
     if (!node) {
       return true;
     }
     switch (node.type) {
+      case "SvelteLiteral":
+      case "VLiteral":
       case "Literal": {
         tokens.push(...tokensOf(stringOf(node) ?? ""));
         return true;
@@ -101,6 +134,8 @@ function readClasses(opening: Node, functions: string[], certain: boolean) {
           (expression, index) => isApart(quasis, index) && collect(expression),
         );
       }
+      case "SvelteMustacheTag":
+      case "VExpressionContainer":
       case "JSXExpressionContainer":
       case "TSAsExpression":
       case "TSSatisfiesExpression": {
@@ -145,7 +180,12 @@ function readClasses(opening: Node, functions: string[], certain: boolean) {
         if (name === "undefined") {
           return true;
         }
-        if (!constant || open.has(constant) || isShadowed(node)) {
+        if (
+          !constant ||
+          open.has(constant) ||
+          isShadowed(node) ||
+          !matchesBinding(node, constant)
+        ) {
           return false;
         }
         open.add(constant);
@@ -170,7 +210,11 @@ export function certainClasses(opening: Node, functions: string[]) {
 }
 
 export function hasText(node: Node): boolean {
-  if (node.type === "JSXText") {
+  if (
+    node.type === "JSXText" ||
+    node.type === "SvelteText" ||
+    node.type === "VText"
+  ) {
     return (stringOf(node) ?? "").trim() !== "";
   }
   if (node.type === "JSXExpressionContainer") {
@@ -182,17 +226,22 @@ export function hasText(node: Node): boolean {
 export function childElements(element: Node) {
   const children = (element.children ?? []).filter(
     (child) =>
-      (child.type !== "JSXText" && child.type !== "JSXExpressionContainer") ||
-      hasText(child),
+      !["JSXText", "JSXExpressionContainer", "SvelteText", "VText"].includes(
+        child.type,
+      ) || hasText(child),
   );
-  return children.every((child) => child.type === "JSXElement")
+  return children.every((child) => openingOf(child) !== undefined)
     ? children
     : null;
 }
 
 export function textOf(attribute: Node | undefined) {
   const held = expressionOf(attribute);
-  return held?.type === "Literal" ? stringOf(held) : null;
+  return held?.type === "Literal" ||
+    held?.type === "SvelteLiteral" ||
+    held?.type === "VLiteral"
+    ? stringOf(held)
+    : null;
 }
 
 export function isOn(attribute: Node | undefined) {
@@ -258,9 +307,8 @@ export function holders(opening: Node) {
   const found: Node[] = [];
   let holder = opening.parent?.parent;
   while (holder) {
-    if (holder.type === "JSXElement" && holder.openingElement) {
-      found.push(holder.openingElement);
-    }
+    const parent = openingOf(holder);
+    if (parent) found.push(parent);
     holder = holder.parent;
   }
   return found;

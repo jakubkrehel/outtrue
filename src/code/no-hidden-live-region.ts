@@ -4,6 +4,7 @@ import {
   attributeOf,
   certainClasses,
   expressionOf,
+  hasSpread,
   styleSets,
   tagOf,
   textOf,
@@ -28,7 +29,12 @@ export const noHiddenLiveRegion = ratcheted(
       const isLive = politeness
         ? live !== null && LIVE.has(live)
         : ROLES.has(role);
-      if (!tagOf(node) || !isLive || styleSets(node, SHOWING)) {
+      if (
+        !tagOf(node) ||
+        hasSpread(node) ||
+        !isLive ||
+        styleSets(node, SHOWING)
+      ) {
         return;
       }
       const region = politeness ? `aria-live="${live}"` : `role="${role}"`;
@@ -54,4 +60,5 @@ export const noHiddenLiveRegion = ratcheted(
       });
     },
   }),
+  "elements",
 );

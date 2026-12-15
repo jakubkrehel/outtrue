@@ -500,4 +500,5 @@ export const noTransitionAll = ratcheted(
       },
     };
   },
+  "classes",
 );

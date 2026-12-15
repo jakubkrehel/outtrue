@@ -4,6 +4,7 @@ import {
   elementName,
   elementOf,
   type Node,
+  openingOf,
   programOf,
   stringOf,
   valueNode,
@@ -215,9 +216,8 @@ function placed(opening: Node | undefined) {
     return true;
   }
   for (let holder = opening?.parent; holder; holder = holder.parent) {
-    const { openingElement } = holder;
+    const openingElement = openingOf(holder);
     if (
-      holder.type === "JSXElement" &&
       openingElement &&
       DIRECTED.test(textOf(attributeOf(openingElement, "dir")) ?? "")
     ) {
@@ -401,8 +401,10 @@ function twinsOf(
   const element = opening?.parent;
   const parent = element?.parent;
   if (
-    element?.type !== "JSXElement" ||
-    (parent?.type !== "JSXElement" && parent?.type !== "JSXFragment")
+    !element ||
+    !openingOf(element) ||
+    !parent ||
+    (!openingOf(parent) && parent.type !== "JSXFragment")
   ) {
     return [];
   }
@@ -420,7 +422,7 @@ function twinsOf(
     .filter(
       (sibling) =>
         sibling !== element &&
-        sibling.type === "JSXElement" &&
+        openingOf(sibling) &&
         text(sibling) !== text(element) &&
         neutral(sibling) === own,
     )
@@ -499,4 +501,5 @@ export const logicalProperties = ratcheted(
       }
     });
   },
+  "classes",
 );

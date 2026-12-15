@@ -134,4 +134,5 @@ export const noLowLevelFontSettings = ratcheted(
       },
     };
   },
+  "classes",
 );

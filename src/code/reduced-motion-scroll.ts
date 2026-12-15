@@ -247,4 +247,5 @@ export const reducedMotionScroll = ratcheted(
       },
     };
   },
+  "classes",
 );

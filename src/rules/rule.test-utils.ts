@@ -221,6 +221,9 @@ interface Linted {
 }
 
 export function eslint<Result>(fixture: Fixture, read: Read<Result>) {
+  const templates = ["svelte", "vue", "astro"].filter((extension) =>
+    Object.keys(fixture.files).some((file) => file.endsWith(`.${extension}`)),
+  );
   return run(
     {
       command: [
@@ -233,6 +236,19 @@ import plugin from ${JSON.stringify(pathToFileURL(plugin).href)};
 
 export default [
   { ignores: ["eslint.config.mjs"] },
+  ${templates
+    .map(
+      (extension) => `{
+    files: ["**/*.${extension}"],
+    languageOptions: {
+      parser: await import(${JSON.stringify(import.meta.resolve(`${extension}-eslint-parser`))}),
+      parserOptions: { parser, extraFileExtensions: [".${extension}"] },
+    },
+    plugins: { outtrue: plugin },
+    ...${JSON.stringify(enabled(fixture))},
+  },`,
+    )
+    .join("\n")}
   {
     files: ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
     languageOptions: {

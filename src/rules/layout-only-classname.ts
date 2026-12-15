@@ -4,13 +4,13 @@ import {
   attributeName,
   elementName,
   elementOf,
+  isClassAttribute,
   type Node,
   rootOf,
-  valueNode,
 } from "../lib/ast.ts";
 import {
-  classAttribute,
   classStrings,
+  classValue,
   isSlotAttribute,
   PLACEMENT_ROOTS,
   tokensOf,
@@ -19,7 +19,7 @@ import {
 import { readFresh } from "../lib/files.ts";
 import { importedFrom, resolveImport } from "../lib/imports.ts";
 import { boolean, folders, list, option } from "../lib/options.ts";
-import { isUnder, primitiveFiles, SOURCE_FILE } from "../lib/paths.ts";
+import { isUnder, primitiveFiles, PRIMITIVE_FILE } from "../lib/paths.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 const LAYOUT_ROOTS = [
@@ -94,10 +94,12 @@ export const layoutOnlyClassName = ratcheted(
     const looks = new Map<string, boolean>();
     const hasLook = (source: string) => {
       const target = resolveImport(file, source, alias);
-      const path = primitiveFiles(root, primitives).find((candidate) =>
-        [target, `${target}/index`].includes(
-          candidate.replace(SOURCE_FILE, ""),
-        ),
+      const path = primitiveFiles(root, primitives).find(
+        (candidate) =>
+          candidate === target ||
+          [target, `${target}/index`].includes(
+            candidate.replace(PRIMITIVE_FILE, ""),
+          ),
       );
       const text = path === undefined ? null : readFresh(join(root, path));
       return (
@@ -125,14 +127,14 @@ export const layoutOnlyClassName = ratcheted(
         const name = elementName(element);
         const source = sources.get(rootOf(element) ?? "");
         const attributes = [
-          classAttribute(node),
+          ...(node.attributes ?? []).filter(isClassAttribute),
           ...(slots
             ? (node.attributes ?? []).filter(
                 (attribute) =>
                   isSlotAttribute(attribute) && !isStateSlot(attribute),
               )
             : []),
-        ].filter((attribute) => attribute !== undefined);
+        ];
         if (
           !source ||
           attributes.length === 0 ||
@@ -144,7 +146,7 @@ export const layoutOnlyClassName = ratcheted(
         }
         const permitted = [...allowed, ...(allowedFor.get(name) ?? [])];
         for (const attribute of attributes) {
-          const restyles = classStrings(valueNode(attribute))
+          const restyles = classStrings(classValue(attribute))
             .flatMap(({ text }) => tokensOf(text))
             .filter((token) => {
               const utility = utilityOf(token);
@@ -170,4 +172,5 @@ export const layoutOnlyClassName = ratcheted(
       },
     };
   },
+  "elements",
 );

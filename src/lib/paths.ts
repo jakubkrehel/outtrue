@@ -90,7 +90,8 @@ export function packageRoot(cwd: string, filename: string, anchors: string[]) {
     : nearestPackage(top, folder, anchors);
 }
 
-export const SOURCE_FILE = /\.(?:tsx?|jsx?)$/;
+export const SOURCE_FILE = /\.[jt]sx?$/;
+export const PRIMITIVE_FILE = /\.(?:[jt]sx?|svelte|vue|astro)$/;
 
 function sourceFiles(cwd: string, folder: string): string[] {
   const root = join(cwd, folder);
@@ -98,14 +99,14 @@ function sourceFiles(cwd: string, folder: string): string[] {
     return [];
   }
   return readdirSync(root, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && SOURCE_FILE.test(entry.name))
+    .filter((entry) => entry.isFile() && PRIMITIVE_FILE.test(entry.name))
     .map((entry) => pathFrom(cwd, join(entry.parentPath, entry.name)))
     .toSorted();
 }
 
 // A test or fixtures folder under app/ or pages/ is a route segment, and it ships.
 export const TEST_FILE =
-  /\.(?:test|spec|stories)\.[cm]?[jt]sx?$|(?:^|\/)(?:__tests__|__mocks__|__fixtures__)\/|^(?:(?!(?:app|pages)\/)[^/]+\/)*(?:tests?|fixtures)\//;
+  /\.(?:test|spec|stories)\.(?:[cm]?[jt]sx?|svelte|vue|astro)$|(?:^|\/)(?:__tests__|__mocks__|__fixtures__)\/|^(?:(?!(?:app|pages)\/)[^/]+\/)*(?:tests?|fixtures)\//;
 
 export function componentKey(file: string) {
   return posix
@@ -135,7 +136,12 @@ export const primitiveFiles = settled((cwd, folders) =>
   folders.flatMap((folder) => sourceFiles(cwd, folder)),
 );
 
-const COMPONENT_FILE = /\.[jt]sx$/;
+const COMPONENT_FILE = /\.(?:[jt]sx|svelte|vue|astro)$/;
+
+export function sameFramework(file: string, candidate: string) {
+  const template = /\.(?:svelte|vue|astro)$/;
+  return template.exec(file)?.[0] === template.exec(candidate)?.[0];
+}
 
 export const EXPORTS_COMPONENT =
   /\bexport\s+(?:default\s+(?:function\s+)?|(?:function|class|const)\s+|\{(?:[^}]*,)?\s*(?:\w+\s+as\s+)?)[A-Z][\dA-Z_]*[a-z]/;
@@ -152,16 +158,39 @@ function isPrimitive(cwd: string, folder: string, file: string) {
   );
 }
 
+// A folder can export Button from Root.svelte. Require the named export
+// and its actual target before treating the folder as a primitive.
+const REEXPORT =
+  /^\s*export\s*\{\s*default\s+as\s+(\w+)\s*,?\s*\}\s*from\s*["'](\.\/[\w.-]+\.(?:svelte|vue|astro))["']/gm;
+
+function barrelTargets(cwd: string, file: string, files: Set<string>) {
+  if (!/\/index\.[jt]s$/.test(file)) return [];
+  const folder = posix.dirname(file);
+  const own = componentKey(folder);
+  const text = readFresh(join(cwd, file)) ?? "";
+  return [...text.matchAll(REEXPORT)].flatMap(([, name = "", target = ""]) => {
+    const path = posix.join(folder, target);
+    return name.toLowerCase() === own &&
+      files.has(path) &&
+      !TEST_FILE.test(path)
+      ? [{ key: own, path }]
+      : [];
+  });
+}
+
 export const primitivesByName = settled((cwd, folders) => {
   const names = new Map<string, string[]>();
-  const seen = new Set<string>();
+  const add = (key: string, path: string) => {
+    const held = names.get(key) ?? [];
+    if (!held.includes(path)) names.set(key, [...held, path]);
+  };
   for (const folder of folders) {
-    for (const file of sourceFiles(cwd, folder)) {
-      if (!seen.has(file) && isPrimitive(cwd, folder, file)) {
-        const key = componentKey(file);
-        names.set(key, [...(names.get(key) ?? []), file]);
-      }
-      seen.add(file);
+    const files = new Set(sourceFiles(cwd, folder));
+    for (const file of files) {
+      if (isPrimitive(cwd, folder, file)) add(componentKey(file), file);
+      if (ICON_FOLDER.test(posix.relative(folder, file))) continue;
+      for (const { key, path } of barrelTargets(cwd, file, files))
+        add(key, path);
     }
   }
   return names;

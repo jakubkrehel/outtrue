@@ -1,13 +1,13 @@
 import {
   elementName,
   elementOf,
+  isClassAttribute,
   type Node,
   rootOf,
-  valueNode,
 } from "../lib/ast.ts";
 import {
-  classAttribute,
   classStrings,
+  classValue,
   tokensOf,
   variantsOf,
 } from "../lib/classes.ts";
@@ -48,13 +48,13 @@ export const noReachInSelectors = ratcheted(
       JSXOpeningElement(node: Node) {
         const element = elementOf(node);
         const source = sources.get(rootOf(element) ?? "");
-        const attribute = classAttribute(node);
-        if (!(source && attribute)) {
+        if (!source) {
           return;
         }
-        for (const { node: origin, text } of classStrings(
-          valueNode(attribute),
-        )) {
+        const strings = (node.attributes ?? [])
+          .filter(isClassAttribute)
+          .flatMap((attribute) => classStrings(classValue(attribute)));
+        for (const { node: origin, text } of strings) {
           for (const token of tokensOf(text)) {
             if (variantsOf(token).some(reachesIn)) {
               report({
@@ -67,4 +67,5 @@ export const noReachInSelectors = ratcheted(
       },
     };
   },
+  "elements",
 );

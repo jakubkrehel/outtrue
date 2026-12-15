@@ -396,4 +396,5 @@ export const knownTokens = ratcheted(
       }
     });
   },
+  "classes",
 );

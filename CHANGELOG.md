@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+ESLint now checks Svelte and Vue templates and Astro `class:list` with the project's framework parser. Class, primitive, composition and accessibility checks share the existing Outtrue rule IDs. Oxlint continues to check script code in these files.
+
+Class rules now read Tailwind Variants `tv` configurations by default and literal keys in Solid 1 `classList` objects on host elements.
+
 ## 0.10.0
 
 `no-deprecated` only rewrites imports listed in your configuration. An import named `constructor` no longer crashes ESLint or gets rewritten by Oxlint.

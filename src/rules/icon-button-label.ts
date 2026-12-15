@@ -5,6 +5,7 @@ import {
   elementName,
   elementOf,
   type Node,
+  openingOf,
   rootOf,
   stringOf,
   valueNode,
@@ -158,7 +159,7 @@ function isDecoration(opening: Node) {
 }
 
 function hidingIn(child: Node): Hiding | "decoration" | "visible" | null {
-  const opening = child.openingElement;
+  const opening = openingOf(child);
   if (
     !opening ||
     !tagOf(opening) ||
@@ -213,8 +214,8 @@ function isHidden(opening: Node) {
   const hidden = attributeOf(opening, "aria-hidden");
   const value = expressionOf(hidden);
   const exposed =
-    value?.type === "Literal" &&
-    (value.value === false || value.value === "false");
+    (value?.type === "Literal" && value.value === false) ||
+    textOf(hidden) === "false";
   return hidden !== undefined && !exposed;
 }
 
@@ -224,10 +225,8 @@ function isSilent(opening: Node) {
 }
 
 function isTag(element: Node, tag: string) {
-  return (
-    element.openingElement !== undefined &&
-    tagOf(element.openingElement) === tag
-  );
+  const opening = openingOf(element);
+  return opening && tagOf(opening) === tag;
 }
 
 function hasTitle(element: Node) {
@@ -240,9 +239,13 @@ function hasTitle(element: Node) {
 function isEmpty(attribute: Node) {
   const value = expressionOf(attribute);
   if (!value) {
-    return true;
+    return !Array.isArray(attribute.value) || attribute.value.length === 0;
   }
-  if (value.type === "Literal") {
+  if (
+    value.type === "Literal" ||
+    value.type === "SvelteLiteral" ||
+    value.type === "VLiteral"
+  ) {
     return (stringOf(value) ?? "").trim() === "";
   }
   if (value.type === "TemplateLiteral" && !value.expressions?.length) {
@@ -284,17 +287,19 @@ export const iconButtonLabel = ratcheted(
       (opening.attributes ?? []).filter((attribute) =>
         accepted.has(plain(attributeName(attribute) ?? "")),
       );
-    const isNamed = (child: Node) =>
-      child.openingElement !== undefined &&
-      !isHidden(child.openingElement) &&
-      (labelsOf(child.openingElement).some(
-        (attribute) => !isEmpty(attribute),
-      ) ||
-        hasTitle(child));
+    const isNamed = (child: Node) => {
+      const opening = openingOf(child);
+      return (
+        opening &&
+        !isHidden(opening) &&
+        (labelsOf(opening).some((attribute) => !isEmpty(attribute)) ||
+          hasTitle(child))
+      );
+    };
     return {
       ImportDeclaration: collect,
       JSXElement(node: Node) {
-        const opening = node.openingElement;
+        const opening = openingOf(node);
         const name = opening ? elementName(elementOf(opening)) : "";
         if (!(opening && components.includes(name)) || isSilent(opening)) {
           return;
@@ -314,13 +319,10 @@ export const iconButtonLabel = ratcheted(
         if (content.length === 0 || content.some(isNamed)) {
           return;
         }
-        const rest = content.filter(
-          (child) =>
-            !(
-              child.openingElement !== undefined &&
-              isIcon(elementOf(child.openingElement))
-            ),
-        );
+        const rest = content.filter((child) => {
+          const tag = openingOf(child);
+          return !tag || !isIcon(elementOf(tag));
+        });
         if (rest.length === 0) {
           const empty = attributeName(given[0]) ?? "label";
           report({
@@ -337,6 +339,7 @@ export const iconButtonLabel = ratcheted(
           return;
         }
         const { child, hiding } = hidden;
+        const childOpening = openingOf(child);
         if (
           (hiding.below && (legacy ??= lacksMaxVariants(root, file))) ||
           isCovered(opening, hiding)
@@ -345,11 +348,12 @@ export const iconButtonLabel = ratcheted(
         }
         const where = hiding.below ? ` below ${hiding.below}` : "";
         report({
-          fix: child.openingElement && fixOf(child.openingElement, hiding),
+          fix: childOpening && fixOf(childOpening, hiding),
           message: `<${name}> has no accessible name${where}, since ${hiding.token} removes its text from screen readers too. Write ${hiding.fix} in place of ${hiding.token}.`,
           node: opening,
         });
       },
     };
   },
+  "elements",
 );

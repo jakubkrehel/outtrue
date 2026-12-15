@@ -2,6 +2,8 @@ import {
   attributeName,
   cookedOf,
   declarationsOf,
+  directiveOf,
+  elementOf,
   type Fixer,
   FUNCTIONS,
   innerRange,
@@ -15,6 +17,12 @@ import {
   type Visitor,
 } from "./ast.ts";
 import { isShadowed } from "./bindings.ts";
+import {
+  inTemplateFile,
+  matchesBinding,
+  quotedVerbatim,
+  scriptOf,
+} from "./template.ts";
 
 export interface ClassString {
   locked?: boolean;
@@ -26,7 +34,7 @@ function lock(strings: ClassString[]): ClassString[] {
   return strings.map((string) => ({ ...string, locked: true }));
 }
 
-export const CLASS_FUNCTIONS = ["cn", "cva", "clsx", "twMerge"];
+export const CLASS_FUNCTIONS = ["cn", "cva", "clsx", "tv", "twMerge"];
 
 export const PLACEMENT_ROOTS = [
   "w",
@@ -68,7 +76,10 @@ const CONSTANT_TYPES = new Set([
 
 function moduleConstants(program: Node) {
   const constants = new Map<string, Node>();
-  for (const declaration of declarationsOf(program)) {
+  const declarations = declarationsOf(program).flatMap((node) =>
+    node?.type === "SvelteScriptElement" ? declarationsOf(node) : [node],
+  );
+  for (const declaration of declarations) {
     if (declaration?.kind !== "const") {
       continue;
     }
@@ -85,7 +96,7 @@ function moduleConstants(program: Node) {
 const programs = new WeakMap<Node, Map<string, Node>>();
 
 export function constantsOf(node: Node) {
-  const program = programOf(node);
+  const program = scriptOf(programOf(node));
   const constants = programs.get(program) ?? moduleConstants(program);
   programs.set(program, constants);
   return constants;
@@ -141,6 +152,41 @@ export function isApart(quasis: string[], index: number) {
   );
 }
 
+function svelteClasses(
+  node: Node,
+  each: (part: Node | undefined) => ClassString[],
+): ClassString[] {
+  const parts = Array.isArray(node.value) ? node.value : [];
+  if (parts.length === 1) {
+    const strings = each(parts[0]);
+    // A directive can remove the replacement class after the attribute applies it.
+    return node.parent?.attributes?.some(
+      (attr) => attr.type === "SvelteDirective" && attr.kind === "Class",
+    )
+      ? lock(strings)
+      : strings;
+  }
+  // A class can straddle two parts, as in mt-{size}. Only read whole tokens.
+  return lock(
+    parts.flatMap((part, index) => {
+      const left = parts[index - 1];
+      const right = parts[index + 1];
+      if (part.type === "SvelteLiteral") {
+        let text = stringOf(part) ?? "";
+        if (left) text = text.replace(/^\S+/, "");
+        if (right) text = text.replace(/\S+$/, "");
+        return text ? [{ node: part, text }] : [];
+      }
+      if (
+        (left && !/\s$/.test(stringOf(left) ?? "")) ||
+        (right && !/^\s/.test(stringOf(right) ?? ""))
+      )
+        return [];
+      return each(part);
+    }),
+  );
+}
+
 export function classStrings(
   root: Node | null | undefined,
   constants = new Map<string, Node>(),
@@ -159,9 +205,27 @@ export function classStrings(
       return [];
     }
     switch (node.type) {
+      case "SvelteDirective": {
+        const key = directiveOf(node);
+        const text = nameOf(key);
+        return node.kind === "Class" &&
+          key &&
+          text &&
+          !(node.expression?.type === "Literal" && !node.expression.value)
+          ? [{ node: key, text, locked: true }]
+          : [];
+      }
+      case "SvelteAttribute": {
+        return svelteClasses(node, each);
+      }
+      case "SvelteLiteral":
+      case "VLiteral":
       case "Literal": {
         const text = stringOf(node);
-        return text === null ? [] : [{ node, text }];
+        if (text === null) return [];
+        return node.type === "VLiteral" && !quotedVerbatim(node, text)
+          ? [{ node, text, locked: true }]
+          : [{ node, text }];
       }
       case "TemplateLiteral": {
         const quasis = (node.quasis ?? []).map(
@@ -179,6 +243,8 @@ export function classStrings(
           ),
         ];
       }
+      case "SvelteMustacheTag":
+      case "VExpressionContainer":
       case "JSXExpressionContainer":
       case "TSAsExpression":
       case "TSSatisfiesExpression": {
@@ -190,6 +256,18 @@ export function classStrings(
         }
         const name = nameOf(node.callee) ?? "";
         const known = classFunctions.has(name);
+        if (!known && inTemplateFile(node)) return [];
+        if (known && name === "tv") {
+          const config = unwrapped(node.arguments?.[0]);
+          const held =
+            config?.type === "Identifier"
+              ? unwrapped(constants.get(nameOf(config) ?? ""))
+              : config;
+          if (held?.type === "ObjectExpression")
+            return read(config, calls, "config");
+          // An explicit functions list can also name a string helper called tv.
+          if (functions === CLASS_FUNCTIONS) return [];
+        }
         return (node.arguments ?? []).flatMap((argument, index) => {
           if (!known) return read(argument, calls, "props");
           const config =
@@ -202,9 +280,12 @@ export function classStrings(
         return [...each(node.consequent), ...each(node.alternate)];
       }
       case "LogicalExpression": {
-        return node.operator === "&&"
-          ? each(node.right)
-          : [...each(node.left), ...each(node.right)];
+        if (node.operator === "&&") {
+          return node.left?.type === "Literal" && !node.left.value
+            ? []
+            : each(node.right);
+        }
+        return [...each(node.left), ...each(node.right)];
       }
       case "ArrayExpression": {
         return (node.elements ?? []).flatMap(each);
@@ -235,7 +316,9 @@ export function classStrings(
       case "MemberExpression": {
         const object = node.object;
         if (object?.type !== "Identifier" || isShadowed(object)) return [];
-        const held = unwrapped(constants.get(nameOf(object) ?? ""));
+        const init = constants.get(nameOf(object) ?? "");
+        if (!init || !matchesBinding(object, init)) return [];
+        const held = unwrapped(init);
         if (!held || open.has(held)) return [];
         const selected = selectedMember(held, node);
         open.add(held);
@@ -245,7 +328,12 @@ export function classStrings(
       }
       case "Identifier": {
         const constant = constants.get(nameOf(node) ?? "");
-        if (!constant || open.has(constant) || isShadowed(node)) {
+        if (
+          !constant ||
+          open.has(constant) ||
+          isShadowed(node) ||
+          !matchesBinding(node, constant)
+        ) {
           return [];
         }
         open.add(constant);
@@ -338,6 +426,13 @@ export function tokenFix(
     fixer.replaceTextRange([inner[0] + from, inner[0] + to], replaced);
 }
 
+export function classValue(attribute: Node | undefined) {
+  return attribute?.type === "SvelteAttribute" ||
+    attribute?.type === "SvelteDirective"
+    ? attribute
+    : valueNode(attribute);
+}
+
 export function classAttribute(opening: Node) {
   return (opening.attributes ?? []).find(isClassAttribute);
 }
@@ -359,12 +454,16 @@ export function classSites(
   inspect: (strings: ClassString[], site: Site) => void,
 ): Visitor {
   const classFunctions = new Set(functions);
+  const inspected = new WeakSet<Node>();
   const isClassCall = (node: Node | undefined) =>
     node?.type === "CallExpression" &&
     classFunctions.has(nameOf(node.callee) ?? "");
   const visit = (root: Node, attribute?: Node) => {
     const strings = classStrings(root, constantsOf(root), functions);
-    inspect(strings, {
+    const toggled = attribute?.parent?.attributes?.some(
+      (attr) => attributeName(attr) === "classList",
+    );
+    inspect(toggled ? lock(strings) : strings, {
       attribute,
       root,
       tokens: strings.flatMap(({ text }) => tokensOf(text)),
@@ -379,18 +478,22 @@ export function classSites(
       for (let current = node.parent; current; current = current.parent) {
         // The attribute reader stops at callbacks, so visit calls inside them separately.
         enclosed ||= FUNCTIONS.has(current.type);
-        if (
-          isClassCall(current) ||
-          (!enclosed && (isClassAttribute(current) || isSlotAttribute(current)))
-        ) {
+        if (isClassCall(current) || (!enclosed && inspected.has(current))) {
           return;
         }
       }
       visit(node);
     },
     JSXAttribute(node: Node) {
-      const value = valueNode(node);
-      if ((isClassAttribute(node) || isSlotAttribute(node)) && value) {
+      const value = classValue(node);
+      if (!value) return;
+      const solid =
+        attributeName(node) === "classList" &&
+        node.parent &&
+        /^[a-z]/.test(nameOf(elementOf(node.parent)) ?? "") &&
+        value.expression?.type === "ObjectExpression";
+      if (solid || isClassAttribute(node) || isSlotAttribute(node)) {
+        inspected.add(node);
         visit(value, node);
       }
     },

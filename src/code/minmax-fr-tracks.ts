@@ -6,6 +6,7 @@ import {
   innerRange,
   lastName,
   type Node,
+  openingOf,
   statementsOf,
   stringOf,
   valueNode,
@@ -170,8 +171,11 @@ function named(bare: Bare[]) {
 function itemsOf(nodes: (Node | undefined)[]): Node[] {
   return nodes.flatMap((node): Node[] => {
     switch (node?.type) {
+      case "SvelteElement":
+      case "VElement":
       case "JSXElement": {
-        return node.openingElement ? [node.openingElement] : [];
+        const opening = openingOf(node);
+        return opening ? [opening] : [];
       }
       case "JSXFragment": {
         return itemsOf(node.children ?? []);
@@ -210,10 +214,14 @@ function itemsOf(nodes: (Node | undefined)[]): Node[] {
 
 function growingText(node: Node): boolean {
   switch (node.type) {
+    case "VText":
+    case "SvelteText":
     case "JSXText":
     case "Literal": {
       return /\S{16}/.test(stringOf(node) ?? "");
     }
+    case "VExpressionContainer":
+    case "SvelteMustacheTag":
     case "JSXExpressionContainer": {
       return !!node.expression && growingText(node.expression);
     }
@@ -347,7 +355,9 @@ export const minmaxFrTracks = ratcheted(
       if (
         !tokens.some((token) => utilityOf(token).includes("fr")) ||
         !attribute?.parent ||
-        !["className", "class"].includes(attributeName(attribute) ?? "") ||
+        !["className", "class", "class:list"].includes(
+          attributeName(attribute) ?? "",
+        ) ||
         !writtenClasses(attribute.parent, functions) ||
         scrolls(attribute.parent, tokens) ||
         itemsHeld(attribute.parent, tokens)
@@ -413,4 +423,5 @@ export const minmaxFrTracks = ratcheted(
       },
     };
   },
+  "classes",
 );

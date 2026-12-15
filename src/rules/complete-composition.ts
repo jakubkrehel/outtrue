@@ -3,9 +3,10 @@ import {
   elementOf,
   nameOf,
   type Node,
+  openingOf,
   rootOf,
 } from "../lib/ast.ts";
-import { attributeOf, expressionOf } from "../lib/elements.ts";
+import { attributeOf, expressionOf, hasSpread } from "../lib/elements.ts";
 import { importedFrom } from "../lib/imports.ts";
 import { folders, option } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
@@ -138,9 +139,17 @@ export const completeComposition = ratcheted(
         }
       },
       JSXElement(node: Node) {
-        const opening = node.openingElement;
+        const opening = openingOf(node);
         const name = nameIn(opening);
         for (const composition of open) {
+          if (
+            (name === "slot" &&
+              (node.type !== "JSXElement" || file.endsWith(".astro"))) ||
+            name === "svelte:component" ||
+            (name === "component" && node.type === "VElement")
+          ) {
+            composition.opaque = true;
+          }
           composition.missing = composition.missing.filter(
             (part) => !(Array.isArray(part) ? part : [part]).includes(name),
           );
@@ -166,9 +175,9 @@ export const completeComposition = ratcheted(
             missing: [...required],
             name,
             node,
-            opaque: couldRenderPart(
-              expressionOf(attributeOf(opening, "children")),
-            ),
+            opaque:
+              hasSpread(opening) ||
+              couldRenderPart(expressionOf(attributeOf(opening, "children"))),
             opening,
             written: elementName(elementOf(opening)),
           });
@@ -190,6 +199,9 @@ export const completeComposition = ratcheted(
           message: `<${composition.written}> is missing ${listed}. Use every required part, as in the component's full example.`,
           node: composition.opening,
         });
+      },
+      SvelteRenderTag() {
+        for (const composition of open) composition.opaque = true;
       },
       JSXExpressionContainer(node: Node) {
         for (const composition of open) {
@@ -217,4 +229,5 @@ export const completeComposition = ratcheted(
       },
     };
   },
+  "elements",
 );

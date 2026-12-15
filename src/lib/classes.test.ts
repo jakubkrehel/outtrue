@@ -315,3 +315,54 @@ test("keeps static array selections and variant definitions separate from condit
     expect.stringContaining("!mt-4"),
   ]);
 });
+
+test("checks Solid classList keys on intrinsic elements and leaves conditions and component props alone", () => {
+  const page = [
+    '<div classList={{ "p-[16px] block!": active(), "h-[5px]": false, "p-4": lookup("w-[12px]") }} />',
+    '<Widget classList={{ "h-[8px]": true }} />',
+  ];
+  const file = "src/Page.tsx";
+  const code = `const page = <>\n${page.join("\n")}\n</>;`;
+  expect(lint("no-raw-values", { [file]: code })[file]).toStrictEqual([
+    "p-[16px] hardcodes a length. 16px is p-4 on the spacing scale.",
+  ]);
+  expect(lint("no-important", { [file]: code })[file]).toHaveLength(1);
+});
+
+test("reads tv slot classes by default without treating variant selectors as classes", () => {
+  const file = "src/styles.ts";
+  const code =
+    'const button = tv({ slots: { icon: "p-[16px]" }, variants: { size: { "h-[9px]": { icon: "size-4" } } }, defaultVariants: { size: "h-[9px]" } });';
+  expect(lint("no-raw-values", { [file]: code })[file]).toStrictEqual([
+    "p-[16px] hardcodes a length. 16px is p-4 on the spacing scale.",
+  ]);
+  expect(
+    lint("no-raw-values", { [file]: code }, { functions: ["cn"] })[file],
+  ).toStrictEqual([]);
+});
+
+test("leaves a tv lookup unrelated to tailwind-variants alone", () => {
+  const file = "src/channel.ts";
+  const code = 'const tv = key => dict[key]; tv("p-[16px]");';
+  expect(lint("no-raw-values", { [file]: code })[file]).toStrictEqual([]);
+});
+
+test("reads tv configs held in constants and skips string lookups and merge options", () => {
+  const file = "src/styles.ts";
+  const code = [
+    'const config = { base: "p-[16px]" } as const;',
+    'const channel = "p-[24px]";',
+    'tv(config, { "m-[8px]": true });',
+    "tv(channel);",
+  ].join("\n");
+  expect(lint("no-raw-values", { [file]: code })[file]).toStrictEqual([
+    "p-[16px] hardcodes a length. 16px is p-4 on the spacing scale.",
+  ]);
+});
+
+test("does not infer hidden text from an unrelated tv helper", () => {
+  const file = "src/Page.tsx";
+  const code =
+    'const tv = key => dict[key]; const el = <Button><XIcon/><span className={tv("hidden")}>Save</span></Button>;';
+  expect(lint("icon-button-label", { [file]: code })[file]).toStrictEqual([]);
+});

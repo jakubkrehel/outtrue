@@ -2,7 +2,7 @@
 
 [![npm downloads](https://img.shields.io/npm/dt/outtrue)](https://www.npmjs.com/package/outtrue)
 
-Outtrue checks React and Tailwind code with Oxlint or ESLint. One plugin provides 92 rules. Every rule starts with `outtrue/` and tells you what to change.
+Outtrue checks JSX and Tailwind code with Oxlint or ESLint. ESLint also checks [Svelte, Vue and Astro templates](#svelte-vue-and-astro). One plugin provides 92 rules. Every rule starts with `outtrue/` and tells you what to change.
 
 ## Get started
 
@@ -330,6 +330,47 @@ Disable comments are `eslint-disable`, since ESLint does not read `oxlint-disabl
   }
 }
 ```
+
+### Svelte, Vue and Astro
+
+Use the ESLint parser for each framework in your project. If your ESLint config already sets the parser for those files, add the Outtrue plugin and rules to that config. Otherwise install the parser you need alongside the packages above.
+
+| Files     | Install                         | Classes Outtrue reads                                                  |
+| --------- | ------------------------------- | ---------------------------------------------------------------------- |
+| `.svelte` | `npm i -D svelte-eslint-parser` | `class="…"`, `class={…}`, mixed text and expressions, and `class:name` |
+| `.vue`    | `npm i -D vue-eslint-parser`    | `class`, `:class` and `v-bind:class`                                   |
+| `.astro`  | `npm i -D astro-eslint-parser`  | `class` and `class:list`                                               |
+
+For a project with all three, use this in `eslint.config.mjs`. Remove the imports and entries for frameworks you don't use.
+
+```js
+import parser from "@typescript-eslint/parser";
+import * as astro from "astro-eslint-parser";
+import { defineConfig } from "eslint/config";
+import outtrue from "outtrue";
+import * as svelte from "svelte-eslint-parser";
+import * as vue from "vue-eslint-parser";
+
+const templates = { astro, svelte, vue };
+
+export default defineConfig(
+  Object.entries(templates).map(([extension, framework]) => ({
+    files: [`**/*.${extension}`],
+    languageOptions: {
+      parser: framework,
+      parserOptions: { parser, extraFileExtensions: [`.${extension}`] },
+    },
+    plugins: { outtrue },
+    rules: outtrue.configs.recommended.rules,
+  })),
+);
+```
+
+For shadcn-svelte components in `src/components/ui`, add `settings: { outtrue: { primitives: "src/components/ui" } }` beside `rules`. Set [import aliases](OPTIONS.md) to match your project.
+
+Run `npx eslint .` to check templates. On these files Oxlint supplies script code to the plugin, so its output and the baseline generated from it omit template findings.
+
+The class rules read literal strings, arrays, object keys and conditional branches. They leave incomplete tokens such as `mt-{size}` alone. Component checks include `no-rebuilt-primitives`, `layout-only-classname`, `no-reach-in-selectors`, `complete-composition` and `icon-button-label`. Rules that depend on React or JSX syntax still require that syntax.
 
 Releases are listed in [CHANGELOG.md](CHANGELOG.md).
 

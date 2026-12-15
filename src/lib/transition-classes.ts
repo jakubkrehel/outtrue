@@ -39,6 +39,11 @@ export function toggled(node: Node | null | undefined): string[] {
     case "TemplateLiteral": {
       return (node.expressions ?? []).flatMap(toggled);
     }
+    case "SvelteAttribute": {
+      return toggled(valueNode(node));
+    }
+    case "SvelteMustacheTag":
+    case "VExpressionContainer":
     case "JSXExpressionContainer":
     case "TSAsExpression":
     case "TSSatisfiesExpression": {

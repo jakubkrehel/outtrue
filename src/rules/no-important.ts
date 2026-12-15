@@ -32,4 +32,5 @@ export const noImportant = ratcheted(
       }
     });
   },
+  "classes",
 );
