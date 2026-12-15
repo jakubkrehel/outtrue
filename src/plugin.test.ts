@@ -59,9 +59,15 @@ test("recommended includes the design system without a separate preset", () => {
   const design = ruleFiles("rules").filter((name) =>
     Object.hasOwn(recommended, `outtrue/${name}`),
   );
-  expect(design).toHaveLength(15);
-  expect(Object.keys(recommended)).toHaveLength(43);
-  expect(Object.keys(jsonConfig("strict").rules)).toHaveLength(65);
+  expect(design).toHaveLength(19);
+  expect(recommended).toMatchObject({
+    "outtrue/complete-composition": "error",
+    "outtrue/index-in-sync": "error",
+    "outtrue/no-boolean-variants": "error",
+    "outtrue/no-deprecated": "error",
+  });
+  expect(Object.keys(recommended)).toHaveLength(47);
+  expect(Object.keys(jsonConfig("strict").rules)).toHaveLength(69);
   expect(Object.keys(jsonConfig("opinionated").rules)).toHaveLength(5);
 });
 

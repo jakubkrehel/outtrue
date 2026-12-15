@@ -24,12 +24,12 @@ Start with this in `.oxlintrc.json`:
 
 Start with `recommended` or `strict`. Add `opinionated` to either for house style.
 
-| Preset        | Rules | When to use it                                                                                       |
-| ------------- | ----: | ---------------------------------------------------------------------------------------------------- |
-| `recommended` |    43 | Check accessibility, broken behavior, root font smoothing and design-system conventions.             |
-| `strict`      |    65 | Includes `recommended` and 22 more checks for practices with few exceptions.                         |
-| `opinionated` |     5 | Add house style such as logical properties, smart punctuation and text wrapping.                     |
-| `all`         |    81 | Run every rule, including eight more design-system checks and three rules that need project options. |
+| Preset        | Rules | When to use it                                                                                              |
+| ------------- | ----: | ----------------------------------------------------------------------------------------------------------- |
+| `recommended` |    47 | Check accessibility, broken behavior, root font smoothing and design-system conventions.                    |
+| `strict`      |    69 | Includes `recommended` and 22 more checks for practices with few exceptions.                                |
+| `opinionated` |     5 | Add house style such as logical properties, smart punctuation and text wrapping.                            |
+| `all`         |    81 | Run every rule, including four more design-system checks and three general rules that need project options. |
 
 For stricter checks and house style with a custom primitives folder, use this configuration.
 
@@ -63,7 +63,7 @@ This is a breaking change. Import only `outtrue`, remove `outtrue/code` and regi
 
 | Previous preset    | Replacement                                                                                                                      |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| `recommended`      | Keep `recommended`. It includes the original 15 design-system checks plus 28 general checks.                                     |
+| `recommended`      | Keep `recommended`. It includes 19 design-system checks and 28 general checks.                                                   |
 | `base`             | Enable `outtrue/no-raw-values`, `outtrue/layout-only-classname` and `outtrue/one-way-imports` individually.                      |
 | `all`              | `all` now includes all 81 rules. For the original scope, select the 23 [design-system rules](#design-system-rules) individually. |
 | `code-recommended` | Use `recommended` once, even if you previously extended both recommended presets.                                                |
@@ -174,7 +174,7 @@ The tables list the smallest preset that enables each rule. `text-contrast` is a
 
 ## Design system rules
 
-`recommended` and `strict` include 15 of these 23 rules. The remaining eight are available individually or in `all`.
+`recommended` and `strict` include 19 of these 23 rules. The remaining four are available individually or in `all`.
 
 ### Tokens
 
@@ -197,10 +197,14 @@ The tables list the smallest preset that enables each rule. `text-contrast` is a
 | `no-duplicate-primitives` | A component file named like a primitive, such as `billing/button.tsx`.                                                                                                   | recommended |
 | `no-rebuilt-primitives`   | A raw `<button>`, `<input>`, `<label>`, `<kbd>` or `<hr>`, or a hand-built overlay, where a primitive exists.                                                            | recommended |
 | `primitive-naming`        | A primitive named after a page or a variant, such as `pricing-card-pro`.                                                                                                 | recommended |
-| `complete-composition`    | A composable component used without a required part.                                                                                                                     | all         |
-| `index-in-sync`           | A component missing from the index, an index line with no description, or a line whose file is gone.                                                                     | all         |
-| `no-boolean-variants`     | A primitive prop such as `isPrimary` or `large` where a `variant` or `size` value belongs.                                                                               | all         |
-| `no-deprecated`           | A deprecated component, prop or import path.                                                                                                                             | all         |
+| `complete-composition`    | A composable component used without a required part.                                                                                                                     | recommended |
+| `index-in-sync`           | A component missing from the index, an index line with no description, or a line whose file is gone.                                                                     | recommended |
+| `no-boolean-variants`     | A primitive prop such as `isPrimary` or `large` where a `variant` or `size` value belongs.                                                                               | recommended |
+| `no-deprecated`           | A deprecated component, prop or import path.                                                                                                                             | recommended |
+
+`complete-composition` needs a `parts` map and `no-deprecated` needs replacements in `components`, `props` or `imports`. Neither reports anything until you [configure it](OPTIONS.md).
+
+If you don’t maintain a component index, set `"outtrue/index-in-sync": "off"` in `rules`. If props like `isPrimary` describe state in your project, adjust the `names` option or set `"outtrue/no-boolean-variants": "off"`.
 
 ### Imports
 

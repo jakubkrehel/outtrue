@@ -4,7 +4,11 @@
 
 ## 1.0.0
 
-### Breaking change
+### Breaking changes
+
+`recommended` and `strict` now include all eleven primitive rules. `index-in-sync` reports a missing component index and `no-boolean-variants` checks props such as `isPrimary` and `large`. Turn either rule off if your project doesn’t follow that convention.
+
+`complete-composition` and `no-deprecated` also join both presets. Configure `parts` to check required children and provide replacement names or paths to flag deprecated APIs.
 
 Outtrue no longer ships `outtrue/cross-fade-will-change`. Remove it from configs, disable comments and baselines.
 
