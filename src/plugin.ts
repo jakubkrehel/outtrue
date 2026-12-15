@@ -9,7 +9,6 @@ import { ariaLabelNeedsRole } from "./code/aria-label-needs-role.ts";
 import { completeTruncation } from "./code/complete-truncation.ts";
 import { concentricBorderRadius } from "./code/concentric-border-radius.ts";
 import { containOverlayScroll } from "./code/contain-overlay-scroll.ts";
-import { crossFadeWillChange } from "./code/cross-fade-will-change.ts";
 import { darkVariantMatchesTheme } from "./code/dark-variant-matches-theme.ts";
 import { descriptiveLinkText } from "./code/descriptive-link-text.ts";
 import { devOnlyImports } from "./code/dev-only-imports.ts";
@@ -108,7 +107,6 @@ const plugin = {
     "complete-truncation": completeTruncation,
     "concentric-border-radius": concentricBorderRadius,
     "contain-overlay-scroll": containOverlayScroll,
-    "cross-fade-will-change": crossFadeWillChange,
     "dark-variant-matches-theme": darkVariantMatchesTheme,
     "descriptive-link-text": descriptiveLinkText,
     "dev-only-imports": devOnlyImports,
