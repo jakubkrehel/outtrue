@@ -338,6 +338,36 @@ test("checks icon buttons without guessing about labels, spreads or passed conte
   ]);
 });
 
+function labeledButtons(label: string) {
+  return [
+    `<Button><XIcon/><span class="hidden">${label}</span></Button>`,
+    `<Button><XIcon/><span>${label}</span></Button>`,
+    `<Button aria-label="Save"><XIcon/><span class="hidden">${label}</span></Button>`,
+  ].join("\n");
+}
+
+test("keeps interpolated icon button labels available to screen readers", () => {
+  const files = {
+    [SVELTE]: labeledButtons("{label}"),
+    [VUE]: `<template>${labeledButtons("{{ label }}")}</template>`,
+  };
+  const fixed = eslint(
+    { args: ["--fix"], files, rules: { "icon-button-label": undefined } },
+    (root, reports) => [
+      reports,
+      ...Object.keys(files).map((file) =>
+        readFileSync(join(root, file), "utf8"),
+      ),
+    ],
+  );
+  expect(fixed).toStrictEqual([
+    [],
+    ...Object.values(files).map((source) =>
+      source.replace('class="hidden"', 'class="sr-only"'),
+    ),
+  ]);
+});
+
 test("leaves uncertain controls, mixed overlays and primitives from other renderers alone", () => {
   const files = {
     "src/components/ui/dialog.svelte": "<dialog></dialog>",

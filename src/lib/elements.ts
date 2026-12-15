@@ -89,11 +89,12 @@ export function certainClasses(opening: Node, functions?: string[]) {
 }
 
 export function hasText(node: Node): boolean {
-  if (markupKind(node) === "text") {
+  const kind = markupKind(node);
+  if (kind === "text") {
     return (stringOf(node) ?? "").trim() !== "";
   }
-  if (node.type === "JSXExpressionContainer") {
-    return node.expression?.type !== "JSXEmptyExpression";
+  if (kind === "expression") {
+    return !!node.expression && node.expression.type !== "JSXEmptyExpression";
   }
   return (node.children ?? []).some(hasText);
 }
