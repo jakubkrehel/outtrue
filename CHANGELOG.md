@@ -4,6 +4,8 @@
 
 ## 1.1.0
 
+`logical-properties`, `smart-punctuation` and `text-wrap` move from `opinionated` to `recommended` and `strict`. Both presets now report these as errors. Review changes to punctuation and directional classes when running `--fix`.
+
 ESLint now checks Svelte and Vue templates and Astro `class:list` with the project's framework parser. Class, primitive, composition and accessibility checks share the existing Outtrue rule IDs. Oxlint continues to check script code in these files.
 
 Class rules now read configurations passed to `tv` imported from Tailwind Variants, including aliases, and literal keys in Solid 1 `classList` objects on host elements.
