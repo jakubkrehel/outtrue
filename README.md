@@ -4,8 +4,6 @@
 
 Outtrue adds 81 rules to Oxlint and ESLint for accessibility, layout and design systems. It checks JSX and Tailwind classes. ESLint also checks Svelte, Vue and Astro templates.
 
-For example, `outtrue/no-raw-values` suggests `mt-4` for `mt-[16px]` on the default spacing scale.
-
 [Oxlint](#oxlint) · [ESLint](#eslint) · [Svelte, Vue and Astro](#svelte-vue-and-astro) · [Rules](#rules) · [Options](OPTIONS.md) · [Changelog](CHANGELOG.md)
 
 ## Get started
