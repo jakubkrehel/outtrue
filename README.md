@@ -2,7 +2,7 @@
 
 [![npm downloads](https://img.shields.io/npm/dt/outtrue)](https://www.npmjs.com/package/outtrue)
 
-Outtrue checks React and Tailwind code with Oxlint or ESLint. One plugin provides 82 rules. Every rule starts with `outtrue/` and tells you what to change.
+Outtrue checks React and Tailwind code with Oxlint or ESLint. One plugin provides 81 rules. Every rule starts with `outtrue/` and tells you what to change.
 
 ## Get started
 
@@ -28,8 +28,8 @@ Start with `recommended` or `strict`. Add `opinionated` to either for house styl
 | ------------- | ----: | ---------------------------------------------------------------------------------------------------- |
 | `recommended` |    43 | Check accessibility, broken behavior, root font smoothing and design-system conventions.             |
 | `strict`      |    65 | Includes `recommended` and 22 more checks for practices with few exceptions.                         |
-| `opinionated` |     6 | Add house style such as logical properties, smart punctuation and text wrapping.                     |
-| `all`         |    82 | Run every rule, including eight more design-system checks and three rules that need project options. |
+| `opinionated` |     5 | Add house style such as logical properties, smart punctuation and text wrapping.                     |
+| `all`         |    81 | Run every rule, including eight more design-system checks and three rules that need project options. |
 
 For stricter checks and house style with a custom primitives folder, use this configuration.
 
@@ -65,7 +65,7 @@ This is a breaking change. Import only `outtrue`, remove `outtrue/code` and regi
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
 | `recommended`      | Keep `recommended`. It includes the original 15 design-system checks plus 28 general checks.                                     |
 | `base`             | Enable `outtrue/no-raw-values`, `outtrue/layout-only-classname` and `outtrue/one-way-imports` individually.                      |
-| `all`              | `all` now includes all 82 rules. For the original scope, select the 23 [design-system rules](#design-system-rules) individually. |
+| `all`              | `all` now includes all 81 rules. For the original scope, select the 23 [design-system rules](#design-system-rules) individually. |
 | `code-recommended` | Use `recommended` once, even if you previously extended both recommended presets.                                                |
 | `code-strict`      | `strict` now includes `recommended`. Remove the extra preset if you used both.                                                   |
 | `code-all`         | Use `all` for both groups or select the [general rules](#general-rules) individually.                                            |
@@ -161,7 +161,6 @@ The tables list the smallest preset that enables each rule. `text-contrast` is a
 | `origin-from-trigger`        | A Base UI or Radix popup that scales in with no `origin-*` class, or with `origin-center`.                                                                                                              | strict      |
 | `reduced-motion-guard`       | A Motion element that moves, scales, blurs or animates `layout` in a project with no `<MotionConfig reducedMotion="user">`, and a `transform` string that changes, which `MotionConfig` leaves running. | strict      |
 | `touch-action-on-drag`       | An element that follows a drag and sets no `touch-action`.                                                                                                                                              | strict      |
-| `cross-fade-will-change`     | An icon swapped inside `AnimatePresence` without `will-change-transform`.                                                                                                                               | opinionated |
 
 ### Codebase
 

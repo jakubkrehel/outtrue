@@ -62,7 +62,7 @@ test("recommended includes the design system without a separate preset", () => {
   expect(design).toHaveLength(15);
   expect(Object.keys(recommended)).toHaveLength(43);
   expect(Object.keys(jsonConfig("strict").rules)).toHaveLength(65);
-  expect(Object.keys(jsonConfig("opinionated").rules)).toHaveLength(6);
+  expect(Object.keys(jsonConfig("opinionated").rules)).toHaveLength(5);
 });
 
 test.each(["recommended", "strict", "all"])(

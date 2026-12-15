@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.0.0
+
+### Breaking change
+
+Outtrue no longer ships `outtrue/cross-fade-will-change`. Remove it from configs, disable comments and baselines.
+
 ## 0.11.0
 
 ### Breaking changes
