@@ -2,19 +2,19 @@ import { join } from "node:path";
 import {
   attributeName,
   type Node,
-  valueNode,
+  openingOf,
+  markupKind,
   type Visitor,
 } from "../lib/ast.ts";
 import {
   CLASS_FUNCTIONS,
   classAttribute,
-  classStrings,
-  tokensOf,
   utilityOf,
   variantOf,
 } from "../lib/classes.ts";
 import {
   attributeOf,
+  certainClasses,
   hasSpread,
   hasText,
   isOn,
@@ -25,8 +25,13 @@ import {
 } from "../lib/elements.ts";
 import { readFresh } from "../lib/files.ts";
 import { folders, map, string } from "../lib/options.ts";
-import { componentKey, isUnder, primitivesByName } from "../lib/paths.ts";
-import { ratcheted } from "../lib/ratchet.ts";
+import {
+  componentKey,
+  isUnder,
+  primitivesByName,
+  sameFramework,
+} from "../lib/paths.ts";
+import { markupRule } from "../lib/template.ts";
 
 const ELEMENTS: Record<string, string> = {
   button: "Button",
@@ -97,15 +102,10 @@ function isString(node: Node | undefined): boolean {
 }
 
 function isPhrase(node: Node): boolean {
-  if (node.type === "JSXText") {
-    return true;
-  }
-  if (node.type === "JSXExpressionContainer") {
-    return isString(node.expression);
-  }
-  const opening = node.openingElement;
+  if (markupKind(node) === "text") return true;
+  if (markupKind(node) === "expression") return isString(node.expression);
+  const opening = openingOf(node);
   return (
-    node.type === "JSXElement" &&
     opening !== undefined &&
     PHRASING.has(tagOf(opening) ?? "") &&
     !hasSpread(opening) &&
@@ -162,7 +162,7 @@ function isRendered(opening: Node) {
   );
 }
 
-export const noRebuiltPrimitives = ratcheted(
+export const noRebuiltPrimitives = markupRule(
   { elements: map(), overlay: string(), primitives: folders("design-system") },
   ({
     file,
@@ -175,7 +175,9 @@ export const noRebuiltPrimitives = ratcheted(
     }
     const existing = primitivesByName(cwd, primitives);
     const filesOf = (component: string) =>
-      existing.get(component.toLowerCase()) ?? [];
+      (existing.get(component.toLowerCase()) ?? []).filter((candidate) =>
+        sameFramework(file, candidate),
+      );
     const renders = (tag: string, component: string) => {
       const rendered = RENDERS[tag];
       return (
@@ -203,6 +205,11 @@ export const noRebuiltPrimitives = ratcheted(
         }
         const hidden = tag === "input" && attributeOf(node, "hidden");
         const type = hidden ? "hidden" : textOf(attributeOf(node, "type"));
+        if (
+          tag === "input" &&
+          (hasSpread(node) || (type === null && attributeOf(node, "type")))
+        )
+          return;
         const typed =
           type === null ? undefined : replacements[`${tag}[type=${type}]`];
         const untyped =
@@ -228,9 +235,8 @@ export const noRebuiltPrimitives = ratcheted(
         if (!(layer && attribute) || tag === "output") {
           return;
         }
-        const tokens = classStrings(valueNode(attribute)).flatMap(({ text }) =>
-          tokensOf(text),
-        );
+        const tokens = certainClasses(node, CLASS_FUNCTIONS);
+        if (!tokens) return;
         const utilities = new Set(tokens.map(utilityOf));
         const decorative =
           tokens.some((token) =>

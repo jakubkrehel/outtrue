@@ -1,16 +1,11 @@
 import { join } from "node:path";
 
-import { type Node, type Visitor } from "../lib/ast.ts";
-import {
-  CLASS_FUNCTIONS,
-  classSites,
-  tokensOf,
-  variantsOf,
-} from "../lib/classes.ts";
+import { type Node, openingOf, type Visitor } from "../lib/ast.ts";
+import { classSites, tokensOf, variantsOf } from "../lib/classes.ts";
 import { type Theme, themeOf } from "../lib/css.ts";
 import { writtenClasses } from "../lib/elements.ts";
 import { list } from "../lib/options.ts";
-import { ratcheted } from "../lib/ratchet.ts";
+import { markupRule } from "../lib/template.ts";
 import { tailwindMajor } from "../lib/tailwind.ts";
 import { themed, themeFiles } from "../lib/theme.ts";
 
@@ -129,21 +124,18 @@ function isDark(token: string) {
   );
 }
 
-function insideDarkClass(node: Node, functions: string[]) {
+function insideDarkClass(node: Node, functions: string[] | undefined) {
   for (let current = node.parent; current; current = current.parent) {
-    if (
-      current.type === "JSXElement" &&
-      current.openingElement &&
-      writtenClasses(current.openingElement, functions)?.includes("dark")
-    ) {
+    const opening = openingOf(current);
+    if (opening && writtenClasses(opening, functions)?.includes("dark")) {
       return true;
     }
   }
   return false;
 }
 
-export const darkVariantMatchesTheme = ratcheted(
-  { functions: list(CLASS_FUNCTIONS), theme: list() },
+export const darkVariantMatchesTheme = markupRule(
+  { functions: list(), theme: list() },
   ({
     file,
     isTest,

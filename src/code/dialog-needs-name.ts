@@ -7,9 +7,9 @@ import {
   textOf,
   hostTag,
 } from "../lib/elements.ts";
-import { ratcheted } from "../lib/ratchet.ts";
+import { markupRule } from "../lib/template.ts";
 
-export const dialogNeedsName = ratcheted({}, ({ report }): Visitor => ({
+export const dialogNeedsName = markupRule({}, ({ report }): Visitor => ({
   JSXOpeningElement(node: Node) {
     const element = elementOf(node);
     const tag = hostTag(node);

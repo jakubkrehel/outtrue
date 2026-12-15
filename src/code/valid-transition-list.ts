@@ -1,7 +1,7 @@
 import { type Fixer, innerRange } from "../lib/ast.ts";
-import { CLASS_FUNCTIONS, classSites } from "../lib/classes.ts";
+import { classSites } from "../lib/classes.ts";
 import { list } from "../lib/options.ts";
-import { ratcheted } from "../lib/ratchet.ts";
+import { markupRule } from "../lib/template.ts";
 
 const TAILWIND_NAMES: Record<string, string> = {
   "background-colors": "background-color",
@@ -139,8 +139,8 @@ const ENTRY = /^[a-z-]+$/;
 
 const ENTITY = /&(?:#\d+|#x[\da-f]+|[a-z]+);/i;
 
-export const validTransitionList = ratcheted(
-  { functions: list(CLASS_FUNCTIONS) },
+export const validTransitionList = markupRule(
+  { functions: list() },
   ({ options: { functions }, report }) =>
     classSites(functions, (strings) => {
       for (const { locked, node, text } of strings) {

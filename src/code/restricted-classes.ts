@@ -1,5 +1,4 @@
 import {
-  CLASS_FUNCTIONS,
   classSites,
   tokenFix,
   tokensOf,
@@ -7,7 +6,7 @@ import {
   variantsOf,
 } from "../lib/classes.ts";
 import { list, map } from "../lib/options.ts";
-import { ratcheted } from "../lib/ratchet.ts";
+import { markupRule } from "../lib/template.ts";
 
 function replacement(token: string, banned: string, to: string) {
   const variants = variantsOf(token);
@@ -57,8 +56,8 @@ function replacement(token: string, banned: string, to: string) {
     : { fixed: written, what: banned };
 }
 
-export const restrictedClasses = ratcheted(
-  { classes: map({}), functions: list(CLASS_FUNCTIONS) },
+export const restrictedClasses = markupRule(
+  { classes: map({}), functions: list() },
   ({ options: { classes, functions }, report }) => {
     const rules = Object.entries(classes);
     if (rules.length === 0) {

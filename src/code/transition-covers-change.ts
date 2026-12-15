@@ -1,16 +1,10 @@
 import { join } from "node:path";
 
-import {
-  CLASS_FUNCTIONS,
-  classSites,
-  tokensOf,
-  utilityOf,
-  variantsOf,
-} from "../lib/classes.ts";
+import { classSites, tokensOf, utilityOf, variantsOf } from "../lib/classes.ts";
 import { attributeOf } from "../lib/elements.ts";
 import { list } from "../lib/options.ts";
 import { sentence } from "../lib/messages.ts";
-import { ratcheted } from "../lib/ratchet.ts";
+import { markupRule } from "../lib/template.ts";
 import { tailwindMajor } from "../lib/tailwind.ts";
 
 const LIST = /^transition-\[(.+)\]$/;
@@ -25,8 +19,8 @@ const WRITES_TRANSFORM = /^(?:skew-|rotate-[xyz]-|transform-|\[transform:)/;
 
 const TRANSFORMS = new Set(["transform", "scale", "translate", "rotate"]);
 
-export const transitionCoversChange = ratcheted(
-  { functions: list(CLASS_FUNCTIONS) },
+export const transitionCoversChange = markupRule(
+  { functions: list() },
   ({ file, options: { functions }, project: { root }, report }) => {
     let modern: boolean | undefined;
     const isModern = () =>

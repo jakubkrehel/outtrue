@@ -1,14 +1,15 @@
 import {
   elementName,
+  isContentOutlet,
   elementOf,
   nameOf,
   type Node,
-  rootOf,
+  openingOf,
 } from "../lib/ast.ts";
-import { attributeOf, expressionOf } from "../lib/elements.ts";
+import { attributeOf, expressionOf, hasSpread } from "../lib/elements.ts";
 import { importedFrom } from "../lib/imports.ts";
 import { folders, option } from "../lib/options.ts";
-import { ratcheted } from "../lib/ratchet.ts";
+import { importedRoot, markupRule } from "../lib/template.ts";
 
 type Part = string | string[];
 
@@ -92,7 +93,7 @@ function couldRenderPart(node: Node | null | undefined): boolean {
   return !TEXT.has(node.type);
 }
 
-export const completeComposition = ratcheted(
+export const completeComposition = markupRule(
   {
     parts: option<Record<string, Part[]>>({
       additionalProperties: {
@@ -138,9 +139,12 @@ export const completeComposition = ratcheted(
         }
       },
       JSXElement(node: Node) {
-        const opening = node.openingElement;
+        const opening = openingOf(node);
         const name = nameIn(opening);
         for (const composition of open) {
+          if (isContentOutlet(node, name)) {
+            composition.opaque = true;
+          }
           composition.missing = composition.missing.filter(
             (part) => !(Array.isArray(part) ? part : [part]).includes(name),
           );
@@ -160,15 +164,15 @@ export const completeComposition = ratcheted(
         if (
           opening &&
           required &&
-          sources.has(rootOf(elementOf(opening)) ?? "")
+          sources.has(importedRoot(elementOf(opening)) ?? "")
         ) {
           open.push({
             missing: [...required],
             name,
             node,
-            opaque: couldRenderPart(
-              expressionOf(attributeOf(opening, "children")),
-            ),
+            opaque:
+              hasSpread(opening) ||
+              couldRenderPart(expressionOf(attributeOf(opening, "children"))),
             opening,
             written: elementName(elementOf(opening)),
           });
@@ -191,6 +195,9 @@ export const completeComposition = ratcheted(
           node: composition.opening,
         });
       },
+      TemplateContent() {
+        for (const composition of open) composition.opaque = true;
+      },
       JSXExpressionContainer(node: Node) {
         for (const composition of open) {
           if (
@@ -207,12 +214,6 @@ export const completeComposition = ratcheted(
           if (node.parent === composition.node && couldRenderPart(node)) {
             composition.opaque = true;
           }
-        }
-      },
-      JSXSpreadAttribute(node: Node) {
-        const composition = open.at(-1);
-        if (composition && node.parent === composition.opening) {
-          composition.opaque = true;
         }
       },
     };

@@ -1,19 +1,13 @@
 import {
   elementName,
   elementOf,
+  isClassAttribute,
   type Node,
-  rootOf,
-  valueNode,
 } from "../lib/ast.ts";
-import {
-  classAttribute,
-  classStrings,
-  tokensOf,
-  variantsOf,
-} from "../lib/classes.ts";
+import { classStrings, tokensOf, variantsOf } from "../lib/classes.ts";
 import { importedFrom } from "../lib/imports.ts";
 import { folders } from "../lib/options.ts";
-import { ratcheted } from "../lib/ratchet.ts";
+import { importedRoot, markupRule } from "../lib/template.ts";
 
 const NESTED = /\[[^[\]]*\]|\([^()]*\)/g;
 
@@ -39,7 +33,7 @@ function reachesIn(variant: string) {
   return self !== -1 && (combinator === "_" || combinator === ">");
 }
 
-export const noReachInSelectors = ratcheted(
+export const noReachInSelectors = markupRule(
   { primitives: folders("design-system/components") },
   ({ file, options: { primitives }, project: { alias }, report }) => {
     const { collect, sources } = importedFrom(primitives, file, alias);
@@ -47,14 +41,14 @@ export const noReachInSelectors = ratcheted(
       ImportDeclaration: collect,
       JSXOpeningElement(node: Node) {
         const element = elementOf(node);
-        const source = sources.get(rootOf(element) ?? "");
-        const attribute = classAttribute(node);
-        if (!(source && attribute)) {
+        const source = sources.get(importedRoot(element) ?? "");
+        if (!source) {
           return;
         }
-        for (const { node: origin, text } of classStrings(
-          valueNode(attribute),
-        )) {
+        const strings = (node.attributes ?? [])
+          .filter(isClassAttribute)
+          .flatMap((attribute) => classStrings(attribute));
+        for (const { node: origin, text } of strings) {
           for (const token of tokensOf(text)) {
             if (variantsOf(token).some(reachesIn)) {
               report({

@@ -1,16 +1,10 @@
 import { join } from "node:path";
 
 import { type Node, valueNode, type Visitor } from "../lib/ast.ts";
-import {
-  CLASS_FUNCTIONS,
-  classSites,
-  tokensOf,
-  utilityOf,
-  variantOf,
-} from "../lib/classes.ts";
+import { classSites, tokensOf, utilityOf, variantOf } from "../lib/classes.ts";
 import { keyOf } from "../lib/elements.ts";
 import { list } from "../lib/options.ts";
-import { ratcheted } from "../lib/ratchet.ts";
+import { markupRule } from "../lib/template.ts";
 import { tailwindMajor } from "../lib/tailwind.ts";
 
 interface Property {
@@ -92,8 +86,8 @@ function inFontFamily(property: Node) {
   );
 }
 
-export const noLowLevelFontSettings = ratcheted(
-  { functions: list(CLASS_FUNCTIONS) },
+export const noLowLevelFontSettings = markupRule(
+  { functions: list() },
   ({
     file,
     isTest,

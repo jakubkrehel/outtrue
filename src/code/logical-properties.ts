@@ -4,12 +4,12 @@ import {
   elementName,
   elementOf,
   type Node,
+  openingOf,
   programOf,
   stringOf,
   valueNode,
 } from "../lib/ast.ts";
 import {
-  CLASS_FUNCTIONS,
   classSites,
   tokenFix,
   tokensOf,
@@ -20,7 +20,7 @@ import {
 import { attributeOf, expressionOf, keyOf, textOf } from "../lib/elements.ts";
 import { isFrom, sourceOf } from "../lib/imports.ts";
 import { list } from "../lib/options.ts";
-import { ratcheted } from "../lib/ratchet.ts";
+import { markupRule } from "../lib/template.ts";
 import { tailwindVersion } from "../lib/tailwind.ts";
 
 const SIDES: [RegExp, string, string, string, number][] = [
@@ -215,9 +215,8 @@ function placed(opening: Node | undefined) {
     return true;
   }
   for (let holder = opening?.parent; holder; holder = holder.parent) {
-    const { openingElement } = holder;
+    const openingElement = openingOf(holder);
     if (
-      holder.type === "JSXElement" &&
       openingElement &&
       DIRECTED.test(textOf(attributeOf(openingElement, "dir")) ?? "")
     ) {
@@ -401,8 +400,10 @@ function twinsOf(
   const element = opening?.parent;
   const parent = element?.parent;
   if (
-    element?.type !== "JSXElement" ||
-    (parent?.type !== "JSXElement" && parent?.type !== "JSXFragment")
+    !element ||
+    !openingOf(element) ||
+    !parent ||
+    (!openingOf(parent) && parent.type !== "JSXFragment")
   ) {
     return [];
   }
@@ -420,15 +421,15 @@ function twinsOf(
     .filter(
       (sibling) =>
         sibling !== element &&
-        sibling.type === "JSXElement" &&
+        openingOf(sibling) &&
         text(sibling) !== text(element) &&
         neutral(sibling) === own,
     )
     .map(wordsOf);
 }
 
-export const logicalProperties = ratcheted(
-  { functions: list(CLASS_FUNCTIONS) },
+export const logicalProperties = markupRule(
+  { functions: list() },
   ({ file, options: { functions }, project: { root }, report, source }) => {
     let email: boolean | undefined;
     let level: number | undefined;

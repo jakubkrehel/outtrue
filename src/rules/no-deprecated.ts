@@ -7,9 +7,9 @@ import {
 } from "../lib/ast.ts";
 import { importSites } from "../lib/imports.ts";
 import { map } from "../lib/options.ts";
-import { ratcheted } from "../lib/ratchet.ts";
+import { markupRule } from "../lib/template.ts";
 
-export const noDeprecated = ratcheted(
+export const noDeprecated = markupRule(
   { components: map({}), imports: map({}), props: map({}) },
   ({ options: { components, imports, props }, report }) => ({
     ...importSites((from, node) => {

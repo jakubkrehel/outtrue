@@ -1,18 +1,13 @@
 import { join } from "node:path";
 
 import {
-  cookedOf,
   elementOf,
   nameOf,
   type Node,
   rootOf,
-  stringOf,
-  valueNode,
   type Visitor,
 } from "../lib/ast.ts";
 import {
-  CLASS_FUNCTIONS,
-  type ClassString,
   classSites,
   constantsOf,
   tokenFix,
@@ -32,7 +27,7 @@ import { isShadowed, propBinding } from "../lib/bindings.ts";
 import { isFrom, sourceOf } from "../lib/imports.ts";
 import { list } from "../lib/options.ts";
 import { sentence } from "../lib/messages.ts";
-import { ratcheted } from "../lib/ratchet.ts";
+import { markupRule } from "../lib/template.ts";
 import { tailwindMajor } from "../lib/tailwind.ts";
 
 const LIBRARIES = [
@@ -65,13 +60,6 @@ const MARKED = new Set([
   "togglegroup",
 ]);
 
-const VALUES = new Set([
-  "ArrayExpression",
-  "Literal",
-  "ObjectExpression",
-  "TemplateLiteral",
-]);
-
 const SCALE = /^scale-(?:\d+(?:\.\d+)?|\[[^\]]+\])$/;
 
 const RESTING = new Set(["scale-100", "scale-[1]", "scale-[100%]"]);
@@ -92,11 +80,6 @@ const REASONS: Record<Kind, string> = {
   data: ":active ignores data-disabled",
   native: ":active matches a disabled button",
 };
-
-interface Piece {
-  conditional: boolean;
-  string: ClassString;
-}
 
 interface Target {
   host: boolean;
@@ -135,166 +118,28 @@ function isGuard(token: string) {
   );
 }
 
-function piecesOf(root: Node, functions: Set<string>): Piece[] {
-  const constants = constantsOf(root);
-  const open = new Set<Node>();
-  const read = (
-    node: Node | null | undefined,
-    conditional: boolean,
-    locked: boolean,
-  ): Piece[] => {
-    const each = (child: Node | null | undefined, held = conditional) =>
-      read(child, held, locked);
-    switch (node?.type) {
-      case "Literal": {
-        const text = stringOf(node);
-        return text === null
-          ? []
-          : [{ conditional, string: { locked, node, text } }];
-      }
-      case "TemplateLiteral": {
-        return [
-          ...(node.quasis ?? []).flatMap((quasi) => {
-            const text = cookedOf(quasi);
-            return text
-              ? [{ conditional, string: { locked: true, node: quasi, text } }]
-              : [];
-          }),
-          ...(node.expressions ?? []).flatMap((expression) => each(expression)),
-        ];
-      }
-      case "JSXExpressionContainer":
-      case "TSAsExpression":
-      case "TSSatisfiesExpression": {
-        return each(node.expression);
-      }
-      case "CallExpression": {
-        return functions.has(nameOf(node.callee) ?? "")
-          ? (node.arguments ?? []).flatMap((argument) => each(argument))
-          : [];
-      }
-      case "ConditionalExpression": {
-        return [...each(node.consequent, true), ...each(node.alternate, true)];
-      }
-      case "LogicalExpression": {
-        return [...each(node.left, true), ...each(node.right, true)];
-      }
-      case "ArrayExpression": {
-        return (node.elements ?? []).flatMap((element) => each(element));
-      }
-      case "ObjectExpression": {
-        const properties = node.properties ?? [];
-        const gated =
-          conditional ||
-          properties.some((property) => STATE.test(keyOf(property) ?? ""));
-        return properties.flatMap((property) =>
-          (property.computed || property.key?.type === "Literal"
-            ? read(property.key, true, true)
-            : []
-          ).concat(read(valueNode(property), gated, locked)),
-        );
-      }
-      case "MemberExpression": {
-        return read(node.object, true, true);
-      }
-      case "Identifier": {
-        const constant = constants.get(nameOf(node) ?? "");
-        if (!constant || open.has(constant) || isShadowed(node)) {
-          return [];
-        }
-        open.add(constant);
-        const pieces = read(constant, conditional, true);
-        open.delete(constant);
-        return pieces;
-      }
-      default: {
-        return [];
-      }
-    }
-  };
-  return read(root, false, false);
-}
-
-function rootIdentifier(node: Node | undefined): Node | undefined {
-  return node?.type === "MemberExpression" ? rootIdentifier(node.object) : node;
-}
-
-function holdsClasses(value: Node | undefined, functions: Set<string>) {
-  return (
-    VALUES.has(value?.type ?? "") ||
-    (value?.type === "CallExpression" &&
-      functions.has(nameOf(value.callee) ?? ""))
-  );
-}
-
-function isSeen(
-  node: Node | null | undefined,
-  functions: Set<string>,
-  constants: Map<string, Node>,
-  open = new Set<Node>(),
-): boolean {
-  const seen = (child: Node | null | undefined) =>
-    isSeen(child, functions, constants, open);
-  if (!node) {
-    return true;
-  }
-  switch (node.type) {
-    case "JSXExpressionContainer":
-    case "TSAsExpression":
-    case "TSNonNullExpression":
-    case "TSSatisfiesExpression": {
-      return seen(node.expression);
-    }
-    case "Literal": {
+// A disabled variant or compound variant can gate an otherwise static press.
+function gated(node: Node) {
+  for (let parent = node.parent; parent; parent = parent.parent) {
+    if (
+      parent.type === "ObjectExpression" &&
+      parent.properties?.some((property) => STATE.test(keyOf(property) ?? ""))
+    )
       return true;
-    }
-    case "TemplateLiteral": {
-      return (node.expressions ?? []).every(seen);
-    }
-    case "CallExpression": {
-      return (
-        functions.has(nameOf(node.callee) ?? "") &&
-        (node.arguments ?? []).every(seen)
-      );
-    }
-    case "ConditionalExpression": {
-      return seen(node.consequent) && seen(node.alternate);
-    }
-    case "LogicalExpression": {
-      return (node.operator === "&&" || seen(node.left)) && seen(node.right);
-    }
-    case "ArrayExpression": {
-      return (node.elements ?? []).every(seen);
-    }
-    case "ObjectExpression": {
-      return (node.properties ?? []).every((property) => {
-        const value = valueNode(property);
-        return (
-          property.type === "Property" &&
-          (!property.computed || seen(property.key)) &&
-          (!holdsClasses(value, functions) || seen(value))
-        );
-      });
-    }
-    case "Identifier":
-    case "MemberExpression": {
-      if (nameOf(node) === "undefined" || propBinding(node) === "prop") {
-        return true;
-      }
-      const root = rootIdentifier(node);
-      const constant = constants.get(nameOf(root) ?? "");
-      if (!root || !constant || isShadowed(root) || open.has(constant)) {
-        return false;
-      }
-      open.add(constant);
-      const whole = seen(constant);
-      open.delete(constant);
-      return whole;
-    }
-    default: {
-      return false;
-    }
   }
+  return false;
+}
+
+function callerClass(node: Node) {
+  if (propBinding(node) === "prop") return true;
+  let root: Node | undefined = node;
+  while (root?.type === "MemberExpression") root = root.object;
+  return (
+    node.type === "MemberExpression" &&
+    root?.type === "Identifier" &&
+    !isShadowed(root) &&
+    constantsOf(root).has(nameOf(root) ?? "")
+  );
 }
 
 function guarded(token: string, guard: string) {
@@ -342,44 +187,39 @@ function targetOf(
     : null;
 }
 
-export const noPressWhenDisabled = ratcheted(
-  { functions: list(CLASS_FUNCTIONS) },
+export const noPressWhenDisabled = markupRule(
+  { functions: list() },
   ({ file, options: { functions }, project: { root }, report }): Visitor => {
-    const classFunctions = new Set(functions);
     const parts = new Map<string, string>();
-    let call: Node | undefined;
     let major: [number | undefined] | undefined;
-    const sites = classSites(functions, (strings, { attribute, tokens }) => {
-      const presses = tokens.filter(isPress);
-      const site = attribute ? valueNode(attribute) : call;
-      if (
-        presses.length === 0 ||
-        !site ||
-        tokens.some(isGuard) ||
-        !isSeen(site, classFunctions, constantsOf(site))
-      ) {
-        return;
-      }
-      const evidence = tokens.filter((token) =>
-        variantsOf(token).some(
-          (variant) => kindOf(variant) !== null && !ELSEWHERE.test(variant),
-        ),
-      );
-      const kinds = evidence.flatMap((token) =>
-        variantsOf(token).flatMap((variant) => kindOf(variant) ?? []),
-      );
-      const opening = attribute?.parent;
-      const [kind] = kinds;
-      const target = opening
-        ? targetOf(opening, kinds, parts)
-        : kind && { host: false, kind, subject: "this element" };
-      if (!target) {
-        return;
-      }
-      const fresh = new Set(strings.map(({ node }) => node));
-      const found = piecesOf(site, classFunctions).flatMap(
-        ({ conditional, string }) =>
-          !conditional && fresh.has(string.node)
+    const sites = classSites(
+      functions,
+      (strings, { attribute, tokens, unknown }) => {
+        const presses = tokens.filter(isPress);
+        if (
+          !presses.length ||
+          tokens.some(isGuard) ||
+          !unknown.every(callerClass)
+        )
+          return;
+        const evidence = tokens.filter((token) =>
+          variantsOf(token).some(
+            (variant) => kindOf(variant) !== null && !ELSEWHERE.test(variant),
+          ),
+        );
+        const kinds = evidence.flatMap((token) =>
+          variantsOf(token).flatMap((variant) => kindOf(variant) ?? []),
+        );
+        const opening = attribute?.parent;
+        const [kind] = kinds;
+        const target = opening
+          ? targetOf(opening, kinds, parts)
+          : kind && { host: false, kind, subject: "this element" };
+        if (!target) {
+          return;
+        }
+        const found = strings.flatMap((string) =>
+          !string.conditional && !gated(string.node)
             ? tokensOf(string.text)
                 .filter(
                   (token) =>
@@ -389,49 +229,46 @@ export const noPressWhenDisabled = ratcheted(
                 )
                 .map((token) => ({ string, token }))
             : [],
-      );
-      if (found.length === 0) {
-        return;
-      }
-      major ??= [tailwindMajor(join(root, file))];
-      const modern = (major[0] ?? 0) >= 4;
-      const [current, older] = GUARDS[target.kind];
-      const guard = modern
-        ? current
-        : target.kind === "native" && target.host
-          ? "enabled"
-          : older;
-      const reported = new Set(found.map(({ token }) => token));
-      const others = [...new Set(presses)].filter(
-        (token) =>
-          !reported.has(token) &&
-          !variantsOf(token).some((variant) => STATE.test(variant)),
-      );
-      const shown = opening
-        ? ""
-        : `, and ${evidence[0]} shows it can be disabled`;
-      const kept =
-        others.length > 0
-          ? `, and turn ${sentence(others)} into ${sentence(others.map((token) => guarded(token, guard)))} so ${others.length > 1 ? "they still win" : "it still wins"}`
-          : "";
-      for (const { string, token } of found) {
-        const written = guarded(token, guard);
-        report({
-          fix:
-            others.length === 0 && presses.length === found.length
-              ? tokenFix(string, { [token]: written })
-              : undefined,
-          message: `${token} still scales ${target.subject} while it is disabled, because ${REASONS[target.kind]}${shown}. Write ${written}${kept}.`,
-          node: string.node,
-        });
-      }
-    });
+        );
+        if (found.length === 0) {
+          return;
+        }
+        major ??= [tailwindMajor(join(root, file))];
+        const modern = (major[0] ?? 0) >= 4;
+        const [current, older] = GUARDS[target.kind];
+        const guard = modern
+          ? current
+          : target.kind === "native" && target.host
+            ? "enabled"
+            : older;
+        const reported = new Set(found.map(({ token }) => token));
+        const others = [...new Set(presses)].filter(
+          (token) =>
+            !reported.has(token) &&
+            !variantsOf(token).some((variant) => STATE.test(variant)),
+        );
+        const shown = opening
+          ? ""
+          : `, and ${evidence[0]} shows it can be disabled`;
+        const kept =
+          others.length > 0
+            ? `, and turn ${sentence(others)} into ${sentence(others.map((token) => guarded(token, guard)))} so ${others.length > 1 ? "they still win" : "it still wins"}`
+            : "";
+        for (const { string, token } of found) {
+          const written = guarded(token, guard);
+          report({
+            fix:
+              others.length === 0 && presses.length === found.length
+                ? tokenFix(string, { [token]: written })
+                : undefined,
+            message: `${token} still scales ${target.subject} while it is disabled, because ${REASONS[target.kind]}${shown}. Write ${written}${kept}.`,
+            node: string.node,
+          });
+        }
+      },
+    );
     return {
       ...sites,
-      CallExpression(node: Node) {
-        call = node;
-        sites["CallExpression"]?.(node);
-      },
       Program(program: Node) {
         for (const statement of program.body ?? []) {
           const source = sourceOf(statement) ?? "";

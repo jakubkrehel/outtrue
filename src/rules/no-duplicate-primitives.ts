@@ -9,6 +9,7 @@ import {
   ICON_FOLDER,
   isUnder,
   primitiveFiles,
+  sameFramework,
   TEST_FILE,
 } from "../lib/paths.ts";
 import { ratcheted } from "../lib/ratchet.ts";
@@ -83,6 +84,7 @@ export const noDuplicatePrimitives = ratcheted(
       .get(key)
       ?.find(
         (candidate) =>
+          sameFramework(file, candidate) &&
           ICON_FOLDER.test(candidate) === ICON_FOLDER.test(file) &&
           isComponent(candidate),
       );

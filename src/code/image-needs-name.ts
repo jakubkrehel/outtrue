@@ -1,4 +1,11 @@
-import { elementName, elementOf, type Node, type Visitor } from "../lib/ast.ts";
+import {
+  elementName,
+  elementOf,
+  type Node,
+  openingOf,
+  markupKind,
+  type Visitor,
+} from "../lib/ast.ts";
 import {
   attributeOf,
   hasSpread,
@@ -9,7 +16,7 @@ import {
   isOn,
   textOf,
 } from "../lib/elements.ts";
-import { ratcheted } from "../lib/ratchet.ts";
+import { markupRule } from "../lib/template.ts";
 
 const ROLES = new Set(["graphics-document", "graphics-symbol", "image", "img"]);
 
@@ -25,23 +32,21 @@ function isHidden(opening: Node) {
 }
 
 function mayHoldTitle(child: Node | undefined): boolean {
-  switch (child?.type) {
-    case undefined:
+  if (!child || markupKind(child) === "text") return false;
+  const opening = openingOf(child);
+  if (opening) {
+    const tag = hostTag(opening);
+    return (
+      tag === "title" ||
+      tag === "slot" ||
+      (tag === null && /^[A-Z]|\./.test(elementName(elementOf(opening))))
+    );
+  }
+  switch (child.type) {
     case "JSXEmptyExpression":
-    case "JSXText":
     case "Literal":
-    case "TemplateLiteral": {
+    case "TemplateLiteral":
       return false;
-    }
-    case "JSXElement": {
-      const opening = child.openingElement;
-      return (
-        opening !== undefined &&
-        (hostTag(opening) === "title" ||
-          (hostTag(opening) === null &&
-            /^[A-Z]|\./.test(elementName(elementOf(opening)))))
-      );
-    }
     case "JSXFragment": {
       return (child.children ?? []).some(mayHoldTitle);
     }
@@ -63,7 +68,7 @@ function mayHoldTitle(child: Node | undefined): boolean {
   }
 }
 
-export const imageNeedsName = ratcheted({}, ({ report }): Visitor => ({
+export const imageNeedsName = markupRule({}, ({ report }): Visitor => ({
   JSXOpeningElement(node: Node) {
     const tag = hostTag(node);
     const role = attributeOf(node, "role");

@@ -179,16 +179,18 @@ function fromTop(node: Node): Node {
       };
 }
 
+export type RuleCreator<Given extends Shape> = (rule: {
+  file: string;
+  isTest: boolean;
+  options: Options<Given>;
+  project: Project;
+  report: (report: Report) => void;
+  source: Context["sourceCode"];
+}) => Visitor;
+
 export function ratcheted<Given extends Shape>(
   shape: Given,
-  create: (rule: {
-    file: string;
-    isTest: boolean;
-    options: Options<Given>;
-    project: Project;
-    report: (report: Report) => void;
-    source: Context["sourceCode"];
-  }) => Visitor,
+  create: RuleCreator<Given>,
 ) {
   return {
     create(host: Host): Visitor {

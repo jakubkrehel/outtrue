@@ -2,9 +2,11 @@
 
 [![npm downloads](https://img.shields.io/npm/dt/outtrue)](https://www.npmjs.com/package/outtrue)
 
-Outtrue checks React and Tailwind code with Oxlint or ESLint. One plugin provides 81 rules. Every rule starts with `outtrue/` and tells you what to change.
+Outtrue checks JSX and Tailwind code with Oxlint or ESLint. ESLint also checks [Svelte, Vue and Astro templates](#svelte-vue-and-astro). One plugin provides 81 rules. Every rule starts with `outtrue/` and tells you what to change.
 
 ## Get started
+
+For `.svelte`, `.vue` or `.astro` files, use the [ESLint template setup](#svelte-vue-and-astro) to check markup as well as scripts. For JSX, start with Oxlint or use [ESLint](#eslint).
 
 ```sh
 npm i -D oxlint outtrue
@@ -87,14 +89,14 @@ The tables list the smallest preset that enables each rule. `text-contrast` is a
 | `dialog-needs-name`         | A `role="dialog"` element or `<dialog>` with no accessible name.                                                                                                                  | recommended |
 | `image-needs-name`          | An element with `role="img"` or `role="graphics-symbol"`, such as an `svg`, that has no accessible name.                                                                          | recommended |
 | `label-in-name`             | An `aria-label` on a button or link that leaves out its visible text.                                                                                                             | recommended |
-| `muted-autoplay`            | `<video autoPlay>` with no `muted` or `controls`.                                                                                                                                 | recommended |
+| `muted-autoplay`            | A video set to autoplay with both `muted` and `controls` off, including `muted={false}`.                                                                                          | recommended |
 | `no-dangling-label`         | A label whose `htmlFor` matches no id in its file, such as `<Label htmlFor="radius-x">` beside `<Input id="radius">`.                                                             | recommended |
 | `no-double-disabled`        | `disabled` and `aria-disabled` with the same value on one control.                                                                                                                | recommended |
 | `no-hidden-focusable`       | `aria-hidden` on an element that holds a control Tab still reaches, such as `<div aria-hidden><Switch /></div>`.                                                                  | recommended |
 | `no-hidden-live-region`     | A live region hidden with `hidden` or `invisible`, where `sr-only` belongs.                                                                                                       | recommended |
 | `no-link-in-button-part`    | A Base UI `Close` part rendered as a link.                                                                                                                                        | recommended |
 | `no-number-input-for-codes` | `type="number"` on a one-time code, card number, postcode or phone field.                                                                                                         | recommended |
-| `no-paste-block`            | An `onPaste` handler that only calls `preventDefault()`.                                                                                                                          | recommended |
+| `no-paste-block`            | An `onPaste` handler that only calls `preventDefault()`, alone or with `stopPropagation()`.                                                                                       | recommended |
 | `pausable-video`            | A `<video autoPlay loop>` with no `controls`, `ref`, `id` or handler that could pause it.                                                                                         | recommended |
 | `reveal-on-focus`           | A control, or an element holding one, hidden with `opacity-0` until hover, such as `group-hover:opacity-100`, with no class that shows it on focus.                               | recommended |
 | `visible-focus`             | `outline-none` on a control Tab reaches with no other focus style in its place. On Tailwind 4 an outline width alone, such as `focus-visible:outline-2`, draws nothing beside it. | recommended |
@@ -200,7 +202,7 @@ The tables list the smallest preset that enables each rule. `text-contrast` is a
 | `complete-composition`    | A composable component used without a required part.                                                                                                                     | recommended |
 | `index-in-sync`           | A component missing from the index, an index line with no description, or a line whose file is gone.                                                                     | recommended |
 | `no-boolean-variants`     | A primitive prop such as `isPrimary` or `large` where a `variant` or `size` value belongs.                                                                               | recommended |
-| `no-deprecated`           | A deprecated component, prop or import path.                                                                                                                             | recommended |
+| `no-deprecated`           | A component, prop or import path listed in your deprecation settings.                                                                                                    | recommended |
 
 `complete-composition` needs a `parts` map and `no-deprecated` needs replacements in `components`, `props` or `imports`. Neither reports anything until you [configure it](OPTIONS.md).
 
@@ -278,7 +280,7 @@ That is `apps/web/src/components/ui` for `apps/web` and `apps/docs/src/component
 
 ## ESLint
 
-Oxlint is the default, and the same rules run under ESLint 9.30 or later with a flat config and `@typescript-eslint/parser` 8.40 or later. They report the same messages in the same places.
+Use ESLint 9.30 or later with a flat config and `@typescript-eslint/parser` 8.40 or later. For JSX, both linters report the same messages in the same places.
 
 ```sh
 npm i -D eslint @typescript-eslint/parser outtrue
@@ -323,6 +325,58 @@ Disable comments are `eslint-disable`, since ESLint does not read `oxlint-disabl
   }
 }
 ```
+
+### Svelte, Vue and Astro
+
+Use the ESLint parser for each framework in your project. If your ESLint config already sets the parser for those files, add the Outtrue plugin and rules to that config. Otherwise install the parser you need alongside the packages above.
+
+| Files     | Install                         | Classes Outtrue reads                                                  |
+| --------- | ------------------------------- | ---------------------------------------------------------------------- |
+| `.svelte` | `npm i -D svelte-eslint-parser` | `class="…"`, `class={…}`, mixed text and expressions, and `class:name` |
+| `.vue`    | `npm i -D vue-eslint-parser`    | `class`, `:class` and `v-bind:class`                                   |
+| `.astro`  | `npm i -D astro-eslint-parser`  | `class` and `class:list`                                               |
+
+For a project with all three, use this in `eslint.config.mjs`. Remove the imports and entries for frameworks you don't use.
+
+```js
+import parser from "@typescript-eslint/parser";
+import * as astro from "astro-eslint-parser";
+import { defineConfig } from "eslint/config";
+import outtrue from "outtrue";
+import * as svelte from "svelte-eslint-parser";
+import * as vue from "vue-eslint-parser";
+
+const templates = { astro, svelte, vue };
+
+export default defineConfig(
+  Object.entries(templates).map(([extension, framework]) => ({
+    files: [`**/*.${extension}`],
+    languageOptions: {
+      parser: framework,
+      parserOptions: { parser, extraFileExtensions: [`.${extension}`] },
+    },
+    plugins: { outtrue },
+    rules: outtrue.configs.recommended.rules,
+  })),
+);
+```
+
+For shadcn-svelte components in `src/components/ui`, add `settings: { outtrue: { primitives: "src/components/ui" } }` beside `rules`. Set [import aliases](OPTIONS.md) to match your project.
+
+Run `npx eslint .` to check templates. On these files Oxlint supplies script code to the plugin, so its output and the baseline generated from it omit template findings.
+
+The class rules read literal strings, arrays, object keys and conditional branches. They leave incomplete tokens such as `mt-{size}` alone. They also follow `tv` imports from `tailwind-variants` and `tailwind-variants/lite`, including aliases.
+
+For example, `icon-button-label` catches a button whose only label is hidden from screen readers. In Svelte, `eslint --fix` changes `hidden` to `sr-only` and keeps the expression intact.
+
+```svelte
+<Button>
+  <XIcon />
+  <span class="sr-only">{label}</span>
+</Button>
+```
+
+The same check works with `{{ label }}` in Vue and `{label}` in Astro. Other template checks include `no-rebuilt-primitives`, `layout-only-classname`, `no-reach-in-selectors` and `complete-composition`. Rules that depend on React or JSX syntax still require that syntax.
 
 Releases are listed in [CHANGELOG.md](CHANGELOG.md).
 

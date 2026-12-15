@@ -11,19 +11,21 @@ import {
   type Visitor,
 } from "../lib/ast.ts";
 import {
-  CLASS_FUNCTIONS,
-  classAttribute,
   classSites,
-  classStrings,
-  constantsOf,
   isSlotAttribute,
   tokensOf,
   utilityOf,
 } from "../lib/classes.ts";
-import { attributeOf, expressionOf, keyOf, MOTION } from "../lib/elements.ts";
+import {
+  attributeOf,
+  expressionOf,
+  classesOn,
+  keyOf,
+  MOTION,
+} from "../lib/elements.ts";
 import { list } from "../lib/options.ts";
 import { sentence } from "../lib/messages.ts";
-import { ratcheted } from "../lib/ratchet.ts";
+import { markupRule } from "../lib/template.ts";
 import { tailwindMajor } from "../lib/tailwind.ts";
 
 import { boxOf, statesOf, toggled } from "../lib/transition-classes.ts";
@@ -203,8 +205,7 @@ function changeOf(
     : undefined;
 }
 
-function changesOf(tokens: string[], root: Node | undefined, box: string) {
-  const flipped = new Set(toggled(root));
+function changesOf(tokens: string[], flipped: Set<string>, box: string) {
   const own = tokens.filter((token) => boxOf(token) === box);
   const state = own.filter(
     (token) =>
@@ -376,8 +377,8 @@ function adviceFor(
     : NAMED;
 }
 
-export const noTransitionAll = ratcheted(
-  { functions: list(CLASS_FUNCTIONS) },
+export const noTransitionAll = markupRule(
+  { functions: list() },
   ({
     file,
     options: { functions },
@@ -416,17 +417,15 @@ export const noTransitionAll = ratcheted(
         if (!value || !all) {
           continue;
         }
-        const classes = valueNode(classAttribute(opening));
-        const tokens = classes
-          ? classStrings(classes, constantsOf(classes)).flatMap(
-              ({ text: written }) => tokensOf(written),
-            )
-          : [];
+        const { strings } = classesOn(opening, functions);
+        const tokens = strings.flatMap(({ text: written }) =>
+          tokensOf(written),
+        );
         const style = MOTION.includes(rootOf(elementOf(opening)) ?? "")
           ? null
           : styleOf(held);
         const { properties } = changedBy(
-          changesOf(tokens, classes, ""),
+          changesOf(tokens, toggled(strings), ""),
           style ?? [],
           majorOf(),
         );
@@ -454,42 +453,39 @@ export const noTransitionAll = ratcheted(
         });
       }
     };
-    const sites = classSites(
-      functions,
-      (strings, { attribute, root: site, tokens }) => {
-        const found = strings.flatMap(({ node, text }) =>
-          tokensOf(text)
-            .filter((token) => isAll(utilityOf(token)))
-            .map((token) => ({ node, token })),
+    const sites = classSites(functions, (strings, { attribute, tokens }) => {
+      const found = strings.flatMap(({ node, text }) =>
+        tokensOf(text)
+          .filter((token) => isAll(utilityOf(token)))
+          .map((token) => ({ node, token })),
+      );
+      if (found.length === 0) {
+        return;
+      }
+      const opening = attribute?.parent;
+      const style = isSlotAttribute(attribute)
+        ? null
+        : opening && !MOTION.includes(rootOf(elementOf(opening)) ?? "")
+          ? styleOf(expressionOf(attributeOf(opening, "style")))
+          : [];
+      for (const { node, token } of found) {
+        const box = boxOf(token);
+        const advise = ARBITRARY.test(utilityOf(token))
+          ? arbitraryAdvice
+          : adviceFor;
+        const advice = advise(
+          token,
+          changesOf(tokens, toggled(strings), box),
+          // The other box inherits from this style, so the rule cannot tell what it changes there.
+          box && style?.length ? null : style,
+          majorOf(),
         );
-        if (found.length === 0) {
-          return;
-        }
-        const opening = attribute?.parent;
-        const style = isSlotAttribute(attribute)
-          ? null
-          : opening && !MOTION.includes(rootOf(elementOf(opening)) ?? "")
-            ? styleOf(expressionOf(attributeOf(opening, "style")))
-            : [];
-        for (const { node, token } of found) {
-          const box = boxOf(token);
-          const advise = ARBITRARY.test(utilityOf(token))
-            ? arbitraryAdvice
-            : adviceFor;
-          const advice = advise(
-            token,
-            changesOf(tokens, site, box),
-            // The other box inherits from this style, so the rule cannot tell what it changes there.
-            box && style?.length ? null : style,
-            majorOf(),
-          );
-          report({
-            message: `${token} transitions every property, so a layout property that changes by accident animates too. ${advice}`,
-            node,
-          });
-        }
-      },
-    );
+        report({
+          message: `${token} transitions every property, so a layout property that changes by accident animates too. ${advice}`,
+          node,
+        });
+      }
+    });
     return {
       ...sites,
       JSXAttribute(node: Node) {

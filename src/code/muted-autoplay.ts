@@ -5,7 +5,7 @@ import {
   hasSpread,
   tagOf,
 } from "../lib/elements.ts";
-import { ratcheted } from "../lib/ratchet.ts";
+import { markupRule } from "../lib/template.ts";
 
 function enabled(attribute: Node | undefined) {
   if (!attribute) return false;
@@ -15,7 +15,7 @@ function enabled(attribute: Node | undefined) {
   return nameOf(value) === "undefined" ? false : undefined;
 }
 
-export const mutedAutoplay = ratcheted({}, ({ report, source }): Visitor => ({
+export const mutedAutoplay = markupRule({}, ({ report, source }): Visitor => ({
   JSXOpeningElement(node: Node) {
     const autoPlay =
       attributeOf(node, "autoPlay") ?? attributeOf(node, "autoplay");
