@@ -112,9 +112,9 @@ For an icon button whose only label is hidden, `icon-button-label` can replace `
 
 | Preset        | Rules | What it checks                                           |
 | ------------- | ----: | -------------------------------------------------------- |
-| `recommended` |    47 | Accessibility, behavior and design system conventions.   |
-| `strict`      |    69 | Everything in `recommended` plus 22 more checks.         |
-| `opinionated` |     5 | Optional style rules to add to either preset.            |
+| `recommended` |    50 | Accessibility, behavior and design system conventions.   |
+| `strict`      |    72 | Everything in `recommended` plus 22 more checks.         |
+| `opinionated` |     2 | Checks comments and disabled submit buttons.             |
 | `all`         |    81 | Every rule, including checks that need project settings. |
 
 In Oxlint, list presets in `extends`. In ESLint, spread their `.rules` objects into `rules`. Override individual rules by ID, such as `"outtrue/index-in-sync": "off"`.
@@ -172,10 +172,10 @@ Each table shows the first preset that enables a rule. `text-contrast` reports w
 
 | Rule                    | Reports                                                                | Preset      |
 | ----------------------- | ---------------------------------------------------------------------- | ----------- |
+| `logical-properties`    | Physical directions such as `ml-4` where `ms-4` works.                 | recommended |
 | `minmax-fr-tracks`      | A bare `1fr` grid column that cannot shrink like `minmax(0,1fr)`.      | strict      |
 | `no-squashed-icons`     | An icon or checkbox that can shrink beside growing text in a flex row. | strict      |
 | `overlay-fits-viewport` | A centered fixed panel with no height limit or scrolling.              | strict      |
-| `logical-properties`    | Physical directions such as `ml-4` where `ms-4` works.                 | opinionated |
 
 ### Typography
 
@@ -184,10 +184,10 @@ Each table shows the first preset that enables a rule. `text-contrast` reports w
 | `antialiased-on-root`        | `antialiased` on anything but `<html>` or `<body>`.                            | recommended |
 | `complete-truncation`        | Incomplete ellipsis, line clamping or flex text truncation.                    | recommended |
 | `font-preload-crossorigin`   | A font preload `<link>` with no `crossOrigin`.                                 | recommended |
+| `smart-punctuation`          | Straight quotes, three dots or hyphens used as dashes in copy.                 | recommended |
+| `text-wrap`                  | A heading without `text-balance` or a short description without `text-pretty`. | recommended |
 | `no-low-level-font-settings` | Low-level font settings with a dedicated property or utility.                  | strict      |
 | `tabular-numbers`            | A formatted number in a timer or table cell without `tabular-nums`.            | strict      |
-| `smart-punctuation`          | Straight quotes, three dots or hyphens used as dashes in copy.                 | opinionated |
-| `text-wrap`                  | A heading without `text-balance` or a short description without `text-pretty`. | opinionated |
 
 ### Colors
 

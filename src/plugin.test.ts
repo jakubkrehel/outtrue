@@ -66,9 +66,17 @@ test("recommended includes the design system without a separate preset", () => {
     "outtrue/no-boolean-variants": "error",
     "outtrue/no-deprecated": "error",
   });
-  expect(Object.keys(recommended)).toHaveLength(47);
-  expect(Object.keys(jsonConfig("strict").rules)).toHaveLength(69);
-  expect(Object.keys(jsonConfig("opinionated").rules)).toHaveLength(5);
+  expect(Object.keys(recommended)).toHaveLength(50);
+  expect(Object.keys(jsonConfig("strict").rules)).toHaveLength(72);
+  expect(Object.keys(jsonConfig("opinionated").rules)).toHaveLength(2);
+});
+
+test("recommended includes logical properties, punctuation and text wrapping", () => {
+  expect(jsonConfig("recommended").rules).toMatchObject({
+    "outtrue/logical-properties": "error",
+    "outtrue/smart-punctuation": "error",
+    "outtrue/text-wrap": "error",
+  });
 });
 
 test.each(["recommended", "strict", "all"])(
