@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.11.0
+
 ### Breaking changes
 
 Rename `outtrue/concentric-radius` to `outtrue/concentric-border-radius` in configs, disable comments and baseline keys. Its behavior and options are unchanged.
