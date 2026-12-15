@@ -6,6 +6,8 @@ Outtrue checks JSX and Tailwind code with Oxlint or ESLint. ESLint also checks [
 
 ## Get started
 
+For `.svelte`, `.vue` or `.astro` files, use the [ESLint template setup](#svelte-vue-and-astro) to check markup as well as scripts. For JSX, start with Oxlint or use [ESLint](#eslint).
+
 ```sh
 npm i -D oxlint outtrue
 ```
@@ -278,7 +280,7 @@ That is `apps/web/src/components/ui` for `apps/web` and `apps/docs/src/component
 
 ## ESLint
 
-Oxlint is the default, and the same rules run under ESLint 9.30 or later with a flat config and `@typescript-eslint/parser` 8.40 or later. They report the same messages in the same places.
+Use ESLint 9.30 or later with a flat config and `@typescript-eslint/parser` 8.40 or later. For JSX, both linters report the same messages in the same places.
 
 ```sh
 npm i -D eslint @typescript-eslint/parser outtrue
@@ -363,7 +365,18 @@ For shadcn-svelte components in `src/components/ui`, add `settings: { outtrue: {
 
 Run `npx eslint .` to check templates. On these files Oxlint supplies script code to the plugin, so its output and the baseline generated from it omit template findings.
 
-The class rules read literal strings, arrays, object keys and conditional branches. They leave incomplete tokens such as `mt-{size}` alone. Component checks include `no-rebuilt-primitives`, `layout-only-classname`, `no-reach-in-selectors`, `complete-composition` and `icon-button-label`. Rules that depend on React or JSX syntax still require that syntax.
+The class rules read literal strings, arrays, object keys and conditional branches. They leave incomplete tokens such as `mt-{size}` alone. They also follow `tv` imports from `tailwind-variants` and `tailwind-variants/lite`, including aliases.
+
+For example, `icon-button-label` catches a button whose only label is hidden from screen readers. In Svelte, `eslint --fix` changes `hidden` to `sr-only` and keeps the expression intact.
+
+```svelte
+<Button>
+  <XIcon />
+  <span class="sr-only">{label}</span>
+</Button>
+```
+
+The same check works with `{{ label }}` in Vue and `{label}` in Astro. Other template checks include `no-rebuilt-primitives`, `layout-only-classname`, `no-reach-in-selectors` and `complete-composition`. Rules that depend on React or JSX syntax still require that syntax.
 
 Releases are listed in [CHANGELOG.md](CHANGELOG.md).
 
