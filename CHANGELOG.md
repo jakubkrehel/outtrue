@@ -6,6 +6,31 @@ ESLint now checks Svelte and Vue templates and Astro `class:list` with the proje
 
 Class rules now read configurations passed to `tv` imported from Tailwind Variants, including aliases, and literal keys in Solid 1 `classList` objects on host elements.
 
+## 1.0.0
+
+### Breaking changes
+
+`recommended` and `strict` now include all eleven primitive rules. `index-in-sync` reports a missing component index and `no-boolean-variants` checks props such as `isPrimary` and `large`. Turn either rule off if your project doesn’t follow that convention.
+
+`complete-composition` and `no-deprecated` also join both presets. Configure `parts` to check required children and provide replacement names or paths to flag deprecated APIs.
+
+Outtrue no longer ships `outtrue/cross-fade-will-change`. Remove it from configs, disable comments and baselines.
+
+## 0.11.0
+
+### Breaking changes
+
+Rename `outtrue/concentric-radius` to `outtrue/concentric-border-radius` in configs, disable comments and baseline keys. Its behavior and options are unchanged.
+
+Outtrue no longer ships these ten rules. Remove their IDs from configs, disable comments and baselines.
+
+| Smallest previous preset | Removed rules |
+| --- | --- |
+| `recommended` | `outtrue/input-16px-on-mobile`, `outtrue/keyed-presence-children`, `outtrue/no-zoom-lock`, `outtrue/while-drag-needs-drag` |
+| `strict` | `outtrue/no-layout-animation`, `outtrue/no-layout-id-enter-exit`, `outtrue/no-w-screen`, `outtrue/woff2-fonts` |
+| `opinionated` | `outtrue/uppercase-tracking` |
+| `all` | `outtrue/spring-tokens` |
+
 ## 0.10.0
 
 `no-deprecated` only rewrites imports listed in your configuration. An import named `constructor` no longer crashes ESLint or gets rewritten by Oxlint.
