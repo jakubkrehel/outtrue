@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.1.1
+
 `text-wrap` and `tabular-numbers` now read the stylesheets a project stylesheet imports, such as base styles from a shared UI package in a monorepo, so they no longer report headings, paragraphs or numbers those styles already settle. An import for `reference` still doesn't count.
 
 ## 1.1.0
