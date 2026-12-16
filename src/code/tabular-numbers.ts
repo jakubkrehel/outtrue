@@ -142,7 +142,7 @@ export const tabularNumbers = ratcheted(
     let settled: Set<string> | undefined;
     const settledInStylesheet = (openings: Node[]) => {
       settled ??= new Set(
-        elementStyles(project.root).flatMap((style) =>
+        elementStyles(project).flatMap((style) =>
           settlesNumbers(style)
             ? style.elements.map((element) =>
                 EVERY_ELEMENT.has(element) ? "*" : element,

@@ -68,6 +68,52 @@ test("leaves every number when a stylesheet makes the digits tabular on body", (
   expect(result["src/app/page.tsx"]).toStrictEqual([]);
 });
 
+const tabular = "td {\n  font-variant-numeric: tabular-nums;\n}\n";
+
+const app = (globals: string) => ({
+  "apps/web/package.json": JSON.stringify({ name: "web" }),
+  "apps/web/src/app/globals.css": `${globals}\n@import "tailwindcss";\n`,
+  "apps/web/src/app/page.tsx": page(
+    "<table><tbody><tr><td>{price.toFixed(2)}</td></tr></tbody></table>",
+  ),
+  "packages/ui/package.json": JSON.stringify({ name: "@repo/ui" }),
+  "packages/ui/src/base.css": tabular,
+});
+
+test("leaves digits made tabular in a stylesheet imported from another package", () => {
+  const relative = lint(
+    rule,
+    app('@import "../../../../packages/ui/src/base.css";'),
+  );
+  const aliasedImport = lint(
+    rule,
+    app('@import "@ui/base.css";'),
+    {},
+    { alias: { "@/": "src/", "@ui/": "../../packages/ui/src/" } },
+  );
+  const installed = lint(rule, {
+    ...app('@import "@repo/ui/base.css";'),
+    "apps/web/node_modules/@repo/ui/base.css": tabular,
+    "apps/web/node_modules/@repo/ui/package.json": JSON.stringify({
+      exports: { "./base.css": "./base.css" },
+      name: "@repo/ui",
+    }),
+  });
+
+  expect(relative["apps/web/src/app/page.tsx"]).toStrictEqual([]);
+  expect(aliasedImport["apps/web/src/app/page.tsx"]).toStrictEqual([]);
+  expect(installed["apps/web/src/app/page.tsx"]).toStrictEqual([]);
+});
+
+test("reports digits a stylesheet imports only for reference", () => {
+  const result = lint(
+    rule,
+    app('@import "../../../../packages/ui/src/base.css" reference;'),
+  );
+
+  expect(result["apps/web/src/app/page.tsx"]).toHaveLength(1);
+});
+
 test("reports an element once however many numbers it shows", () => {
   const result = standalone({
     "src/app/page.tsx": page(

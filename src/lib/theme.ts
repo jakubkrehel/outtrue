@@ -219,6 +219,10 @@ export function styleFiles(root: string) {
   return found;
 }
 
+export function projectSheets(project: Project) {
+  return stylesheets(styleFiles(project.root), project).sheets;
+}
+
 const discovered = new Map<
   string,
   { entries: string[]; texts: (string | null)[] }

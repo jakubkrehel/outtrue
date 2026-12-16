@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+`text-wrap` and `tabular-numbers` now read the stylesheets a project stylesheet imports, such as base styles from a shared UI package in a monorepo, so they no longer report headings, paragraphs or numbers those styles already settle. An import for `reference` still doesn't count.
+
 ## 1.1.0
 
 `logical-properties`, `smart-punctuation` and `text-wrap` move from `opinionated` to `recommended` and `strict`. Both presets now report these as errors. Review changes to punctuation and directional classes when running `--fix`.
