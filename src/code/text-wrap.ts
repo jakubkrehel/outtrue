@@ -126,7 +126,7 @@ export const textWrap = ratcheted(
       writtenClasses(opening, functions)?.map(utilityOf);
     const wrappedInStylesheet = (tag: string) => {
       wrapped ??= new Set(
-        elementStyles(project.root).flatMap(({ elements, property, value }) =>
+        elementStyles(project).flatMap(({ elements, property, value }) =>
           WRAP_PROPERTIES.has(property) ||
           (property === "@apply" &&
             tokensOf(value).some((token) => SETTLED.test(utilityOf(token))))

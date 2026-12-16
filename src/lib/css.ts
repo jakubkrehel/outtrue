@@ -1,5 +1,5 @@
-import { readFresh } from "./files.ts";
-import { styleFiles } from "./theme.ts";
+import type { Project } from "./paths.ts";
+import { projectSheets } from "./theme.ts";
 
 export interface Declaration {
   context: readonly string[];
@@ -472,23 +472,19 @@ function elementStylesOf(css: string) {
   return styles;
 }
 
-const projects = new Map<
-  string,
-  { styles: ElementStyle[]; texts: (string | null)[] }
->();
+const projects = new Map<string, { styles: ElementStyle[]; texts: string[] }>();
 
-export function elementStyles(root: string) {
-  const texts = styleFiles(root).map(readFresh);
-  const known = projects.get(root);
+export function elementStyles(project: Project) {
+  const texts = projectSheets(project);
+  const key = `${project.root}\n${JSON.stringify(project.alias)}`;
+  const known = projects.get(key);
   if (
     known?.texts.length === texts.length &&
     known.texts.every((text, index) => text === texts[index])
   ) {
     return known.styles;
   }
-  const styles = texts.flatMap((text) =>
-    text === null ? [] : elementStylesOf(text),
-  );
-  projects.set(root, { styles, texts });
+  const styles = texts.flatMap(elementStylesOf);
+  projects.set(key, { styles, texts });
   return styles;
 }

@@ -57,6 +57,56 @@ test("leaves every heading and paragraph when a stylesheet sets wrapping on body
   expect(result["src/app/page.tsx"]).toStrictEqual([]);
 });
 
+const wrapped =
+  "h1, h2 {\n  @apply text-balance;\n}\n\np {\n  text-wrap: pretty;\n}\n";
+
+const app = (globals: string) => ({
+  "apps/web/package.json": JSON.stringify({ name: "web" }),
+  "apps/web/src/app/globals.css": `${globals}\n@import "tailwindcss";\n`,
+  "apps/web/src/app/page.tsx": page(
+    [
+      "<h2>Design engineering for the rest of us</h2>",
+      "<p>Your report is ready to download</p>",
+    ].join("\n      "),
+  ),
+  "packages/ui/package.json": JSON.stringify({ name: "@repo/ui" }),
+  "packages/ui/src/base.css": wrapped,
+});
+
+test("leaves wrapping set in a stylesheet imported from another package", () => {
+  const relative = lint(
+    rule,
+    app('@import "../../../../packages/ui/src/base.css";'),
+  );
+  const aliasedImport = lint(
+    rule,
+    app('@import "@ui/base.css";'),
+    {},
+    { alias: { "@/": "src/", "@ui/": "../../packages/ui/src/" } },
+  );
+  const installed = lint(rule, {
+    ...app('@import "@repo/ui/base.css";'),
+    "apps/web/node_modules/@repo/ui/base.css": wrapped,
+    "apps/web/node_modules/@repo/ui/package.json": JSON.stringify({
+      exports: { "./base.css": "./base.css" },
+      name: "@repo/ui",
+    }),
+  });
+
+  expect(relative["apps/web/src/app/page.tsx"]).toStrictEqual([]);
+  expect(aliasedImport["apps/web/src/app/page.tsx"]).toStrictEqual([]);
+  expect(installed["apps/web/src/app/page.tsx"]).toStrictEqual([]);
+});
+
+test("reports wrapping a stylesheet imports only for reference", () => {
+  const result = lint(
+    rule,
+    app('@import "../../../../packages/ui/src/base.css" reference;'),
+  );
+
+  expect(result["apps/web/src/app/page.tsx"]).toHaveLength(2);
+});
+
 test("leaves set wrapping, short text and what it cannot read", () => {
   const result = lint(rule, {
     "src/app/page.tsx": page(
