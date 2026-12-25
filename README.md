@@ -64,13 +64,7 @@ If your parser requires TypeScript 6, use these aliases to keep `tsc` on 7.
 
 ### Svelte, Vue and Astro
 
-Use ESLint to check markup and scripts. Oxlint checks scripts only in these files. Install the [ESLint dependencies](#eslint) and the parser for each framework you use. If you already have a parser, add `plugins` and `rules` to its config.
-
-| Files     | Install                         | Classes Outtrue reads                                                  |
-| --------- | ------------------------------- | ---------------------------------------------------------------------- |
-| `.svelte` | `npm i -D svelte-eslint-parser` | `class="…"`, `class={…}`, mixed text and expressions, and `class:name` |
-| `.vue`    | `npm i -D vue-eslint-parser`    | `class`, `:class` and `v-bind:class`                                   |
-| `.astro`  | `npm i -D astro-eslint-parser`  | `class` and `class:list`                                               |
+Use ESLint to check markup and scripts. Oxlint checks only the scripts in these files. Along with the [ESLint dependencies](#eslint), install the parser for each framework you use: `svelte-eslint-parser`, `vue-eslint-parser` or `astro-eslint-parser`.
 
 <details>
 <summary>ESLint config for all three frameworks</summary>
@@ -102,10 +96,6 @@ export default defineConfig(
 
 </details>
 
-Class rules check complete tokens in strings, arrays, object keys and conditional branches. They follow `tv` imports from Tailwind Variants and skip partial classes like `mt-{size}`.
-
-For an icon button whose only label is hidden, `icon-button-label` can replace `hidden` with `sr-only` while preserving `{label}` in Svelte and Astro or `{{ label }}` in Vue.
-
 ## Presets
 
 | Preset        | Rules | What it checks                                           |
@@ -127,7 +117,7 @@ Outtrue looks under `src/design-system` by default. If your components live else
 }
 ```
 
-Run either linter with `--fix` to apply automatic fixes. For existing projects, [record an Oxlint baseline](OPTIONS.md#existing-codebases) to catch new violations. It excludes template findings.
+Run either linter with `--fix` to apply automatic fixes. In an existing project, [record an Oxlint baseline](OPTIONS.md#existing-codebases) so only new violations fail.
 
 ## Rules
 
@@ -135,8 +125,6 @@ Each table shows the first preset that enables a rule. `text-contrast` reports w
 
 <details>
 <summary>58 general rules covering accessibility, layout, typography, colors, UI, motion and code</summary>
-
-## General rules
 
 ### Accessibility
 
@@ -236,8 +224,6 @@ Each table shows the first preset that enables a rule. `text-contrast` reports w
 <details>
 <summary>23 design system rules covering tokens, primitives, imports and classes</summary>
 
-## Design system rules
-
 ### Tokens
 
 | Rule                   | Reports                                                                 | Preset      |
@@ -264,9 +250,7 @@ Each table shows the first preset that enables a rule. `text-contrast` reports w
 | `no-boolean-variants`     | A primitive prop such as `isPrimary` or `large` where a `variant` or `size` value belongs.                    | recommended |
 | `no-deprecated`           | A component, prop or import path listed in your deprecation settings.                                         | recommended |
 
-`complete-composition` needs a `parts` map and `no-deprecated` needs replacements in `components`, `props` or `imports`. Neither reports anything until you [configure it](OPTIONS.md).
-
-If you don’t maintain a component index, set `"outtrue/index-in-sync": "off"` in `rules`. If props like `isPrimary` describe state in your project, adjust the `names` option or set `"outtrue/no-boolean-variants": "off"`.
+`complete-composition` and `no-deprecated` report nothing until you [configure them](OPTIONS.md#options). Turn off `index-in-sync` if you don’t maintain a component index.
 
 ### Imports
 
@@ -284,19 +268,6 @@ If you don’t maintain a component index, set `"outtrue/index-in-sync": "off"` 
 | `no-reach-in-selectors` | A class that styles the inside of a primitive, such as `[&_svg]:size-4`.         | recommended |
 | `no-template-classname` | A `className` or `class` built with a template literal.                          | recommended |
 | `prefer-shorthand`      | Verbose size, viewport height or z-index classes such as `w-4 h-4` for `size-4`. | recommended |
-
-</details>
-
-## Migrating from 0.8.x
-
-<details>
-<summary>Update plugin names, presets and baseline keys</summary>
-
-- Import `outtrue` once and remove `outtrue/code`. Rename the `design-system/` rule prefix to `outtrue/` in configs, comments and baselines. Keep folder paths and bare baseline keys unchanged.
-- Move `settings["design-system"]` to `settings.outtrue`.
-- Replace `code-recommended`, `code-strict` and `code-all` with `recommended`, `strict` and `all`. These presets now include design system checks. Use `strict` on its own if you previously combined it with `recommended`.
-- Replace `base` with `outtrue/no-raw-values`, `outtrue/layout-only-classname` and `outtrue/one-way-imports`.
-- Rename `label-contains-text` to `label-in-name`. Remove `copy-terms`, `explicit-date-locale` and `no-typed-uppercase`. See the [changelog](CHANGELOG.md) for later changes.
 
 </details>
 
