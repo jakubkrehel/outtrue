@@ -309,31 +309,44 @@ function styleRemoval(opening: Node) {
   return outlineIn(style);
 }
 
-// undefined leaves earlier styles intact. null means a later write can restore focus.
-function outlineIn(style: Node | undefined): Written | null | undefined {
+function outlineIn(
+  style: Node | undefined,
+  seen = new Set<string>(),
+): Written | null | undefined {
   if (style?.type !== "ObjectExpression") return undefined;
   for (const property of (style.properties ?? []).toReversed()) {
     if (property.type === "SpreadElement") {
-      if (property.argument?.type !== "ObjectExpression") return null;
-      const spread = outlineIn(property.argument);
-      if (spread !== undefined) return spread;
+      if (property.argument?.type !== "ObjectExpression") {
+        seen.add("outlineWidth");
+        seen.add("outlineStyle");
+        return null;
+      }
+      const hidden = outlineIn(property.argument, seen);
+      if (hidden) return hidden;
       continue;
     }
     const key = keyOf(property);
-    if (key === null) return null;
-    if (key !== "outline" && key !== "outlineStyle") continue;
+    if (key === null) {
+      seen.add("outlineStyle");
+      seen.add("outlineWidth");
+      return null;
+    }
+    if (key !== "outline" && key !== "outlineStyle" && key !== "outlineWidth")
+      continue;
     const value = valueNode(property);
     const literal = value?.type === "Literal" ? value.value : undefined;
+    const width = key !== "outlineStyle" && !seen.has("outlineWidth");
+    const line = key !== "outlineWidth" && !seen.has("outlineStyle");
     if (
-      (key === "outline" &&
-        (literal === "none" || literal === 0 || literal === "0")) ||
-      (key === "outlineStyle" && literal === "none")
+      (width && (literal === 0 || literal === "0" || literal === "0px")) ||
+      (line && literal === "none")
     ) {
       return { node: property, text: `${key}: ${JSON.stringify(literal)}` };
     }
-    return null;
+    if (width) seen.add("outlineWidth");
+    if (line) seen.add("outlineStyle");
   }
-  return undefined;
+  return seen.size ? null : undefined;
 }
 
 function isRendered(opening: Node) {

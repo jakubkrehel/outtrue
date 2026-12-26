@@ -440,3 +440,13 @@ test("checks fields whose arbitrary background overrides bg-transparent", () => 
     hidden("outline-none", "<textarea>"),
   ]);
 });
+
+test("a later outline style cannot restore a zero width", () => {
+  const result = lint(rule, {
+    [path]: page(
+      '<button style={{outline: 0, outlineStyle: "solid"}}>Hidden</button><button style={{outline: 0, outlineStyle: "solid", outlineWidth: 2}}>Visible</button>',
+    ),
+  });
+  expect(result[path]).toHaveLength(1);
+  expect(result[path]?.[0]).toContain("outline: 0");
+});
