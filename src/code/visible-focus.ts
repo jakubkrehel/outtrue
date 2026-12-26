@@ -315,12 +315,10 @@ function outlineIn(
 ): Written | null | undefined {
   if (style?.type !== "ObjectExpression") return undefined;
   for (const property of (style.properties ?? []).toReversed()) {
-    if (property.type === "SpreadElement") {
-      if (property.argument?.type !== "ObjectExpression") {
-        seen.add("outlineWidth");
-        seen.add("outlineStyle");
-        return null;
-      }
+    if (
+      property.type === "SpreadElement" &&
+      property.argument?.type === "ObjectExpression"
+    ) {
       const hidden = outlineIn(property.argument, seen);
       if (hidden) return hidden;
       continue;
@@ -337,9 +335,10 @@ function outlineIn(
     const literal = value?.type === "Literal" ? value.value : undefined;
     const width = key !== "outlineStyle" && !seen.has("outlineWidth");
     const line = key !== "outlineWidth" && !seen.has("outlineStyle");
+    const zero = literal === 0 || literal === "0" || literal === "0px";
     if (
-      (width && (literal === 0 || literal === "0" || literal === "0px")) ||
-      (line && literal === "none")
+      (width && zero) ||
+      (line && (literal === "none" || (key === "outline" && zero)))
     ) {
       return { node: property, text: `${key}: ${JSON.stringify(literal)}` };
     }
