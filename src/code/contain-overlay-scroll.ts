@@ -243,6 +243,23 @@ function chainsIn(part: Part, opening: Node) {
   }
 }
 
+function overridesClass(
+  node: Node | undefined,
+  seen = new Set<Node>(),
+): boolean {
+  const object = objectOf(node);
+  if (!object || seen.has(object)) return false;
+  seen.add(object);
+  return (
+    object.properties?.some((property) => {
+      if (property.type === "SpreadElement")
+        return overridesClass(property.argument, seen);
+      const key = keyOf(property);
+      return key === null || PASSED.has(key);
+    }) ?? false
+  );
+}
+
 function readWritten(opening: Node, functions: Set<string>): Written | null {
   const attribute = classAttribute(opening);
   const written: Written = { all: [], certain: [] };
@@ -254,13 +271,7 @@ function readWritten(opening: Node, functions: Set<string>): Written | null {
     attribute &&
     attributes
       .slice(attributes.indexOf(attribute) + 1)
-      .some(
-        (later) =>
-          isSpread(later) &&
-          objectOf(later.argument)?.properties?.some((property) =>
-            PASSED.has(keyOf(property) ?? ""),
-          ),
-      )
+      .some((later) => isSpread(later) && overridesClass(later.argument))
   )
     return null;
   const constants = constantsOf(opening);

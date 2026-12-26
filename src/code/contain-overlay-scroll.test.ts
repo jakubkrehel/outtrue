@@ -469,3 +469,22 @@ test("reading overflow or testing a class does not lock the page", () => {
       chained("overflow-auto", "this fixed <div>"),
     ]);
 });
+
+test("a nested spread can replace the scrolling classes", () => {
+  const code = module(
+    ['const override = { className: "relative" };'],
+    [
+      '<div className="fixed overflow-y-auto" {...{...override, title: "hello"}} />',
+    ],
+  );
+  expect(fixed(rule, code)).toBe(code);
+  expect(lint(rule, { "src/menu.tsx": code })["src/menu.tsx"]).toEqual([]);
+});
+
+test("a computed key inside a nested spread may replace the class", () => {
+  const code = module(
+    ['const k = "className";'],
+    ['<div className="fixed overflow-y-auto" {...{...{[k]: "relative"}}} />'],
+  );
+  expect(lint(rule, { "src/menu.tsx": code })["src/menu.tsx"]).toEqual([]);
+});
