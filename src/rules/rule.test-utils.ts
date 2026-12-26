@@ -14,6 +14,18 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { expect } from "vitest";
 
+export const page = (body: string) =>
+  `export default function Fixture(props: { className?: string }) {\n  return (\n    <section>\n      ${body}\n    </section>\n  );\n}\n`;
+
+export const manifest = (version: string) =>
+  JSON.stringify({ devDependencies: { tailwindcss: version } });
+
+export const messagePage = (body: string) =>
+  `export default function Fixture(props: { className?: string; message?: string }) {\n  return (\n    <section>\n      ${body}\n    </section>\n  );\n}\n`;
+
+export const classPage = (classes: string) =>
+  `export default function Fixture() {\n  return <div className="${classes}" />;\n}\n`;
+
 const binary = fileURLToPath(
   new URL("../../node_modules/.bin/oxlint", import.meta.url),
 );

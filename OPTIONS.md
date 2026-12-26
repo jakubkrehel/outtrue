@@ -356,7 +356,7 @@ Record the violations you already have, so only new ones fail:
 OUTTRUE_BASELINE=off npx oxlint -f json . | npx outtrue-baseline lint/outtrue-baseline.json
 ```
 
-`OUTTRUE_BASELINE=off` makes the rules report everything, so the same command writes the file the first time and rewrites it later. Give `outtrue-baseline` the file to write instead of redirecting into it: a redirect empties the file before Oxlint has read the config that imports it. Oxlint can't load a config that imports a file that does not exist yet, so create it with `echo '{}' > lint/outtrue-baseline.json` before the first run. `outtrue-baseline` names that file when it is missing. It reads Oxlint's report only, and says so when it is given ESLint's.
+`OUTTRUE_BASELINE=off` makes the rules report everything, so the same command writes the file the first time and rewrites it later. Give `outtrue-baseline` the file to write instead of redirecting into it: a redirect empties the file before Oxlint has read the config that imports it. Oxlint can't load a config that imports a file that does not exist yet, so create it with `mkdir -p lint && echo '{}' > lint/outtrue-baseline.json` before the first run. `outtrue-baseline` names that file when it is missing. It reads Oxlint's report only, and says so when it is given ESLint's.
 
 `withBaseline` passes each rule its part of that file as the `baseline` option, on top of the options the rule already has, whether `rules`, a config it extends or one of its `overrides` turns the rule on. A JSON config can't read another file, so this needs `oxlint.config.ts` and Node 22.18 or later:
 
