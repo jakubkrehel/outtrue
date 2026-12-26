@@ -1,14 +1,8 @@
 import { expect, test } from "vitest";
 
-import { lint } from "../rules/rule.test-utils.ts";
+import { lint, classPage as page, manifest } from "../rules/rule.test-utils.ts";
 
 const rule = "outtrue/no-transition-all";
-
-const manifest = (version: string) =>
-  JSON.stringify({ devDependencies: { tailwindcss: version } });
-
-const page = (classes: string) =>
-  `export default function Fixture() {\n  return <div className="${classes}" />;\n}\n`;
 
 test("names the one group that changes", () => {
   const result = lint(rule, {
@@ -246,5 +240,16 @@ test("ignores static class keys when naming the changing property", () => {
   });
   expect(result["src/app/page.tsx"]?.[0]).toContain(
     "Only opacity changes here",
+  );
+});
+
+test("keeps quoted style keys and gradient custom properties in advice", () => {
+  const path = "src/app/page.tsx";
+  const messages = lint(rule, {
+    [path]: `const a=<><div style={{'transition-property':'all'}} className="hover:opacity-80"/><div style={{transition:"all 150ms"}} className="hover:from-blue-600 hover:to-blue-800"/></>;`,
+  })[path];
+  expect(messages?.[0]).toContain("write 'transition-property': 'opacity'");
+  expect(messages?.[1]).toContain(
+    "--tw-gradient-from and --tw-gradient-to change here",
   );
 });

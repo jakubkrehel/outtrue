@@ -1,8 +1,33 @@
+import { statSync } from "node:fs";
+import { join } from "node:path";
 import { bringsComponent, importSites, resolveImport } from "../lib/imports.ts";
 import { folders, list } from "../lib/options.ts";
 import { isUnder } from "../lib/paths.ts";
 import { primitivesMissing } from "../lib/primitives-warning.ts";
 import { ratcheted } from "../lib/ratchet.ts";
+
+const EXTENSIONS = [
+  ".ts",
+  ".tsx",
+  ".js",
+  ".jsx",
+  ".mts",
+  ".mjs",
+  ".cts",
+  ".cjs",
+];
+
+function isFile(name: string) {
+  return statSync(name, { throwIfNoEntry: false })?.isFile();
+}
+
+function hasIndex(path: string) {
+  return (
+    EXTENSIONS.some((ext) => isFile(join(path, "index" + ext))) &&
+    !EXTENSIONS.some((ext) => isFile(path + ext)) &&
+    !isFile(join(path, "package.json"))
+  );
+}
 
 export const noCrossSurfaceImports = ratcheted(
   {
@@ -32,7 +57,7 @@ export const noCrossSurfaceImports = ratcheted(
           const [surface = "", ...rest] = path
             .slice(folder.length + 1)
             .split("/");
-          return rest.length > 0 ? surface : null;
+          return rest.length > 0 || hasIndex(join(root, path)) ? surface : null;
         }
       }
       return null;

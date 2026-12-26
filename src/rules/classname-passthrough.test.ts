@@ -116,3 +116,13 @@ test("leaves a function that renders no element", () => {
 
   expect(result["src/design-system/lib/props.ts"]).toStrictEqual([]);
 });
+
+test("accepts a computed literal read from the original props", () => {
+  const file = "src/design-system/components/card.tsx";
+  expect(
+    lint("classname-passthrough", {
+      [file]:
+        'function Card(props){const {className,...rest}=props; return <div {...rest} className={props["className"]}/>;}',
+    })[file],
+  ).toStrictEqual([]);
+});

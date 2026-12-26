@@ -20,3 +20,9 @@ export function toggled(strings: ClassString[]) {
     ),
   );
 }
+
+export const OWN_PROPERTY: [RegExp, string][] = [
+  [/^scale-/, "scale"],
+  [/^translate-/, "translate"],
+  [/^rotate-(?![xyz]-)/, "rotate"],
+];

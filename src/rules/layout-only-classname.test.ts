@@ -29,10 +29,10 @@ test("accepts classes the allow option lists", () => {
     "layout-only-classname",
     {
       "src/app/page.tsx":
-        'import Button from "@/design-system/components/button";\nexport default function Fixture() {\n  return (\n    <Button className="gap-2">Save</Button>\n  );\n}\n',
+        'import Button from "@/design-system/components/button";\nexport default function Fixture() {\n  return (\n    <Button className="md:bg-red-500">Save</Button>\n  );\n}\n',
     },
     {
-      allow: ["^gap-"],
+      allow: ["^bg-"],
     },
   );
 
@@ -263,9 +263,9 @@ test("accepts slot classes the allow and allowFor options list", () => {
     "layout-only-classname",
     {
       "src/app/page.tsx":
-        'import ButtonBase from "@/design-system/components/button-base";\nimport { Select } from "@/design-system/components/select";\n\nexport default function Fixture() {\n  return (\n    <div>\n      <ButtonBase iconClassName="text-tertiary" />\n      <Select triggerClassName="overflow-hidden rounded-md" />\n    </div>\n  );\n}\n',
+        'import ButtonBase from "@/design-system/components/button-base";\nimport { Select } from "@/design-system/components/select";\n\nexport default function Fixture() {\n  return (\n    <div>\n      <ButtonBase iconClassName="text-tertiary" />\n      <Select triggerClassName="bg-muted rounded-md" />\n    </div>\n  );\n}\n',
     },
-    { allow: ["^overflow-"], allowFor: { ButtonBase: [".*"] }, slots: true },
+    { allow: ["^bg-"], allowFor: { ButtonBase: [".*"] }, slots: true },
   );
 
   expect(result["src/app/page.tsx"]).toStrictEqual([
@@ -297,4 +297,14 @@ test("accepts classes that set how text wraps, the same as whitespace", () => {
   );
 
   expect(result["src/app/page.tsx"]).toHaveLength(0);
+});
+
+test("leaves a local button that shadows the import", () => {
+  const file = "src/page.tsx";
+  expect(
+    lint("layout-only-classname", {
+      [file]:
+        'import Button from "@/design-system/components/button"; function Widget(Button){return <Button className="bg-white"/>;}',
+    })[file],
+  ).toStrictEqual([]);
 });

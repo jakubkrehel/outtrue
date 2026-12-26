@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { lint } from "./rule.test-utils.ts";
+import { lint, classPage as page } from "./rule.test-utils.ts";
 
 test("reports a step the theme does not define", () => {
   const result = lint("known-tokens", {
@@ -63,9 +63,6 @@ test("finds the theme through the alias when the code sits at the root", () => {
     "bg-gray-150 names a step the theme does not define, so it renders nothing. gray has 50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950.",
   ]);
 });
-
-const page = (classes: string) =>
-  `export default function Fixture() {\n  return <div className="${classes}" />;\n}\n`;
 
 test("finds the theme in a stylesheet that imports tailwindcss", () => {
   const result = lint("known-tokens", {

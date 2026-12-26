@@ -419,3 +419,26 @@ test("leaves a module constant to be fixed by hand", () => {
   ]);
   expect(fixed(rule, code)).toBe(code);
 });
+
+test("respects keyboard reachability and nested configured classes", () => {
+  const hidden = 'class="opacity-0 hover:opacity-100"';
+  const code = page(`
+    <button tabindex={-1} ${hidden}>Skip</button>
+    <button tabindex="-1" ${hidden}>Skip</button>
+    <input type="hidden" tabIndex={0} ${hidden} />
+    <div className={cx(cx("hidden"))}><button ${hidden}>Skip</button></div>
+    <button disabled={null} ${hidden}>Save</button>
+    <button className={cx(cx("opacity-0 hover:opacity-100"))}>Open</button>
+  `);
+  expect(fixed(rule, code, { functions: ["cx"] })).toBe(
+    code
+      .replace(
+        'hover:opacity-100">Save',
+        'hover:opacity-100 focus-visible:opacity-100">Save',
+      )
+      .replace(
+        'hover:opacity-100"))',
+        'hover:opacity-100 focus-visible:opacity-100"))',
+      ),
+  );
+});

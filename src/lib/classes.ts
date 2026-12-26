@@ -10,6 +10,8 @@ import {
 import { analyzeClasses, type ClassString } from "./class-analysis.ts";
 import { helperOf } from "./class-bindings.ts";
 import { classAttributes, isSlotAttribute } from "./class-inputs.ts";
+import { SINCE_4_2 } from "./palette.ts";
+import { type Version } from "./tailwind.ts";
 
 export { classStrings, type ClassString } from "./class-analysis.ts";
 export { CLASS_FUNCTIONS, constantsOf } from "./class-bindings.ts";
@@ -72,6 +74,8 @@ function variantEnd(token: string) {
 export function variantOf(token: string) {
   return token.slice(0, variantEnd(token));
 }
+
+export const IMPORTANT = /^(!?)(.*?)(!?)$/;
 
 export function utilityOf(token: string) {
   return token
@@ -169,6 +173,9 @@ export const COLOR_ROOTS = [
   "bg",
   "border",
   "border-[xytrblse]",
+  "border-b[se]",
+  "text-shadow",
+  "drop-shadow",
   "ring",
   "ring-offset",
   "inset-ring",
@@ -185,7 +192,9 @@ export const COLOR_ROOTS = [
   "placeholder",
   "caret",
   "accent",
-].join("|");
+]
+  .toSorted((a, b) => b.length - a.length)
+  .join("|");
 
 export const PALETTE = [
   "slate",
@@ -211,3 +220,10 @@ export const PALETTE = [
   "pink",
   "rose",
 ];
+
+export function paletteScales(version: Version) {
+  const [major = 0, minor = 0] = version ?? [];
+  return major > 4 || (major === 4 && minor >= 2)
+    ? [...PALETTE, ...SINCE_4_2]
+    : PALETTE;
+}

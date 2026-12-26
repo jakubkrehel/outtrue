@@ -39,7 +39,7 @@ export function classAttributes(opening: Node) {
 
 // Preserve the native node for every piece of text. A directive names the
 // class in its key, while an interpolation contributes only whole tokens.
-export type ClassInput =
+type ClassInput =
   | { kind: "value"; node: Node }
   | { kind: "text"; node: Node; text: string }
   | { kind: "toggle"; node: Node; text: string; enabled: boolean | undefined }

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { lint } from "../rules/rule.test-utils.ts";
+import { lint, manifest } from "../rules/rule.test-utils.ts";
 
 const rule = "outtrue/visible-focus";
 
@@ -8,9 +8,6 @@ const page = (body: string, head = "") =>
   `${head}export default function Fixture(props: { className?: string; open?: boolean; focused?: boolean; isHighlighted?: boolean; isFocusVisible?: boolean }) {\n  return (\n    <section>\n      ${body}\n    </section>\n  );\n}\n`;
 
 const path = "src/app/page.tsx";
-
-const manifest = (version: string) =>
-  JSON.stringify({ devDependencies: { tailwindcss: version } });
 
 const REPLACEMENT = "focus-visible:outline-2 focus-visible:outline-offset-2";
 
@@ -96,7 +93,7 @@ test("reads Link from next/link and the components in links", () => {
     {
       "src/app/legacy.tsx": linked(
         'import Link from "next/link";',
-        '<Link href="/" legacyBehavior><a className="outline-none">Home</a></Link>',
+        '<Link href="/" legacyBehavior className="outline-none"><a className="outline-none">Home</a></Link>',
       ),
       "src/app/nav.tsx": linked(
         'import { NavLink } from "@/components/nav-link";\nimport { Link } from "react-router";',
@@ -442,4 +439,14 @@ test("checks fields whose arbitrary background overrides bg-transparent", () => 
     hidden("outline-none", "<input>"),
     hidden("outline-none", "<textarea>"),
   ]);
+});
+
+test("a later outline style cannot restore a zero width", () => {
+  const result = lint(rule, {
+    [path]: page(
+      '<button style={{outline: 0, outlineStyle: "solid"}}>Hidden</button><button style={{outline: 0, outlineWidth: 2}}>No style</button><button style={{outline: 0, outlineStyle: "solid", outlineWidth: 2}}>Visible</button>',
+    ),
+  });
+  expect(result[path]).toHaveLength(2);
+  expect(result[path]?.[0]).toContain("outline: 0");
 });

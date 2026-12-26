@@ -1,5 +1,6 @@
 import { join } from "node:path";
 
+import { isDisabledLiterally } from "../lib/accessibility.ts";
 import {
   attributeName,
   cookedOf,
@@ -99,14 +100,6 @@ interface Written {
   text: string;
 }
 
-function isOnLiterally(attribute: Node | undefined) {
-  const held = expressionOf(attribute);
-  return (
-    attribute !== undefined &&
-    (held === undefined || (held.type === "Literal" && held.value !== false))
-  );
-}
-
 function isReachable(opening: Node, tag: string | null, link: boolean) {
   const index = tabIndexOf(opening);
   if (typeof index === "number" && index < 0) {
@@ -120,13 +113,19 @@ function isReachable(opening: Node, tag: string | null, link: boolean) {
       tag === "input" ||
       tag === "select" ||
       tag === "textarea") &&
-    isOnLiterally(attributeOf(opening, "disabled"))
+    isDisabledLiterally(opening)
   ) {
     return false;
   }
   switch (tag) {
     case "a": {
-      return attributeOf(opening, "href") !== undefined;
+      const href = attributeOf(opening, "href");
+      const held = expressionOf(href);
+      return (
+        typeof index === "number" ||
+        (href !== undefined &&
+          !(held?.type === "Literal" && held.value === null))
+      );
     }
     case "button":
     case "select":
@@ -307,21 +306,46 @@ function styleRemoval(opening: Node) {
   const style = /^TS(?:As|Satisfies)Expression$/.test(written?.type ?? "")
     ? written?.expression
     : written;
-  for (const property of style?.type === "ObjectExpression"
-    ? (style.properties ?? [])
-    : []) {
+  return outlineIn(style);
+}
+
+function outlineIn(
+  style: Node | undefined,
+  seen = new Set<string>(),
+): Written | null | undefined {
+  if (style?.type !== "ObjectExpression") return undefined;
+  for (const property of (style.properties ?? []).toReversed()) {
+    if (
+      property.type === "SpreadElement" &&
+      property.argument?.type === "ObjectExpression"
+    ) {
+      const hidden = outlineIn(property.argument, seen);
+      if (hidden) return hidden;
+      continue;
+    }
     const key = keyOf(property);
+    if (key === null) {
+      seen.add("outlineStyle");
+      seen.add("outlineWidth");
+      return null;
+    }
+    if (key !== "outline" && key !== "outlineStyle" && key !== "outlineWidth")
+      continue;
     const value = valueNode(property);
     const literal = value?.type === "Literal" ? value.value : undefined;
+    const width = key !== "outlineStyle" && !seen.has("outlineWidth");
+    const line = key !== "outlineWidth" && !seen.has("outlineStyle");
+    const zero = literal === 0 || literal === "0" || literal === "0px";
     if (
-      (key === "outline" &&
-        (literal === "none" || literal === 0 || literal === "0")) ||
-      (key === "outlineStyle" && literal === "none")
+      (width && zero) ||
+      (line && (literal === "none" || (key === "outline" && zero)))
     ) {
       return { node: property, text: `${key}: ${JSON.stringify(literal)}` };
     }
+    if (width) seen.add("outlineWidth");
+    if (line) seen.add("outlineStyle");
   }
-  return undefined;
+  return seen.size ? null : undefined;
 }
 
 function isRendered(opening: Node) {
@@ -436,6 +460,8 @@ function reportOf(
   found: Written[],
   dead: string[],
 ): Report | undefined {
+  const style = styleRemoval(opening);
+  if (style === null) return undefined;
   const element = describe(opening);
   const [first] = found;
   if (first) {
@@ -449,7 +475,6 @@ function reportOf(
       node: first.node,
     };
   }
-  const style = styleRemoval(opening);
   return (
     style && {
       message: `${style.text} in the style hides the focus ring on this ${element} and no other focus style is written, so a keyboard user can't see where focus is. Remove ${style.text} to keep the browser's ring.`,
@@ -513,7 +538,7 @@ export const visibleFocus = ratcheted(
       "Program:exit"() {
         for (const { opening, report: found, tokens } of candidates) {
           const tag = hostTag(opening);
-          if (!around.drawn(opening, tokens) && !sheets.styles(tokens, tag)) {
+          if (!around.drawn(opening) && !sheets.styles(tokens, tag)) {
             report(found);
           }
         }

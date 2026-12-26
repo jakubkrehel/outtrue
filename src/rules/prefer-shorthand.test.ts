@@ -85,15 +85,41 @@ test("reports matching dimensions without fixing conflicting classes", () => {
   }
 });
 
-test("fixes a square of every value size- takes", () => {
-  expect(
-    fixed(
-      "prefer-shorthand",
-      'export default function Fixture() {\n  return (\n    <div className={cn("w-1/2 h-1/2", "w-[10px] h-[10px]", "w-full h-full", "w-0.5 h-0.5", "size-8 md:w-px md:h-px")} />\n  );\n}\n',
-    ),
-  ).toContain(
-    'cn("size-1/2", "size-[10px]", "size-full", "size-0.5", "size-8 md:size-px")',
+test("fixes each square independently", () => {
+  const code =
+    'export default () => <><div className="w-1/2 h-1/2"/><div className="w-[10px] h-[10px]"/><div className="w-full h-full"/><div className="w-0.5 h-0.5"/><div className="size-8 md:w-px md:h-px"/></>;';
+  expect(fixed("prefer-shorthand", code)).toBe(
+    'export default () => <><div className="size-1/2"/><div className="size-[10px]"/><div className="size-full"/><div className="size-0.5"/><div className="size-8 md:size-px"/></>;',
   );
+});
+
+test("leaves conflicting dimensions across clsx arguments", () => {
+  const code =
+    'export default () => <div className={clsx("w-4 h-4","size-8")} />;';
+  expect(fixed("prefer-shorthand", code)).toBe(code);
+  expect(
+    lint("prefer-shorthand", { "src/app/page.tsx": code })[
+      "src/app/page.tsx"
+    ]?.[0],
+  ).toContain("Use size-4");
+});
+
+test("preserves custom property names in class and style viewport fixes", () => {
+  const code =
+    'export default () => <div className="h-[var(--panel-100vh)]" style={{maxHeight:"var(--panel-100vh)",height:"var(--panel_100vh)"}} />;';
+  expect(fixed("prefer-shorthand", code)).toBe(code);
+});
+
+test("recognizes negative bracketed z-indexes before fixing viewport heights", () => {
+  const code =
+    'export default () => <div className="fixed h-screen z-[-1]" style={{maxHeight:"100vh"}} />;';
+  expect(
+    fixed("prefer-shorthand", code, undefined, {
+      "package.json": JSON.stringify({
+        dependencies: { tailwindcss: "4.3.5" },
+      }),
+    }),
+  ).toBe(code.replace("z-[-1]", "-z-1"));
 });
 
 test("fixes a z-index written in brackets to the bare step", () => {

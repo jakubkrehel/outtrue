@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { attributeName, type Node, valueNode } from "../lib/ast.ts";
 import {
   classSites,
+  IMPORTANT,
   type Site,
   tokenFix,
   tokensOf,
@@ -12,19 +13,16 @@ import {
 import { expressionOf, keyOf, writtenClasses } from "../lib/elements.ts";
 import { boolean, list } from "../lib/options.ts";
 import { markupRule } from "../lib/template.ts";
-import { tailwindVersion } from "../lib/tailwind.ts";
-
-type Version = [number, number] | undefined;
+import { tailwindVersion, type Version } from "../lib/tailwind.ts";
 
 const SCREEN_HEIGHT = /^((?:min-|max-)?h)-screen$/;
 
 const ARBITRARY_HEIGHT = /^((?:min-|max-)?h|size)-\[(.+)\]$/;
 
-const STATIC_HEIGHT = /(?<![\d.])100vh(?![a-z\d])/g;
+const STATIC_HEIGHT =
+  /(?<!--[\w-]*)(?<=^|[\s"'(,*/+_])100vh(?=$|[\s"'),*/+_-])/g;
 
 const DYNAMIC_HEIGHT = /^((?:min-|max-)?h|size)-(?:[dls]vh|\[.*\d[dls]vh.*\])$/;
-
-const IMPORTANT = /^(!?)(.*?)(!?)$/;
 
 const STYLE_HEIGHTS = new Set([
   "blockSize",
@@ -93,7 +91,10 @@ function isDecorative(tokens: string[]) {
   return (
     tokens.includes("fixed") &&
     tokens.some(
-      (token) => token === "pointer-events-none" || token.startsWith("-z-"),
+      (token) =>
+        token === "pointer-events-none" ||
+        token.startsWith("-z-") ||
+        /^z-\[-0*[1-9]\d*\]$/.test(token),
     )
   );
 }
@@ -160,17 +161,18 @@ function fullHeights(
   });
 }
 
-function shorthands(text: string, checks: Checks, version: () => Version) {
+function shorthands(
+  text: string,
+  checks: Checks,
+  version: () => Version,
+  sized: Map<string, number>,
+) {
   const found: Shorthand[] = [];
   const widths = new Map<string, { token: string; variant: string }>();
   const heights = new Map<string, string>();
-  const sized = new Map<string, number>();
   for (const token of tokensOf(text)) {
     const variant = variantOf(token);
     const utility = token.slice(variant.length);
-    if (SIZING.test(utilityOf(token))) {
-      sized.set(variant, (sized.get(variant) ?? 0) + 1);
-    }
     const z = ARBITRARY_Z.exec(utility);
     if (
       z &&
@@ -243,10 +245,17 @@ export const preferShorthand = markupRule(
     const versionOf = () =>
       (version ??= [tailwindVersion(join(root, file))])[0];
     const sites = classSites(functions, (strings, site) => {
+      const sized = new Map<string, number>();
+      for (const token of site.tokens) {
+        if (SIZING.test(utilityOf(token))) {
+          const variant = variantOf(token);
+          sized.set(variant, (sized.get(variant) ?? 0) + 1);
+        }
+      }
       for (const string of strings) {
         for (const { edits, message } of [
           ...(dvh ? fullHeights(string.text, site, versionOf) : []),
-          ...shorthands(string.text, { square, zIndex }, versionOf),
+          ...shorthands(string.text, { square, zIndex }, versionOf, sized),
         ]) {
           report({
             fix: edits ? tokenFix(string, edits) : undefined,

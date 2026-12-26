@@ -21,6 +21,7 @@ import {
   expressionOf,
   classesOn,
   keyOf,
+  styleKey,
   MOTION,
 } from "../lib/elements.ts";
 import { list } from "../lib/options.ts";
@@ -28,7 +29,12 @@ import { sentence } from "../lib/messages.ts";
 import { markupRule } from "../lib/template.ts";
 import { tailwindMajor } from "../lib/tailwind.ts";
 
-import { boxOf, statesOf, toggled } from "../lib/transition-classes.ts";
+import {
+  OWN_PROPERTY,
+  boxOf,
+  statesOf,
+  toggled,
+} from "../lib/transition-classes.ts";
 
 const SIZE = /^(?:\d|\[\d|px$|xs$|sm$|base$|md$|lg$|\d?xl$)/;
 
@@ -74,12 +80,6 @@ const COLORS = new Map<string, [string, RegExp]>([
   ["to", ["--tw-gradient-to", /^$/]],
   ["via", ["--tw-gradient-via", /^$/]],
 ]);
-
-const OWN_PROPERTY: [RegExp, string][] = [
-  [/^scale-/, "scale"],
-  [/^translate-/, "translate"],
-  [/^rotate-(?![xyz]-)/, "rotate"],
-];
 
 const STYLE_GROUPS: [RegExp, string][] = [
   [
@@ -157,13 +157,12 @@ function arbitraryOf(utility: string) {
   return value && property ? { property, value } : null;
 }
 
-function isAll(utility: string) {
+function allTransition(utility: string) {
   const [, listed] = LISTED.exec(utility) ?? [];
-  return (
-    utility === "transition-all" ||
-    (listed?.split(",").some((item) => item.trim() === "all") ?? false) ||
-    arbitraryOf(utility) !== null
-  );
+  return utility === "transition-all" ||
+    (listed?.split(",").some((item) => item.trim() === "all") ?? false)
+    ? true
+    : arbitraryOf(utility);
 }
 
 function changeOf(
@@ -306,16 +305,13 @@ function changedBy(
 }
 
 function arbitraryAdvice(
+  arbitrary: NonNullable<ReturnType<typeof arbitraryOf>>,
   token: string,
   changes: string[],
   style: string[] | null,
   major: number | undefined,
 ) {
   const utility = utilityOf(token);
-  const arbitrary = arbitraryOf(utility);
-  if (!arbitrary) {
-    return NAMED;
-  }
   const { property, value } = arbitrary;
   const at = token.lastIndexOf(utility);
   const write = (properties: string[]) =>
@@ -333,12 +329,6 @@ function arbitraryAdvice(
 
 function capitalized(text: string) {
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
-}
-
-function camelCased(property: string) {
-  return property.replaceAll(/-([a-z])/g, (_, letter: string) =>
-    letter.toUpperCase(),
-  );
 }
 
 const TRANSITION_KEYS = new Map([
@@ -429,14 +419,18 @@ export const noTransitionAll = markupRule(
           style ?? [],
           majorOf(),
         );
+        const writtenKey =
+          key === "transition-property" && property.key
+            ? source.getText(property.key)
+            : key;
         const quote = literal ? source.getText(value).charAt(0) : '"';
         const write = (named: string[]) =>
-          `${key}: ${quote}${rewrite(all, named).join(", ")}${quote}`;
-        const changed = sentence(properties.map(camelCased));
+          `${writtenKey}: ${quote}${rewrite(all, named).join(", ")}${quote}`;
+        const changed = sentence(properties.map(styleKey));
         let advice = `Name what changes in place of all, as in ${
           literal
             ? write(["opacity"])
-            : `${key}: "${shorthand ? "opacity 150ms ease-out" : "opacity"}"`
+            : `${writtenKey}: "${shorthand ? "opacity 150ms ease-out" : "opacity"}"`
         }.`;
         if (style !== null && properties.length > 0) {
           const fix = literal
@@ -448,16 +442,17 @@ export const noTransitionAll = markupRule(
               : `${capitalized(changed)} change here, so write ${fix}.`;
         }
         report({
-          message: `${key}: ${source.getText(value)} transitions every property, so a layout property that changes by accident animates too. ${advice}`,
+          message: `${writtenKey}: ${source.getText(value)} transitions every property, so a layout property that changes by accident animates too. ${advice}`,
           node: value,
         });
       }
     };
     const sites = classSites(functions, (strings, { attribute, tokens }) => {
       const found = strings.flatMap(({ node, text }) =>
-        tokensOf(text)
-          .filter((token) => isAll(utilityOf(token)))
-          .map((token) => ({ node, token })),
+        tokensOf(text).flatMap((token) => {
+          const transition = allTransition(utilityOf(token));
+          return transition ? [{ node, token, transition } as const] : [];
+        }),
       );
       if (found.length === 0) {
         return;
@@ -468,18 +463,15 @@ export const noTransitionAll = markupRule(
         : opening && !MOTION.includes(rootOf(elementOf(opening)) ?? "")
           ? styleOf(expressionOf(attributeOf(opening, "style")))
           : [];
-      for (const { node, token } of found) {
+      for (const { node, token, transition } of found) {
         const box = boxOf(token);
-        const advise = ARBITRARY.test(utilityOf(token))
-          ? arbitraryAdvice
-          : adviceFor;
-        const advice = advise(
-          token,
-          changesOf(tokens, toggled(strings), box),
-          // The other box inherits from this style, so the rule cannot tell what it changes there.
-          box && style?.length ? null : style,
-          majorOf(),
-        );
+        const changes = changesOf(tokens, toggled(strings), box);
+        // The other box inherits from this style, so the rule cannot tell what it changes there.
+        const ownStyle = box && style?.length ? null : style;
+        const advice =
+          transition === true
+            ? adviceFor(token, changes, ownStyle, majorOf())
+            : arbitraryAdvice(transition, token, changes, ownStyle, majorOf());
         report({
           message: `${token} transitions every property, so a layout property that changes by accident animates too. ${advice}`,
           node,

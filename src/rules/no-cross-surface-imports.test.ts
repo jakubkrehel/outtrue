@@ -188,3 +188,16 @@ test("stays quiet when the primitives folder does not exist", () => {
     "billing imports from checkout. A component two parts of the product use belongs to the design system. Move it to src/components/ui, or pass it in through props.",
   ]);
 });
+
+test("checks an actual surface index unless a sibling module takes precedence", () => {
+  const file = "src/components/article/layout.tsx";
+  expect(
+    lint("no-cross-surface-imports", {
+      [file]:
+        'import { Billing } from "@/components/billing"; import { Card } from "@/components/card"; import { Missing } from "@/components/missing";',
+      "src/components/billing/index.ts": "export const Billing = 1;",
+      "src/components/card/index.ts": "export const Card = 1;",
+      "src/components/card.ts": "export const Card = 2;",
+    })[file],
+  ).toStrictEqual([expect.stringContaining("article imports from billing")]);
+});

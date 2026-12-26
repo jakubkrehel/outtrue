@@ -157,3 +157,12 @@ test("a child cannot undo aria-hidden on its ancestor", () => {
     hides("<section>", "<a>"),
   ]);
 });
+
+test("nullish media controls do not make media focusable", () => {
+  const result = lint(rule, {
+    [path]: page(
+      "<div aria-hidden><video controls={null} /><audio controls={undefined} /></div>",
+    ),
+  });
+  expect(result[path]).toStrictEqual([]);
+});

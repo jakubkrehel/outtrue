@@ -3,6 +3,7 @@ import { join, posix } from "node:path";
 
 import { nameOf, type Node, type Visitor } from "./ast.ts";
 import { type Alias, aliased, isUnder } from "./paths.ts";
+import { scriptStatements } from "./template.ts";
 
 export function sourceOf(node: Node) {
   const source = node.source?.value;
@@ -115,6 +116,14 @@ export function isFrom(source: string, packages: string[]) {
     (name) =>
       source === name ||
       source.startsWith(name.endsWith("/") ? name : `${name}/`),
+  );
+}
+
+export function importsFrom(program: Node, packages: string[]) {
+  return scriptStatements(program).some(
+    (statement) =>
+      statement.type === "ImportDeclaration" &&
+      isFrom(sourceOf(statement) ?? "", packages),
   );
 }
 

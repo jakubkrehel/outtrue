@@ -23,7 +23,15 @@ export const noDeprecated = markupRule(
       const inner = innerRange(source, from);
       report({
         fix: inner
-          ? (fixer) => fixer.replaceTextRange([...inner], replacement)
+          ? (fixer) => {
+              const [start, end] = inner;
+              return /['"\\\r\n]/.test(replacement)
+                ? fixer.replaceTextRange(
+                    [start - 1, end + 1],
+                    JSON.stringify(replacement),
+                  )
+                : fixer.replaceTextRange([...inner], replacement);
+            }
           : undefined,
         message: `${from} is deprecated. Import from ${replacement}.`,
         node: source,

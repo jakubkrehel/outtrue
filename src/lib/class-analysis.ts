@@ -44,7 +44,7 @@ function isApart(quasis: string[], index: number) {
   );
 }
 
-export interface ClassAnalysis {
+interface ClassAnalysis {
   strings: ClassString[];
   unknown: Node[];
 }

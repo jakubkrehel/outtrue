@@ -3,6 +3,7 @@ import {
   type Fixer,
   innerRange,
   nameOf,
+  CALLBACKS,
   type Node,
   valueNode,
 } from "./ast.ts";
@@ -25,8 +26,6 @@ const PASSED = new Set([
   "TSNonNullExpression",
   "TSSatisfiesExpression",
 ]);
-
-const CALLBACKS = new Set(["ArrowFunctionExpression", "FunctionExpression"]);
 
 export function layoutParent(opening: Node) {
   let child = opening.parent;
@@ -59,7 +58,7 @@ export function unvaried(tokens: string[]) {
 const DISPLAY =
   /^(?:block|inline|inline-block|flex|inline-flex|grid|inline-grid|table|inline-table|table-[a-z-]+|contents|hidden|flow-root|list-item)$/;
 
-const DISPLAYED =
+export const DISPLAYED =
   /^(?:block|contents|flow-root|list-item|(?:inline-)?(?:flex|grid|table)|inline(?:-block)?|table-(?:caption|cell|column(?:-group)?|row(?:-group)?|(?:footer|header)-group)|\[display:.+\])$/;
 
 const VISIBLE = /^(?:visible|\[visibility:.+\])$/;
@@ -145,7 +144,7 @@ export function lays(display: string) {
   return isFlex(display) || display === "grid" || display === "inline-grid";
 }
 
-const COLUMN = /^flex-col(?:-reverse)?$/;
+export const COLUMN = /^flex-col(?:-reverse)?$/;
 
 const ROW = /^flex-row(?:-reverse)?$/;
 
@@ -215,3 +214,7 @@ export function addClass(
   return (fixer: Fixer) =>
     fixer.replaceTextRange([at, at], kept ? ` ${added}` : added);
 }
+
+export const CHILDREN = /^(?:\*{1,2}|\[&.+\])$/;
+
+export const DESCENDANTS = /^(?:\*\*|\[&_.+\])$/;

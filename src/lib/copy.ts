@@ -9,15 +9,10 @@ import {
   valueNode,
   type Visitor,
 } from "./ast.ts";
-import {
-  classAttribute,
-  classStrings,
-  constantsOf,
-  tokensOf,
-  utilityOf,
-} from "./classes.ts";
+import { utilityOf } from "./classes.ts";
 import { type Source } from "./directives.ts";
-import { expressionOf, keyOf } from "./elements.ts";
+import { attributeOf, expressionOf, keyOf } from "./elements.ts";
+import { visibleTokens } from "./visible-tokens.ts";
 
 export const COPY_ATTRIBUTES = [
   "alt",
@@ -136,6 +131,7 @@ export function written(node: Node, source: Source["sourceCode"]) {
     after = 2;
   }
   return {
+    delimiter: node.type === "TemplateElement" ? "`" : raw.slice(0, before),
     range: [start + before, end - after] as [number, number],
     text: raw.slice(before, raw.length - after),
   };
@@ -147,20 +143,21 @@ function isCodeElement(opening: Node, skip: string[]) {
     name.split(/[.:]|(?=[A-Z])/).map((word) => word.toLowerCase()),
   );
   return (
+    attributeOf(opening, "classList") !== undefined ||
     skip.some((entry) => entry === name || words.has(entry.toLowerCase())) ||
-    classStrings(valueNode(classAttribute(opening)), constantsOf(opening))
-      .flatMap(({ text }) => tokensOf(text))
-      .some((token) => utilityOf(token) === "whitespace-pre")
+    visibleTokens(opening).some(
+      (token) => utilityOf(token) === "whitespace-pre",
+    )
   );
 }
 
 export function copySites(
   {
-    attributes = [],
-    calls = TOAST_CALLS,
+    attributes,
+    calls,
     skip,
-  }: { attributes?: string[]; calls?: string[]; skip: string[] },
-  check: (node: Node, text: string, toast: boolean) => void,
+  }: { attributes: string[]; calls: string[]; skip: string[] },
+  check: (node: Node, toast: boolean) => void,
 ): Visitor {
   const code = new WeakMap<Node, boolean>();
   const isCode = (opening: Node) => {
@@ -187,7 +184,7 @@ export function copySites(
   const visit = (node: Node, toast = false) => {
     const text = copyText(node);
     if (typeof text === "string" && (toast || !isQuoted(node))) {
-      check(node, text, toast);
+      check(node, toast);
     }
   };
   return {

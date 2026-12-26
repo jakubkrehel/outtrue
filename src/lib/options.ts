@@ -8,7 +8,7 @@ export interface Schema {
   type?: "array" | "boolean" | "number" | "object" | "string";
 }
 
-export interface Option<Value> {
+interface Option<Value> {
   fallback: Value;
   home?: string;
   schema: Schema;
@@ -52,19 +52,6 @@ export function folders(home: string): Option<string[]> {
   };
 }
 
-function fitsObject(value: object, schema: Schema) {
-  const { additionalProperties, properties = {}, required = [] } = schema;
-  return (
-    required.every((key) => Object.hasOwn(value, key)) &&
-    Object.entries(value).every(([key, held]) => {
-      const each = Object.hasOwn(properties, key)
-        ? properties[key]
-        : additionalProperties;
-      return each === undefined || (each !== false && fits(held, each));
-    })
-  );
-}
-
 export function fits(value: unknown, schema: Schema): boolean {
   if (schema.anyOf) {
     return schema.anyOf.some((each) => fits(value, each));
@@ -82,17 +69,11 @@ export function fits(value: unknown, schema: Schema): boolean {
         typeof value === "object" &&
         value !== null &&
         !Array.isArray(value) &&
-        fitsObject(value, schema)
+        Object.values(value).every((item) => typeof item === "string")
       );
-    }
-    case undefined: {
-      return true;
     }
     default: {
-      return (
-        typeof value === schema.type &&
-        (schema.enum === undefined || schema.enum.includes(String(value)))
-      );
+      return typeof value === schema.type;
     }
   }
 }
@@ -101,15 +82,9 @@ export function described(schema: Schema): string {
   if (schema.anyOf) {
     return schema.anyOf.map(described).join(" or ");
   }
-  if (schema.enum) {
-    return `one of ${schema.enum.map((each) => JSON.stringify(each)).join(", ")}`;
-  }
   switch (schema.type) {
     case "array": {
       return schema.items?.type === "string" ? "a list of strings" : "a list";
-    }
-    case "boolean": {
-      return "true or false";
     }
     case "number": {
       return "a number";

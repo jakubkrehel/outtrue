@@ -7,14 +7,13 @@ import {
   componentKey,
   EXPORTS_COMPONENT,
   ICON_FOLDER,
+  JSX_FILE,
   isUnder,
   primitiveFiles,
   sameFramework,
   TEST_FILE,
 } from "../lib/paths.ts";
 import { ratcheted } from "../lib/ratchet.ts";
-
-const COMPONENT_FILE = /\.[jt]sx$/;
 
 const ROUTE_FILE =
   /(?:^|\/)app\/(?:.*\/)?(?:apple-icon|default|error|forbidden|global-error|icon|layout|loading|not-found|opengraph-image|page|template|twitter-image|unauthorized)\.[jt]sx$/;
@@ -69,7 +68,7 @@ export const noDuplicatePrimitives = ratcheted(
     report,
   }): Visitor => {
     if (
-      !COMPONENT_FILE.test(file) ||
+      !JSX_FILE.test(file) ||
       isTest ||
       ROUTE_FILE.test(file) ||
       isUnder(file, primitives)
@@ -77,7 +76,7 @@ export const noDuplicatePrimitives = ratcheted(
       return {};
     }
     const isComponent = (candidate: string) =>
-      COMPONENT_FILE.test(candidate) ||
+      JSX_FILE.test(candidate) ||
       EXPORTS_COMPONENT.test(readFresh(join(cwd, candidate)) ?? "");
     const key = componentKey(file);
     const primitive = primitivesNamed(primitiveFiles(cwd, primitives))

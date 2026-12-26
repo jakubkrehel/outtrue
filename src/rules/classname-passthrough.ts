@@ -2,6 +2,7 @@ import {
   CLASS_ATTRIBUTES,
   FUNCTIONS,
   nameOf,
+  stringOf,
   type Node,
   unwrapped,
   valueNode,
@@ -128,6 +129,12 @@ export const classNamePassthrough = ratcheted(
         }
         for (const frame of open) {
           frame.seen.add(name);
+        }
+      },
+      MemberExpression(node: Node) {
+        const key = node.computed && stringOf(node.property);
+        if (key && CLASS_ATTRIBUTES.has(key)) {
+          for (const frame of open) frame.seen.add(key);
         }
       },
       JSXElement: renders,

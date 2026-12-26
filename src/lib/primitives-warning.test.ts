@@ -20,6 +20,18 @@ test("says so when the primitives folder it was given does not exist", () => {
   );
 });
 
+test("warns about a missing folder while checking an existing sibling", () => {
+  const result = lintBare("layout-only-classname", {
+    files,
+    folders: ["src/components/ui"],
+    settings: { primitives: ["src/componets/ui", "src/components/ui"] },
+  });
+  const messages = result["src/app/page.tsx"]?.join("\n");
+  expect(messages).toContain("src/componets/ui, which does not exist");
+  expect(messages).not.toContain("report nothing");
+  expect(messages).toContain("bg-red-500 restyles the component");
+});
+
 test("activates primitive checks only when the default folder exists", () => {
   const page = "src/app/page.tsx";
   const fixture = {
@@ -64,7 +76,10 @@ test("leaves a package prefix alone", () => {
 });
 
 test("stays quiet for a rule that does not read primitives", () => {
-  const result = lintBare("no-important", { files });
+  const result = lintBare("no-important", {
+    files,
+    settings: { primitives: "src/componets/ui" },
+  });
 
   expect(result["src/app/page.tsx"]).toHaveLength(0);
 });
@@ -129,7 +144,7 @@ test("says so when the alias points into a src folder the project does not have"
   });
 
   expect(Object.values(result).flat()).toStrictEqual([
-    'primitives is set to src/components/ui, which does not exist, so the rules that check primitives report nothing. Point it at the folder that holds yours. @/ is read as src/, which does not exist either. When the code sits at the root, set settings["outtrue"].alias to { "@/": "" }.',
+    'primitives is set to src/components/ui, which does not exist. Point it at the folder that holds your primitives. @/ is read as src/, which does not exist either. When the code sits at the root, set settings["outtrue"].alias to { "@/": "" }.',
   ]);
 });
 

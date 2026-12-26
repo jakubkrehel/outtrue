@@ -6,6 +6,7 @@ import {
   rootOf,
 } from "./ast.ts";
 
+import { isShadowed } from "./bindings.ts";
 import { type Shape } from "./options.ts";
 import { ratcheted, type RuleCreator } from "./ratchet.ts";
 
@@ -50,7 +51,11 @@ function definitions(node: Node) {
 // v-for and slot bindings on the elements that introduce them.
 export function importedRoot(node: Node | undefined): string | null {
   if (!node) return null;
-  if (node.type === "SvelteMemberExpressionName")
+  if (node.type === "JSXIdentifier" && isShadowed(node)) return null;
+  if (
+    node.type === "SvelteMemberExpressionName" ||
+    node.type === "JSXMemberExpression"
+  )
     return importedRoot(node.object);
   const name = rootOf(node);
   if (node.type === "VElement") {

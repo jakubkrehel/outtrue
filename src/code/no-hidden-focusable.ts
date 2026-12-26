@@ -16,11 +16,11 @@ import {
   isHost,
   isOn,
   MOTION,
-  styleSets,
+  overridesVisibility,
   textOf,
   writtenClasses,
 } from "../lib/elements.ts";
-import { tabIndexOf } from "../lib/focus.ts";
+import { DISABLEABLE, ALWAYS_FOCUSABLE, tabIndexOf } from "../lib/focus.ts";
 import { list } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 import { packageVersion } from "../lib/tailwind.ts";
@@ -39,20 +39,8 @@ const FOCUSABLES = [
   "Toggle",
 ];
 
-const ALWAYS_FOCUSABLE = new Set([
-  "button",
-  "iframe",
-  "select",
-  "summary",
-  "textarea",
-]);
-
 const PORTALED =
   /Portal|Positioner|Popup|Backdrop|Overlay|Dialog|Modal|Drawer|Sheet|Popover|Tooltip|HoverCard|Toast|(?:Menu|Select|Combobox|Listbox)\.?(?:Content|Items|Options)$/;
-
-const DISPLAY = new Set(["display", "visibility"]);
-
-const DISABLEABLE = new Set(["button", "input", "select", "textarea"]);
 
 function isEditable(opening: Node) {
   const attribute =
@@ -126,7 +114,7 @@ function isUnrendered(opening: Node, functions: string[]) {
     tokens === null ||
     isOn(attributeOf(opening, "inert")) ||
     isOn(attributeOf(opening, "hidden")) ||
-    styleSets(opening, DISPLAY) ||
+    overridesVisibility(opening) ||
     (hostTag(opening) === "dialog" && !isOn(attributeOf(opening, "open"))) ||
     tokens.some(
       (token) =>

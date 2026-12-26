@@ -9,7 +9,7 @@ import {
 
 type Role = "nested" | "property" | "rest" | "whole";
 
-export interface Binding {
+interface Binding {
   declarator?: Node;
   index?: number;
   init?: Node | undefined;

@@ -120,6 +120,16 @@ export const completeComposition = markupRule(
       return {};
     }
     const open: Composition[] = [];
+    function* active() {
+      const seen = new Set<string>();
+      for (let index = open.length - 1; index >= 0; index--) {
+        const composition = open[index];
+        if (composition && !seen.has(composition.name)) {
+          seen.add(composition.name);
+          yield composition;
+        }
+      }
+    }
     const { collect, sources } = importedFrom(primitives, file, alias);
     const imported = new Map<string, string>();
     const nameIn = (opening: Node | undefined) => {
@@ -141,7 +151,7 @@ export const completeComposition = markupRule(
       JSXElement(node: Node) {
         const opening = openingOf(node);
         const name = nameIn(opening);
-        for (const composition of open) {
+        for (const composition of active()) {
           if (isContentOutlet(node, name)) {
             composition.opaque = true;
           }
@@ -196,10 +206,10 @@ export const completeComposition = markupRule(
         });
       },
       TemplateContent() {
-        for (const composition of open) composition.opaque = true;
+        for (const composition of active()) composition.opaque = true;
       },
       JSXExpressionContainer(node: Node) {
-        for (const composition of open) {
+        for (const composition of active()) {
           if (
             isChildrenExpression(node.expression) ||
             (node.parent === composition.node &&
@@ -210,7 +220,7 @@ export const completeComposition = markupRule(
         }
       },
       JSXFragment(node: Node) {
-        for (const composition of open) {
+        for (const composition of active()) {
           if (node.parent === composition.node && couldRenderPart(node)) {
             composition.opaque = true;
           }

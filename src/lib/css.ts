@@ -1,19 +1,19 @@
 import type { Project } from "./paths.ts";
 import { projectSheets } from "./theme.ts";
 
-export interface Declaration {
+interface Declaration {
   context: readonly string[];
   property: string;
   value: string;
 }
 
-export interface Statement {
+interface Statement {
   context: readonly string[];
   name: string;
   prelude: string;
 }
 
-export interface Walked {
+interface Walked {
   declarations: Declaration[];
   statements: Statement[];
 }
@@ -90,7 +90,7 @@ export function walk(css: string): Walked {
   return walked;
 }
 
-export function splitTop(text: string, separator = ",") {
+export function splitTop(text: string) {
   const parts: string[] = [];
   let depth = 0;
   let start = 0;
@@ -100,7 +100,7 @@ export function splitTop(text: string, separator = ",") {
       depth++;
     } else if (character === ")" || character === "]") {
       depth--;
-    } else if (character === separator && depth === 0) {
+    } else if (character === "," && depth === 0) {
       parts.push(text.slice(start, index).trim());
       start = index + 1;
     }
@@ -138,7 +138,7 @@ function names(atom: string, scheme: "dark" | "light") {
   ).test(atom);
 }
 
-export function switchesOf(selector: string) {
+function switchesOf(selector: string) {
   return atomsOf(selector.replaceAll(NEGATION, ""));
 }
 
@@ -173,7 +173,7 @@ function selectorKind(selectorList: string, dark: readonly string[]) {
   return { kind, switches: [...switches] };
 }
 
-export interface Placement {
+interface Placement {
   conditional: boolean;
   dark: boolean;
   media: boolean;
@@ -214,7 +214,7 @@ function mediaOf(query: string) {
   return { conditional: rest !== "", dark };
 }
 
-export function placementOf(
+function placementOf(
   context: readonly string[],
   variant: Switch | null,
 ): Placement | null {

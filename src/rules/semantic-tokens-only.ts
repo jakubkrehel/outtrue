@@ -1,38 +1,42 @@
+import { join } from "node:path";
+
 import { type Node, type Visitor } from "../lib/ast.ts";
 import {
   classSites,
   COLOR_ROOTS,
-  PALETTE,
+  paletteScales,
   tokenFix,
   tokensOf,
   utilityOf,
   variantOf,
 } from "../lib/classes.ts";
-import { isFrom, STATIC_RENDERERS } from "../lib/imports.ts";
+import { importsFrom, STATIC_RENDERERS } from "../lib/imports.ts";
 import { folders, list, map } from "../lib/options.ts";
 import { isUnder } from "../lib/paths.ts";
+import { tailwindVersion } from "../lib/tailwind.ts";
 import { markupRule } from "../lib/template.ts";
 
-const MODIFIED = /^([^/]*)(.*)$/;
+const RAW = new RegExp(`^(?:${COLOR_ROOTS})-(.+?)-\\d{1,4}(?:/.+)?$`);
 
 export const semanticTokensOnly = markupRule(
   {
     exempt: list(STATIC_RENDERERS),
     functions: list(),
     primitives: folders("design-system"),
-    scales: list(PALETTE),
+    scales: list(),
     suggest: map({}),
   },
   ({
     file,
     options: { exempt, functions, primitives, scales, suggest },
+    project,
     report,
   }): Visitor => {
     if (isUnder(file, primitives)) {
       return {};
     }
-    const raw = new RegExp(
-      `^(?:${COLOR_ROOTS})-(?:${scales.join("|")})-\\d{1,4}(?:/.+)?$`,
+    const palette = new Set(
+      scales ?? paletteScales(tailwindVersion(join(project.root, file))),
     );
     let exempted = false;
     const sites = classSites(functions, (strings) => {
@@ -43,10 +47,11 @@ export const semanticTokensOnly = markupRule(
         const { node } = string;
         for (const token of tokensOf(string.text)) {
           const utility = utilityOf(token);
-          if (!raw.test(utility)) {
+          const scale = RAW.exec(utility)?.[1];
+          if (!scale || !palette.has(scale)) {
             continue;
           }
-          const [, name = ""] = MODIFIED.exec(utility) ?? [];
+          const name = utility.replace(/\/.*/, "");
           const replacement = suggest[name];
           const variant = variantOf(token);
           const suggested =
@@ -66,10 +71,8 @@ export const semanticTokensOnly = markupRule(
     });
     return {
       ...sites,
-      ImportDeclaration(node: Node) {
-        if (isFrom(String(node.source?.value), exempt)) {
-          exempted = true;
-        }
+      Program(program: Node) {
+        exempted = importsFrom(program, exempt);
       },
     };
   },

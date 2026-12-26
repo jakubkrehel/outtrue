@@ -1,8 +1,8 @@
 import { readdirSync, statSync } from "node:fs";
-import { dirname, join, relative, sep } from "node:path";
+import { dirname, join, sep } from "node:path";
 
 import { readFresh } from "./files.ts";
-import { aliased, type Project } from "./paths.ts";
+import { aliased, pathFrom, type Project } from "./paths.ts";
 
 const COMMENT = /\/\*[\s\S]*?\*\//g;
 
@@ -186,37 +186,51 @@ function stylesheets(paths: string[], project: Project) {
   return { sheets: [...sheets.values()], unresolved };
 }
 
-function entriesIn(folder: string) {
+const listed = new Map<
+  string,
+  { files: string[]; directories: Map<string, bigint> }
+>();
+
+function discover(root: string) {
+  const known = listed.get(root);
   try {
-    return readdirSync(folder, { withFileTypes: true });
+    if (
+      known &&
+      [...known.directories].every(
+        ([path, changed]) =>
+          statSync(path, { bigint: true, throwIfNoEntry: false })?.ctimeNs ===
+          changed,
+      )
+    ) {
+      return known.files;
+    }
+    const files: string[] = [];
+    const directories = new Map<string, bigint>();
+    const folders = [root];
+    while (folders.length > 0) {
+      if (directories.size >= FOLDERS) return null;
+      const folder = folders.pop() ?? root;
+      directories.set(folder, statSync(folder, { bigint: true }).ctimeNs);
+      for (const entry of readdirSync(folder, { withFileTypes: true })) {
+        const path = join(folder, entry.name);
+        if (entry.isDirectory() && !SKIPPED.test(entry.name)) {
+          folders.push(path);
+        } else if (entry.isFile() && STYLESHEET.test(entry.name)) {
+          files.push(path);
+        }
+      }
+    }
+    files.sort();
+    listed.set(root, { files, directories });
+    return files;
   } catch {
-    return [];
+    // An unreadable directory can hide the entry that defines the spacing scale.
+    return null;
   }
 }
 
-const listed = new Map<string, string[]>();
-
 export function styleFiles(root: string) {
-  const known = listed.get(root);
-  if (known) {
-    return known;
-  }
-  const files: string[] = [];
-  const folders = [root];
-  for (let budget = FOLDERS; folders.length > 0 && budget > 0; budget--) {
-    const folder = folders.pop() ?? root;
-    for (const entry of entriesIn(folder)) {
-      const path = join(folder, entry.name);
-      if (entry.isDirectory() && !SKIPPED.test(entry.name)) {
-        folders.push(path);
-      } else if (entry.isFile() && STYLESHEET.test(entry.name)) {
-        files.push(path);
-      }
-    }
-  }
-  const found = folders.length > 0 ? [] : files.toSorted();
-  listed.set(root, found);
-  return found;
+  return discover(root) ?? [];
 }
 
 export function projectSheets(project: Project) {
@@ -225,16 +239,18 @@ export function projectSheets(project: Project) {
 
 const discovered = new Map<
   string,
-  { entries: string[]; texts: (string | null)[] }
+  { entries: string[]; files: string[]; texts: (string | null)[] }
 >();
 
 function entriesOf(project: Project) {
-  const files = styleFiles(project.root);
+  const files = discover(project.root);
+  if (!files) return null;
   const texts = files.map(readFresh);
   const key = `${project.root}\n${JSON.stringify(project.alias)}`;
   const known = discovered.get(key);
   if (
-    known?.texts.length === texts.length &&
+    known?.files === files &&
+    known.texts.length === texts.length &&
     known.texts.every((text, index) => text === texts[index])
   ) {
     return known.entries;
@@ -267,7 +283,7 @@ function entriesOf(project: Project) {
   const entries = files.filter(
     (file) => !imported.has(file) && reaches(file, new Set()),
   );
-  discovered.set(key, { entries, texts });
+  discovered.set(key, { entries, files, texts });
   return entries;
 }
 
@@ -283,6 +299,7 @@ function shared(entry: string, file: string) {
 
 function defaultSheets(project: Project, file: string | undefined) {
   const found = entriesOf(project);
+  if (!found) return null;
   const linted = file === undefined ? undefined : join(project.root, file);
   const holding = found.filter(
     (entry) =>
@@ -314,10 +331,10 @@ function sheetPaths(
 export function themeFiles(
   project: Project,
   files: string[] | undefined,
-  file?: string,
+  file: string,
 ) {
-  return sheetPaths(project, files, file).map((path) =>
-    relative(project.root, path).split(sep).join("/"),
+  return (sheetPaths(project, files, file) ?? []).map((path) =>
+    pathFrom(project.root, path),
   );
 }
 
@@ -335,6 +352,7 @@ export function themed<Setting extends boolean | number, Value>(
     file?: string,
   ) => {
     const paths = sheetPaths(project, files, file);
+    if (!paths) return derive([], setting, [project.root]);
     const { sheets, unresolved } = stylesheets(paths, project);
     const key = [setting, ...paths].join("\n");
     const known = derived.get(key);

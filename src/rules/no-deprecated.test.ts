@@ -104,3 +104,11 @@ test("only deprecates names the project mapped itself", () => {
     fixed("no-deprecated", code, { imports: { constructor: "builder" } }),
   ).toBe(code.replace("constructor", "builder"));
 });
+
+test("quotes replacement paths with apostrophes, quotes and backslashes", () => {
+  const path = `./Baker's/"Card"\\item`;
+  const code = `import Card from './old'; export { Name } from "./old"; const lazy = import('./old');`;
+  expect(fixed("no-deprecated", code, { imports: { "./old": path } })).toBe(
+    code.replaceAll(/['"]\.\/old['"]/g, JSON.stringify(path)),
+  );
+});

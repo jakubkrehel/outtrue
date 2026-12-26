@@ -1,11 +1,8 @@
 import { expect, test } from "vitest";
 
-import { lint } from "../rules/rule.test-utils.ts";
+import { lint, page } from "../rules/rule.test-utils.ts";
 
 const rule = "outtrue/aria-label-needs-role";
-
-const page = (body: string) =>
-  `export default function Fixture(props: { className?: string }) {\n  return (\n    <section>\n      ${body}\n    </section>\n  );\n}\n`;
 
 const unnamed = (name: string, element: string, fix: string) =>
   `${name} on a <${element}> with no role is not announced, since a generic element takes no name. ${fix}`;
@@ -183,4 +180,18 @@ test("reads a name written as an entity for a space as empty in both linters", (
   });
 
   expect(result["src/app/page.tsx"]).toHaveLength(0);
+});
+
+test("reads the first role token and leaves potentially scrollable labels alone", () => {
+  const path = "src/app/page.tsx";
+  const code = page(`
+    <div role=" button "><span aria-label="Save">S</span></div>
+    <div role="button link"><span aria-label="Open">O</span></div>
+    <div role="group button"><span aria-label="Close">C</span></div>
+    <div aria-label="Settings" classList={{"overflow-auto": true}} />
+    <div aria-label="Settings" className={cx(cx("overflow-auto"))} />
+  `);
+  expect(lint(rule, { [path]: code }, {}, { functions: ["cx"] })[path]).toEqual(
+    [expect.stringContaining('text "C"')],
+  );
 });

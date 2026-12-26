@@ -12,6 +12,7 @@ import {
   stringOf,
   valueNode,
 } from "./ast.ts";
+import { bindingOf } from "./bindings.ts";
 import { analyzeClasses } from "./class-analysis.ts";
 import { classAttributes } from "./class-inputs.ts";
 import { tokensOf } from "./classes.ts";
@@ -38,6 +39,14 @@ export function expressionOf(attribute: Node | undefined) {
 
 export { keyOf } from "./ast.ts";
 
+export function importedTag(opening: Node) {
+  let root = elementOf(opening);
+  while (root?.type === "JSXMemberExpression") root = root.object;
+  if (root?.type === "JSXIdentifier" && bindingOf(root)?.kind !== "import")
+    return null;
+  return rootOf(root);
+}
+
 export function tagOf(opening: Node) {
   const element = elementOf(opening);
   const name = element?.rawName ?? nameOf(element);
@@ -51,8 +60,8 @@ export function isHost(opening: Node, roots: string[]) {
     : roots.includes(rootOf(element) ?? "");
 }
 
-export function hostTag(opening: Node, roots: string[] = MOTION) {
-  const property = isHost(opening, roots)
+export function hostTag(opening: Node) {
+  const property = isHost(opening, MOTION)
     ? nameOf(elementOf(opening)?.property)
     : null;
   return (
@@ -84,7 +93,7 @@ export function writtenClasses(opening: Node, functions?: string[]) {
   return readClasses(opening, functions, false);
 }
 
-export function certainClasses(opening: Node, functions?: string[]) {
+export function certainClasses(opening: Node, functions: string[]) {
   return readClasses(opening, functions, true);
 }
 
@@ -117,11 +126,13 @@ export function textOf(attribute: Node | undefined) {
 }
 
 export function isOn(attribute: Node | undefined) {
+  if (!attribute) return false;
   const held = expressionOf(attribute);
-  return (
-    attribute !== undefined &&
-    !(held?.type === "Literal" && held.value === false)
-  );
+  if (held?.type === "Literal")
+    return held.value !== false && held.value !== null;
+  if (held?.type === "Identifier" && held.name === "undefined")
+    return bindingOf(held) !== null;
+  return true;
 }
 
 const PASSED = new Set([
@@ -184,7 +195,7 @@ export function styleSets(opening: Node, properties: ReadonlySet<string>) {
   );
 }
 
-const VISIBILITY = new Set(["display", "visibility"]);
+export const VISIBILITY = new Set(["display", "visibility"]);
 
 export function overridesVisibility(opening: Node) {
   return styleSets(opening, VISIBILITY);
@@ -246,3 +257,5 @@ export const NAMING = ["aria-label", "aria-labelledby", "title"];
 export function isNamed(opening: Node) {
   return NAMING.some((name) => attributeOf(opening, name));
 }
+
+export const LIVE_ROLES = new Set(["alert", "log", "status"]);
