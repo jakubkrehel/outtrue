@@ -6,6 +6,7 @@ import {
   type Report,
   type Visitor,
 } from "../lib/ast.ts";
+import { isShadowed } from "../lib/bindings.ts";
 import { CLASS_FUNCTIONS, classAttribute, utilityOf } from "../lib/classes.ts";
 import {
   describe,
@@ -39,11 +40,16 @@ export const antialiasedOnRoot = ratcheted(
     const found: Report[] = [];
     let compared = false;
     return {
-      ImportDeclaration(node: Node) {
-        const named = ROOT_COMPONENTS[sourceOf(node) ?? ""] ?? [];
-        for (const specifier of node.specifiers ?? []) {
-          if (named.includes(nameOf(specifier.imported) ?? "")) {
-            roots.add(nameOf(specifier.local) ?? "");
+      Program(program: Node) {
+        for (const node of program.body ?? []) {
+          if (node.type !== "ImportDeclaration") continue;
+          const source = sourceOf(node) ?? "";
+          if (!Object.hasOwn(ROOT_COMPONENTS, source)) continue;
+          const named = ROOT_COMPONENTS[source] ?? [];
+          for (const specifier of node.specifiers ?? []) {
+            if (named.includes(nameOf(specifier.imported) ?? "")) {
+              roots.add(nameOf(specifier.local) ?? "");
+            }
           }
         }
       },
@@ -52,7 +58,8 @@ export const antialiasedOnRoot = ratcheted(
         const token = classes.find(
           (candidate) => utilityOf(candidate) === "antialiased",
         );
-        const name = elementName(elementOf(node));
+        const element = elementOf(node);
+        const name = elementName(element);
         const holder = node.parent?.parent?.openingElement;
         compared ||= classes.some(
           (candidate) => utilityOf(candidate) === "subpixel-antialiased",
@@ -61,7 +68,7 @@ export const antialiasedOnRoot = ratcheted(
           token &&
           name &&
           !ROOTS.has(tagOf(node) ?? "") &&
-          !roots.has(name) &&
+          (!roots.has(name) || (element && isShadowed(element))) &&
           !(holder && tagOf(holder) === "html")
         ) {
           found.push({

@@ -70,3 +70,23 @@ test("leaves a variant that styles the component by what holds it", () => {
     "[.dark_&_svg]:size-4 on <Kbd> styles the inside of the component from outside. Add a prop or a variant in @/design-system/components/kbd.",
   ]);
 });
+
+test("distinguishes spaces before sibling and child combinators", () => {
+  const file = "src/page.tsx";
+  expect(
+    lint("no-reach-in-selectors", {
+      [file]:
+        'import Button from "@/design-system/components/button"; const view=<Button className="[&_+_p]:mt-2 [&_~_p]:mt-2 [&_>_p]:mt-2"/>;',
+    })[file],
+  ).toStrictEqual([expect.stringContaining("[&_>_p]:mt-2")]);
+});
+
+test("leaves a local button that shadows the import", () => {
+  const file = "src/page.tsx";
+  expect(
+    lint("no-reach-in-selectors", {
+      [file]:
+        'import Button from "@/design-system/components/button"; function Widget(Button){return <Button className="[&_svg]:size-4"/>;}',
+    })[file],
+  ).toStrictEqual([]);
+});

@@ -1,7 +1,7 @@
 import { compile } from "tailwindcss";
 import { expect, test } from "vitest";
 
-import { fixed, lint } from "./rule.test-utils.ts";
+import { fixed, lint, classPage as page } from "./rule.test-utils.ts";
 
 test("reports hardcoded lengths and colors", () => {
   const result = lint("no-raw-values", {
@@ -281,9 +281,6 @@ test("skips a test or a story, which may render without the stylesheet", () => {
 const TAILWIND_4 = JSON.stringify({
   devDependencies: { tailwindcss: "^4.2.0" },
 });
-
-const page = (classes: string) =>
-  `export default function Fixture() {\n  return <div className="${classes}" />;\n}\n`;
 
 test("names the fraction or viewport step for an exact percentage or a full dynamic viewport", () => {
   const code = page(

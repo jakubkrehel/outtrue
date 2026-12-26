@@ -1,4 +1,6 @@
 import { join } from "node:path";
+
+import { isAriaHidden } from "../lib/accessibility.ts";
 import {
   attributeName,
   cookedOf,
@@ -29,16 +31,15 @@ import {
   NAMING,
   tagOf,
   textOf,
+  writtenText,
 } from "../lib/elements.ts";
+import { DISPLAYED as DISPLAY } from "../lib/flex.ts";
 import { importedFrom } from "../lib/imports.ts";
 import { list, string } from "../lib/options.ts";
-import { importedRoot, markupRule } from "../lib/template.ts";
 import { tailwindVersion } from "../lib/tailwind.ts";
+import { importedRoot, markupRule } from "../lib/template.ts";
 
 const INTERACTIVE = new Set(["a", "button", "summary"]);
-
-const DISPLAY =
-  /^(?:block|contents|flow-root|list-item|(?:inline-)?(?:flex|grid|table)|inline(?:-block)?|table-(?:caption|cell|column(?:-group)?|row(?:-group)?|(?:footer|header)-group)|\[display:.+\])$/;
 
 const SIZES = ["xs", "sm", "md", "lg", "xl"];
 
@@ -206,30 +207,24 @@ function plain(name: string) {
   return name.replaceAll("-", "").toLowerCase();
 }
 
-function isHidden(opening: Node) {
-  const hidden = attributeOf(opening, "aria-hidden");
-  const value = expressionOf(hidden);
-  const exposed =
-    (value?.type === "Literal" && value.value === false) ||
-    textOf(hidden) === "false";
-  return hidden !== undefined && !exposed;
-}
-
 function isSilent(opening: Node) {
   const as = textOf(attributeOf(opening, "as"));
-  return isHidden(opening) || (as !== null && !INTERACTIVE.has(as));
-}
-
-function isTag(element: Node, tag: string) {
-  const opening = openingOf(element);
-  return opening && tagOf(opening) === tag;
+  return isAriaHidden(opening) || (as !== null && !INTERACTIVE.has(as));
 }
 
 function hasTitle(element: Node) {
-  return (
-    isTag(element, "svg") &&
-    (childElements(element) ?? []).some((child) => isTag(child, "title"))
-  );
+  const svg = openingOf(element);
+  if (!svg || tagOf(svg) !== "svg") return false;
+  return (childElements(element) ?? []).some((child) => {
+    const title = openingOf(child);
+    return (
+      title &&
+      tagOf(title) === "title" &&
+      (hasSpread(title) ||
+        attributeOf(title, "children") ||
+        (hasText(child) && writtenText(child) !== ""))
+    );
+  });
 }
 
 function isEmpty(attribute: Node) {
@@ -284,7 +279,7 @@ export const iconButtonLabel = markupRule(
       const opening = openingOf(child);
       return (
         opening &&
-        !isHidden(opening) &&
+        !isAriaHidden(opening) &&
         (labelsOf(opening).some((attribute) => !isEmpty(attribute)) ||
           hasTitle(child))
       );

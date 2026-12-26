@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { lint } from "../rules/rule.test-utils.ts";
+import { lint, manifest } from "../rules/rule.test-utils.ts";
 
 const rule = "outtrue/visible-focus";
 
@@ -8,9 +8,6 @@ const page = (body: string, head = "") =>
   `${head}export default function Fixture(props: { className?: string; open?: boolean; focused?: boolean; isHighlighted?: boolean; isFocusVisible?: boolean }) {\n  return (\n    <section>\n      ${body}\n    </section>\n  );\n}\n`;
 
 const path = "src/app/page.tsx";
-
-const manifest = (version: string) =>
-  JSON.stringify({ devDependencies: { tailwindcss: version } });
 
 const REPLACEMENT = "focus-visible:outline-2 focus-visible:outline-offset-2";
 
@@ -96,7 +93,7 @@ test("reads Link from next/link and the components in links", () => {
     {
       "src/app/legacy.tsx": linked(
         'import Link from "next/link";',
-        '<Link href="/" legacyBehavior><a className="outline-none">Home</a></Link>',
+        '<Link href="/" legacyBehavior className="outline-none"><a className="outline-none">Home</a></Link>',
       ),
       "src/app/nav.tsx": linked(
         'import { NavLink } from "@/components/nav-link";\nimport { Link } from "react-router";',

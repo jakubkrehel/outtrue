@@ -63,7 +63,7 @@ const OKLCH: Record<string, string> = {
     "98.6 0.002 67.8, 96 0.002 17.2, 92.2 0.005 34.3, 86.8 0.007 39.5, 71.4 0.014 41.2, 54.7 0.021 43.1, 43.8 0.017 39.3, 36.7 0.016 35.7, 26.8 0.011 36.5, 21.4 0.009 43.1, 14.7 0.004 49.3",
 };
 
-const SINCE_4_2 = new Set(["mauve", "olive", "mist", "taupe"]);
+export const SINCE_4_2 = new Set(["mauve", "olive", "mist", "taupe"]);
 
 const HEX: Record<string, string> = {
   slate:
@@ -140,9 +140,10 @@ export function tailwindPalette([major, minor]: readonly [number, number]) {
 }
 
 type Vector = [number, number, number];
+type Matrix = readonly [Vector, Vector, Vector];
 
-function times(matrix: readonly Vector[], [x, y, z]: Vector): Vector {
-  const [a = [0, 0, 0], b = [0, 0, 0], c = [0, 0, 0]] = matrix;
+function times(matrix: Matrix, [x, y, z]: Vector): Vector {
+  const [a, b, c] = matrix;
   return [
     a[0] * x + a[1] * y + a[2] * z,
     b[0] * x + b[1] * y + b[2] * z,
@@ -150,31 +151,31 @@ function times(matrix: readonly Vector[], [x, y, z]: Vector): Vector {
   ];
 }
 
-const XYZ_TO_SRGB: Vector[] = [
+const XYZ_TO_SRGB: Matrix = [
   [12831 / 3959, -329 / 214, -1974 / 3959],
   [-851781 / 878810, 1648619 / 878810, 36519 / 878810],
   [705 / 12673, -2585 / 12673, 705 / 667],
 ];
 
-const P3_TO_XYZ: Vector[] = [
+const P3_TO_XYZ: Matrix = [
   [608311 / 1250200, 189793 / 714400, 198249 / 1000160],
   [35783 / 156275, 247089 / 357200, 198249 / 2500400],
   [0, 32229 / 714400, 5220557 / 5000800],
 ];
 
-const D50_TO_D65: Vector[] = [
+const D50_TO_D65: Matrix = [
   [0.955473421488075, -0.02309845494876471, 0.06325924320057072],
   [-0.0283697093338637, 1.0099953980813041, 0.021041441191917323],
   [0.012314014864481998, -0.020507649298898964, 1.330365926242124],
 ];
 
-const OKLAB_TO_LMS: Vector[] = [
+const OKLAB_TO_LMS: Matrix = [
   [1, 0.3963377773761749, 0.2158037573099136],
   [1, -0.1055613458156586, -0.0638541728258133],
   [1, -0.0894841775298119, -1.2914855480194092],
 ];
 
-const LMS_TO_XYZ: Vector[] = [
+const LMS_TO_XYZ: Matrix = [
   [1.2268798758459243, -0.5578149944602171, 0.2813910456659647],
   [-0.0405757452148008, 1.112286803280317, -0.0717110580655164],
   [-0.0763729366746601, -0.4214933324022432, 1.5869240198367816],
@@ -182,7 +183,7 @@ const LMS_TO_XYZ: Vector[] = [
 
 const D50: Vector = [0.3457 / 0.3585, 1, (1 - 0.3457 - 0.3585) / 0.3585];
 
-export function linear(channel: number) {
+function linear(channel: number) {
   const size = Math.abs(channel);
   const value =
     size <= 0.04045 ? size / 12.92 : ((size + 0.055) / 1.055) ** 2.4;

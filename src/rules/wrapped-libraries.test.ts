@@ -27,7 +27,7 @@ test("lets the design system import what it wraps", () => {
 test("leaves type imports and other packages alone", () => {
   const result = lint("wrapped-libraries", {
     "src/app/page.tsx":
-      'import type { Dialog } from "@base-ui/react/dialog";\nimport { motion } from "motion/react";\nimport { radix } from "radix-ui-colors";\n\nexport type Props = Dialog.Root.Props;\n\nexport default function Fixture() {\n  return <motion.div>{radix}</motion.div>;\n}\n',
+      'import type { Dialog } from "@base-ui/react/dialog";\nimport { motion } from "motion/react";\nimport { Palette } from "radix-ui-colors";\n\nexport type Props = Dialog.Root.Props;\n\nexport default function Fixture() {\n  return <motion.div><Palette /></motion.div>;\n}\n',
   });
 
   expect(result["src/app/page.tsx"]).toHaveLength(0);

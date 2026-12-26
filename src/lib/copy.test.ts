@@ -63,7 +63,7 @@ test("reads the calls listed in calls", () => {
       "src/app/actions.ts": [
         "export function send() {",
         '  notify.error("Check your email...");',
-        '  toast("Check your email...");',
+        `  toast("Check your inbox, it's ready");`,
         "}",
         "",
       ].join("\n"),

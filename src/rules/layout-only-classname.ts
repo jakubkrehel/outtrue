@@ -17,14 +17,18 @@ import {
 import { readFresh } from "../lib/files.ts";
 import { importedFrom, resolveImport } from "../lib/imports.ts";
 import { boolean, folders, list, option } from "../lib/options.ts";
-import { isUnder, primitiveFiles, PRIMITIVE_FILE } from "../lib/paths.ts";
+import {
+  aliased,
+  isUnder,
+  primitiveFiles,
+  PRIMITIVE_FILE,
+} from "../lib/paths.ts";
 import { importedRoot, markupRule } from "../lib/template.ts";
 
 const LAYOUT_ROOTS = [
   ...PLACEMENT_ROOTS,
   "order",
   "self",
-  "justify-self",
   "place-self",
   "col",
   "row",
@@ -40,7 +44,7 @@ const LAYOUT_ROOTS = [
 ].join("|");
 
 const ARRANGEMENT =
-  "(?:inline-)?(?:flex|grid)|flex-(?:row|col)(?:-reverse)?|flex-(?:no)?wrap(?:-reverse)?|(?:gap|gap-x|gap-y|items|justify|justify-items|content|place-items|place-content|grid-cols|grid-rows|grid-flow|auto-cols|auto-rows|space-x|space-y|aspect|translate|translate-x|translate-y|scroll-m[xytrblse]?)-.+";
+  "(?:inline-)?(?:flex|grid)|flex-(?:row|col)(?:-reverse)?|flex-(?:no)?wrap(?:-reverse)?|(?:gap|items|justify|content|place-items|place-content|grid-cols|grid-rows|grid-flow|auto-cols|auto-rows|space-x|space-y|aspect|translate|scroll-m[xytrblse]?)-.+";
 
 const BEHAVIOR =
   "(?:overflow|overscroll|select|pointer-events|touch|will-change|whitespace|wrap|snap|scroll-p[xytrblse]?|field-sizing|line-clamp)-.+|resize(?:-.+)?|scroll-(?:auto|smooth)|break-(?:words|all|keep|normal)|truncate|text-(?:ellipsis|clip|wrap|nowrap|balance|pretty)";
@@ -106,10 +110,7 @@ export const layoutOnlyClassName = markupRule(
         [...text.matchAll(IMPORTS)].some(
           ([, imported = ""]) =>
             imported.startsWith(".") ||
-            isUnder(
-              resolveImport(path ?? file, imported, alias) ?? imported,
-              primitives,
-            ),
+            isUnder(aliased(imported, alias) ?? imported, primitives),
         )
       );
     };

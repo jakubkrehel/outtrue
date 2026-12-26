@@ -136,6 +136,7 @@ export const primitiveFiles = settled((cwd, folders) =>
   folders.flatMap((folder) => sourceFiles(cwd, folder)),
 );
 
+export const JSX_FILE = /\.[jt]sx$/;
 const COMPONENT_FILE = /\.(?:[jt]sx|svelte|vue|astro)$/;
 
 export function sameFramework(file: string, candidate: string) {

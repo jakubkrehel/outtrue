@@ -243,3 +243,19 @@ test("reads an aria-label written as an entity for a space as empty in both lint
 
   expect(result["src/app/page.tsx"]?.[0]).toContain("its aria-label is empty");
 });
+
+test("reports empty SVG titles and leaves dynamic names alone", () => {
+  const path = "src/app/page.tsx";
+  expect(
+    lint("icon-button-label", {
+      [path]: `export const actions = <>
+    <Button><svg><title /></svg></Button>
+    <Button><svg><title>   </title></svg></Button>
+    <Button><svg><title>{""}</title></svg></Button>
+    <Button><svg><title>Save</title></svg></Button>
+    <Button><svg><title>{label}</title></svg></Button>
+    <Button><svg><title children={label} /></svg></Button>
+  </>`,
+    })[path],
+  ).toHaveLength(3);
+});

@@ -11,9 +11,24 @@ function openKinds(node: Node | undefined): string[] {
     case "TSNumberKeyword": {
       return ["number"];
     }
-    case "TSUnionType":
-    case "TSIntersectionType": {
+    case "TSUnionType": {
       return (node.types ?? []).flatMap(openKinds);
+    }
+    case "TSIntersectionType": {
+      const operands = (node.types ?? [])
+        .filter(
+          (type) =>
+            !(
+              type.type === "TSTypeLiteral" &&
+              "members" in type &&
+              Array.isArray(type.members) &&
+              type.members.length === 0
+            ),
+        )
+        .map(openKinds);
+      return (operands[0] ?? []).filter((kind) =>
+        operands.every((kinds) => kinds.includes(kind)),
+      );
     }
     case "TSParenthesizedType": {
       return openKinds(node.typeAnnotation);

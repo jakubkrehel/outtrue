@@ -8,7 +8,7 @@ import {
   valueNode,
 } from "../lib/ast.ts";
 import { keyOf, MOTION } from "../lib/elements.ts";
-import { isFrom, STATIC_RENDERERS } from "../lib/imports.ts";
+import { importsFrom, STATIC_RENDERERS } from "../lib/imports.ts";
 import { list } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 import { tailwindMajor } from "../lib/tailwind.ts";
@@ -174,10 +174,8 @@ export const noInlineStyle = ratcheted(
       return key && !allow.includes(key) ? key : "";
     };
     return {
-      ImportDeclaration(node: Node) {
-        if (isFrom(String(node.source?.value), exempt)) {
-          exempted = true;
-        }
+      Program(program: Node) {
+        exempted = importsFrom(program, exempt);
       },
       JSXAttribute(node: Node) {
         const owner = node.parent ? rootOf(elementOf(node.parent)) : null;

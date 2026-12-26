@@ -52,7 +52,7 @@ function warningFor({ alias, primitives, root: cwd }: Project) {
         };
   }
   const { folder, through } = missing;
-  const lead = `primitives is set to ${folder}, which does not exist, so the rules that check primitives report nothing. Point it at the folder that holds yours.`;
+  const lead = `primitives is set to ${folder}, which does not exist. Point it at the folder that holds your primitives.`;
   if (!through) {
     return { message: lead, prefix: null };
   }

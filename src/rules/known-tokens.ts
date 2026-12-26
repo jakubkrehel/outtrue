@@ -9,26 +9,11 @@ import {
   variantOf,
 } from "../lib/classes.ts";
 import { readFresh } from "../lib/files.ts";
+import { STEPS, SINCE_4_2 } from "../lib/palette.ts";
 import { boolean, list } from "../lib/options.ts";
 import { markupRule } from "../lib/template.ts";
 import { tailwindMajor } from "../lib/tailwind.ts";
 import { styleFiles, themed, uncommented } from "../lib/theme.ts";
-
-const DEFAULT_STEPS = [
-  "50",
-  "100",
-  "200",
-  "300",
-  "400",
-  "500",
-  "600",
-  "700",
-  "800",
-  "900",
-  "950",
-];
-
-const NEWER_PALETTE = ["mauve", "mist", "olive", "taupe"];
 
 const KEYWORDS = new Set([
   "black",
@@ -67,8 +52,7 @@ const PLUGINS = new Set([
 
 const PACKAGES = /^(?:tw-animate-css|shadcn|katex)(?:\/|$)/;
 
-const ROOT =
-  /^(ring-offset|inset-ring|inset-shadow|drop-shadow|text-shadow|border-(?:[xytrblse]|bs|be)|text|bg|border|ring|outline|fill|stroke|divide|decoration|shadow|from|via|to|placeholder|caret|accent)-(.+)$/;
+const ROOT = new RegExp(`^(${COLOR_ROOTS})-(.+)$`);
 
 const GRADIENT: [string[], string[]] = [
   ["background-color"],
@@ -105,23 +89,20 @@ const NAMESPACES = [
 
 const CORE: Record<string, RegExp> = {
   accent: /^auto$/,
-  bg: /^(?:auto|blend-.+|bottom|center|clip-.+|conic(?:-.+)?|contain|cover|fixed|gradient-to-.+|left|linear-.+|local|no-repeat|none|origin-.+|position-.+|radial(?:-.+)?|repeat(?:-.+)?|right|scroll|size-.+|top|(?:bottom|top)-(?:left|right)|(?:left|right)-(?:bottom|top))$/,
+  bg: /^(?:auto|blend-.+|bottom|center|clip-.+|conic(?:-.+)?|contain|cover|fixed|gradient-to-.+|left|linear-.+|local|no-repeat|origin-.+|position-.+|radial(?:-.+)?|repeat(?:-.+)?|right|scroll|size-.+|top|(?:bottom|top)-(?:left|right)|(?:left|right)-(?:bottom|top))$/,
   border:
-    /^(?:[xytrblse]|bs|be|collapse|dashed|dotted|double|hidden|none|separate|solid|spacing(?:-.+)?)$/,
+    /^(?:[xytrblse]|bs|be|collapse|dashed|dotted|double|hidden|separate|solid|spacing(?:-.+)?)$/,
   caret: /^auto$/,
   decoration:
     /^(?:auto|clone|dashed|dotted|double|from-font|slice|solid|wavy)$/,
-  divide: /^(?:dashed|dotted|double|none|solid|[xy](?:-.+)?)$/,
-  "drop-shadow": /^(?:lg|md|none|sm|xl|xs)$/,
-  fill: /^none$/,
-  "inset-shadow": /^(?:initial|none|sm|xs)$/,
-  outline: /^(?:dashed|dotted|double|hidden|none|offset-.+|solid)$/,
+  divide: /^(?:dashed|dotted|double|solid|[xy](?:-.+)?)$/,
+  "drop-shadow": /^(?:lg|md|sm|xl|xs)$/,
+  "inset-shadow": /^(?:initial|sm|xs)$/,
+  outline: /^(?:dashed|dotted|double|hidden|offset-.+|solid)$/,
   ring: /^inset$/,
-  shadow: /^(?:initial|inner|lg|md|none|sm|xl|xs)$/,
-  stroke: /^none$/,
+  shadow: /^(?:initial|inner|lg|md|sm|xl|xs)$/,
   text: /^(?:balance|base|center|clip|ellipsis|end|justify|left|lg|nowrap|pretty|right|sm|start|wrap|xl|xs)$/,
-  "text-shadow": /^(?:initial|lg|md|none|sm|xs)$/,
-  via: /^none$/,
+  "text-shadow": /^(?:initial|lg|md|sm|xs)$/,
 };
 
 interface Defined {
@@ -168,8 +149,8 @@ const themeOf = themed((written, defaults: boolean, unresolved): Theme => {
   const palette =
     defaults && sheets.length > 0 && !sheets.some((css) => RESET.test(css));
   const scales = new Map<string, Set<string>>();
-  for (const scale of palette ? [...PALETTE, ...NEWER_PALETTE] : []) {
-    scales.set(scale, new Set(DEFAULT_STEPS));
+  for (const scale of palette ? [...PALETTE, ...SINCE_4_2] : []) {
+    scales.set(scale, new Set(STEPS));
   }
   const names = new Map<string, Set<string>>();
   for (const css of sheets) {
@@ -311,6 +292,10 @@ export const knownTokens = markupRule(
       (SPACES[base] ?? [[], []])
         .flat()
         .some((space) => theme.names.get(space)?.has(name));
+    let projectDefinitions: Defined | undefined;
+    const defined = (utility: string) =>
+      isDefined(theme, utility) ||
+      isDefined((projectDefinitions ??= definedUnder(project.root)), utility);
     const step =
       theme.scales.size > 0
         ? new RegExp(
@@ -322,7 +307,12 @@ export const knownTokens = markupRule(
         step?.exec(utilityOf(written)) ?? [];
       const steps = theme.scales.get(scale);
       const base = root.startsWith("border") ? "border" : root;
-      if (!steps || steps.has(number) || inSpace(base, `${scale}-${number}`)) {
+      if (
+        !steps ||
+        steps.has(number) ||
+        inSpace(base, `${scale}-${number}`) ||
+        defined(`${root}-${scale}-${number}`)
+      ) {
         return null;
       }
       const listed = [...steps]
@@ -344,8 +334,7 @@ export const knownTokens = markupRule(
         theme.colors.has(name) ||
         inSpace(base, name) ||
         theme.scales.has(/^(.+)-\d+$/.exec(name)?.[1] ?? "") ||
-        isDefined(theme, utility) ||
-        isDefined(definedUnder(project.root), utility)
+        defined(utility)
       ) {
         return null;
       }
@@ -370,7 +359,7 @@ export const knownTokens = markupRule(
       if (
         [...colors].some((color) => color.split("-")[0] === first) ||
         PALETTE.includes(first) ||
-        NEWER_PALETTE.includes(first)
+        SINCE_4_2.has(first)
       ) {
         return `${lead} Add --color-${name} to the theme, or write a color it defines.`;
       }

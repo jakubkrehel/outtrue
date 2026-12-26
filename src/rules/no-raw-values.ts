@@ -19,14 +19,12 @@ import {
 import { themeOf } from "../lib/css.ts";
 import { pixels as lengthPixels, remOf } from "../lib/font-size.ts";
 import { themed } from "../lib/theme.ts";
-import { holders } from "../lib/elements.ts";
-import { isFrom, STATIC_RENDERERS } from "../lib/imports.ts";
+import { expressionOf, holders } from "../lib/elements.ts";
+import { importsFrom, STATIC_RENDERERS } from "../lib/imports.ts";
 import { list, number } from "../lib/options.ts";
 import { markupRule } from "../lib/template.ts";
-import { tailwindVersion } from "../lib/tailwind.ts";
+import { tailwindVersion, type Version } from "../lib/tailwind.ts";
 import { COLOR, COLOR_FUNCTIONS, pixels } from "../lib/values.ts";
-
-type Version = [number, number] | undefined;
 
 const NUMBER_SIGN = /^#\d+$/;
 
@@ -233,7 +231,7 @@ function namedLength(
   };
 }
 
-const spacingScale = themed((sheets, configured: number) => {
+const spacingScale = themed((sheets, configured: number, unresolved) => {
   const { declared, scoped, rootFontSizes, config, uncertain } =
     themeOf(sheets);
   const rem = remOf(rootFontSizes);
@@ -242,6 +240,10 @@ const spacingScale = themed((sheets, configured: number) => {
   const ambiguous =
     config ||
     uncertain ||
+    unresolved.length > 0 ||
+    declared
+      .get("--spacing")
+      ?.some(({ conditional, dark }) => conditional || dark) ||
     steps.size > 1 ||
     scoped.has("--spacing") ||
     declared.has("--*") ||
@@ -262,18 +264,26 @@ function stepOf(root: string, length: string, scale: () => Scale) {
   const size = lengthPixels(length, scale().rem);
   if (size === null) return null;
   if (WIDTH_ROOTS.has(root)) {
-    return length.endsWith("px") && Number.isInteger(size) && size >= 0
+    return length.endsWith("px") && Number.isInteger(size)
       ? { name: String(size), scale: "" }
       : null;
   }
   const { spacing, declared, scoped } = scale();
   if (spacing === null || spacing <= 0) return null;
   const step = size / spacing;
-  const key = "--spacing-" + (size === 1 ? "px" : step);
-  if (declared.has(key) || scoped.has(key)) return null;
-  return SPACING_ROOTS.has(root) && step >= 0 && Number.isInteger(step * 4)
+  const name = size === 1 ? "px" : String(step);
+  const namespaces =
+    root === "w" ? ["spacing", "width", "container"] : ["spacing"];
+  if (
+    namespaces.some(
+      (space) =>
+        declared.has(`--${space}-${name}`) || scoped.has(`--${space}-${name}`),
+    )
+  )
+    return null;
+  return SPACING_ROOTS.has(root) && Number.isInteger(step * 4)
     ? {
-        name: size === 1 ? "px" : String(step),
+        name,
         scale: " on the spacing scale",
       }
     : null;
@@ -406,10 +416,8 @@ export const noRawValues = markupRule(
     };
     return {
       ...sites,
-      ImportDeclaration(node: Node) {
-        if (isFrom(String(node.source?.value), exempt)) {
-          exempted = true;
-        }
+      Program(program: Node) {
+        exempted = importsFrom(program, exempt);
       },
       JSXAttribute(node: Node) {
         sites["JSXAttribute"]?.(node);
@@ -426,7 +434,7 @@ export const noRawValues = markupRule(
           return;
         }
         const value = valueNode(node);
-        reportColor(value, COLOR_ATTRIBUTES.has(name));
+        reportColor(expressionOf(node), COLOR_ATTRIBUTES.has(name));
         const style = value?.expression;
         if (name === "style" && style?.type === "ObjectExpression") {
           for (const property of style.properties ?? []) {

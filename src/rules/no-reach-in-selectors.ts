@@ -11,7 +11,7 @@ import { importedRoot, markupRule } from "../lib/template.ts";
 
 const NESTED = /\[[^[\]]*\]|\([^()]*\)/g;
 
-const COMBINATOR = /[_>+~]/;
+const COMBINATOR = /_*[>+~]|_/;
 
 function flattened(selector: string): string {
   const flat = selector.replaceAll(NESTED, (group) =>
@@ -29,7 +29,7 @@ function reachesIn(variant: string) {
   }
   const selector = flattened(variant.slice(1, -1)).replaceAll(/\\./g, "");
   const self = selector.lastIndexOf("&");
-  const combinator = COMBINATOR.exec(selector.slice(self + 1))?.[0];
+  const combinator = COMBINATOR.exec(selector.slice(self + 1))?.[0].at(-1);
   return self !== -1 && (combinator === "_" || combinator === ">");
 }
 

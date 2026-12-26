@@ -1,3 +1,4 @@
+import { isDisabledLiterally } from "../lib/accessibility.ts";
 import {
   elementName,
   elementOf,
@@ -25,7 +26,6 @@ import {
   attributeOf,
   childElements,
   describe,
-  expressionOf,
   hasSpread,
   holders,
   hostTag,
@@ -36,14 +36,11 @@ import {
   textOf,
   writtenClasses,
 } from "../lib/elements.ts";
+import { DISABLEABLE, ALWAYS_FOCUSABLE, tabIndexOf } from "../lib/focus.ts";
 import { localsOf, sourceOf } from "../lib/imports.ts";
 import { list } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
-
-interface Written {
-  string: ClassString;
-  token: string;
-}
+import { visibleTokens } from "../lib/visible-tokens.ts";
 
 const DEVICE =
   /^(?:(?:max-|min-)?(?:\d*xs|sm|md|lg|\d*xl)|(?:max|min)-\[.+\]|@.+|\[@(?:media|supports).+\]|supports-.+|(?:any-)?(?:pointer-(?:fine|coarse|none)|hover-(?:hover|none))|dark|light|portrait|landscape|motion-safe|motion-reduce|contrast-(?:more|less)|(?:not-)?forced-colors|rtl|ltr)$/;
@@ -62,10 +59,6 @@ const PRESENCE =
 
 const SHOWN =
   /^(?:block|contents|flex|flow-root|grid|inline(?:-block|-flex|-grid|-table)?|list-item|table|visible)$/;
-
-const NATIVE = new Set(["button", "iframe", "select", "summary", "textarea"]);
-
-const DISABLEABLE = new Set(["button", "input", "select", "textarea"]);
 
 const CONTROL =
   /(?:(?:Button|Checkbox|Input|Link|Switch|Textarea|Toggle|Trigger)(?:Base|Primitive)?|(?:Checkbox|Radio|Switch)(?:Primitive)?\.Root|Slider(?:Primitive)?\.Thumb|Tabs(?:Primitive)?\.Tab)$/;
@@ -140,42 +133,13 @@ function isRestHidden(tokens: string[]) {
   );
 }
 
-function visibleTokens(opening: Node) {
-  return classStrings(
-    valueNode(classAttribute(opening)),
-    constantsOf(opening),
-  ).flatMap(({ text }) => tokensOf(text));
-}
-
-function alwaysTokens(opening: Node) {
+function alwaysTokens(opening: Node, functions: string[]) {
   const root = valueNode(classAttribute(opening));
   return root
-    ? classStrings(root, constantsOf(opening))
+    ? classStrings(root, constantsOf(opening), functions)
         .filter((string) => conditionsOf(string, root)?.length === 0)
         .flatMap(({ text }) => tokensOf(text))
     : [];
-}
-
-function tabIndexOf(opening: Node) {
-  const attribute = attributeOf(opening, "tabIndex");
-  if (!attribute) {
-    return undefined;
-  }
-  const held = expressionOf(attribute);
-  const negative = held?.type === "UnaryExpression" && held.operator === "-";
-  const literal = negative ? held.argument : held;
-  const value =
-    literal?.type === "Literal" ? Number(literal.value) : Number.NaN;
-  return negative ? -value : value;
-}
-
-function isDisabled(opening: Node) {
-  const disabled = attributeOf(opening, "disabled");
-  const held = expressionOf(disabled);
-  return (
-    disabled !== undefined &&
-    (!held || (held.type === "Literal" && held.value !== false))
-  );
 }
 
 function isFocusable(opening: Node): boolean {
@@ -183,9 +147,11 @@ function isFocusable(opening: Node): boolean {
   const tag = hostTag(opening);
   if (
     hasSpread(opening) ||
-    Number.isNaN(tabIndex) ||
+    tabIndex === null ||
+    (tag === "input" &&
+      textOf(attributeOf(opening, "type"))?.toLowerCase() === "hidden") ||
     (tabIndex ?? 0) < 0 ||
-    (isDisabled(opening) && (tag === null || DISABLEABLE.has(tag)))
+    (isDisabledLiterally(opening) && (tag === null || DISABLEABLE.has(tag)))
   ) {
     return false;
   }
@@ -195,9 +161,9 @@ function isFocusable(opening: Node): boolean {
   const editable = attributeOf(opening, "contentEditable");
   return (
     tabIndex !== undefined ||
-    NATIVE.has(tag) ||
+    ALWAYS_FOCUSABLE.has(tag) ||
     (tag === "a" && attributeOf(opening, "href") !== undefined) ||
-    (tag === "input" && textOf(attributeOf(opening, "type")) !== "hidden") ||
+    tag === "input" ||
     ((tag === "audio" || tag === "video") &&
       isOn(attributeOf(opening, "controls"))) ||
     (isOn(editable) && textOf(editable) !== "false")
@@ -289,18 +255,20 @@ function elementsIn(node: Node | null | undefined): Node[] {
   }
 }
 
-function focusableInside(element: Node): Node | null {
+function focusableInside(element: Node, functions: string[]): Node | null {
   for (const child of (element.children ?? []).flatMap(elementsIn)) {
     const opening = child.openingElement;
     if (
       !opening ||
       isRemoved(opening) ||
       ELSEWHERE.test(elementName(elementOf(opening))) ||
-      isRestHidden(alwaysTokens(opening))
+      isRestHidden(alwaysTokens(opening, functions))
     ) {
       continue;
     }
-    const found = isFocusable(opening) ? opening : focusableInside(child);
+    const found = isFocusable(opening)
+      ? opening
+      : focusableInside(child, functions);
     if (found) {
       return found;
     }
@@ -317,12 +285,12 @@ function revealsInside(token: string) {
   );
 }
 
-function isHandledAbove(opening: Node) {
+function isHandledAbove(opening: Node, functions: string[]) {
   return holders(opening).some(
     (holder) =>
       isRemoved(holder) ||
-      isRestHidden(alwaysTokens(holder)) ||
-      visibleTokens(holder).some(revealsInside),
+      isRestHidden(alwaysTokens(holder, functions)) ||
+      visibleTokens(holder, functions).some(revealsInside),
   );
 }
 
@@ -345,19 +313,19 @@ function conditionsOf(string: ClassString, root: Node) {
   return current === root ? tests : null;
 }
 
-function unitsOf(opening: Node, root: Node) {
-  const strings = classStrings(root, constantsOf(opening));
+function unitsOf(opening: Node, root: Node, functions: string[]) {
+  const strings = classStrings(root, constantsOf(opening), functions);
   const always = strings.filter(
     (string) => conditionsOf(string, root)?.length === 0,
   );
-  return [...strings.map((string) => [string]), []].map((unit) =>
-    [...new Set([...unit, ...always])].flatMap((string) =>
+  return strings.map((candidate) =>
+    [...new Set([candidate, ...always])].flatMap((string) =>
       tokensOf(string.text).map((token) => ({ string, token })),
     ),
   );
 }
 
-function pairIn(unit: Written[]) {
+function pairIn(unit: ReturnType<typeof unitsOf>[number]) {
   const hide = unit.find(
     ({ token }) => ZERO.test(utilityOf(token)) && isRest(token),
   );
@@ -402,7 +370,7 @@ export const revealOnFocus = ratcheted(
       ) {
         return;
       }
-      const found = unitsOf(node, root)
+      const found = unitsOf(node, root, functions)
         .map((unit) => {
           const tokens = unit.map(({ token }) => token);
           return { pair: isRestHidden(tokens) ? null : pairIn(unit), tokens };
@@ -415,8 +383,8 @@ export const revealOnFocus = ratcheted(
         isRemoved(node) ||
         styleSets(node, OPACITY) ||
         ANIMATED.some((name) => attributeOf(node, name)) ||
-        isHandledAbove(node) ||
-        classStrings(root, constantsOf(node))
+        isHandledAbove(node, functions) ||
+        classStrings(root, constantsOf(node), functions)
           .flatMap((string) => conditionsOf(string, root) ?? [])
           .some((test) => /focus/i.test(source.getText(test)))
       ) {
@@ -426,7 +394,7 @@ export const revealOnFocus = ratcheted(
       const inside =
         !isHost(node, MOTION) || !node.parent
           ? null
-          : focusableInside(node.parent);
+          : focusableInside(node.parent, functions);
       if (!self && !inside) {
         return;
       }

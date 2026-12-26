@@ -187,3 +187,32 @@ test("leaves tests and stories", () => {
     result["src/design-system/components/accordion.test.tsx"],
   ).toHaveLength(0);
 });
+
+test("keeps the title of a nested dialog in its own composition", () => {
+  const file = "src/page.tsx";
+  const result = lint(
+    "complete-composition",
+    {
+      [file]:
+        'import { Dialog, DialogTitle } from "@/design-system/components/dialog"; const view=<Dialog><Dialog><DialogTitle>Inner</DialogTitle></Dialog></Dialog>;',
+    },
+    { parts: { Dialog: ["DialogTitle"] } },
+  );
+  expect(result[file]).toStrictEqual([
+    expect.stringContaining("<Dialog> is missing DialogTitle"),
+  ]);
+});
+
+test("leaves a local dialog that shadows the import", () => {
+  const file = "src/page.tsx";
+  expect(
+    lint(
+      "complete-composition",
+      {
+        [file]:
+          'import { Dialog } from "@/design-system/components/dialog"; function Widget({Dialog}){return <Dialog/>;}',
+      },
+      { parts: { Dialog: ["DialogTitle"] } },
+    )[file],
+  ).toStrictEqual([]);
+});

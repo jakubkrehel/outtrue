@@ -1,11 +1,8 @@
 import { expect, test } from "vitest";
 
-import { lint } from "../rules/rule.test-utils.ts";
+import { lint, messagePage as page } from "../rules/rule.test-utils.ts";
 
 const rule = "outtrue/antialiased-on-root";
-
-const page = (body: string) =>
-  `export default function Fixture(props: { className?: string; message?: string }) {\n  return (\n    <section>\n      ${body}\n    </section>\n  );\n}\n`;
 
 const path = "src/app/page.tsx";
 
@@ -110,4 +107,17 @@ test("leaves test files, stories and fixtures, which do not ship", () => {
   expect(result["src/components/card.stories.tsx"]).toHaveLength(0);
   expect(result["src/components/card.test.tsx"]).toHaveLength(0);
   expect(result["test/fixtures/app/page.tsx"]).toHaveLength(0);
+});
+
+test("resolves imported roots before use and respects shadowing and unrelated modules", () => {
+  const result = lint(rule, {
+    [path]: `import Whatever from "constructor";
+ const root = <Html className="antialiased"/>;
+ import { Html } from "next/document";
+ import { Body } from "@react-email/components";
+ function Local(Body) { return <Body className="antialiased"/>; }`,
+  });
+  expect(result[path]).toStrictEqual([
+    expect.stringContaining("antialiased on <Body>"),
+  ]);
 });

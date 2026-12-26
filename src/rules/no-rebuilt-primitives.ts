@@ -203,7 +203,7 @@ export const noRebuiltPrimitives = markupRule(
         if (!tag) {
           return;
         }
-        const hidden = tag === "input" && attributeOf(node, "hidden");
+        const hidden = tag === "input" && isOn(attributeOf(node, "hidden"));
         const type = hidden ? "hidden" : textOf(attributeOf(node, "type"));
         if (
           tag === "input" &&
@@ -218,7 +218,9 @@ export const noRebuiltPrimitives = markupRule(
           type !== null &&
           !TYPED_INPUTS.has(type)
             ? undefined
-            : replacements[tag];
+            : Object.hasOwn(replacements, tag)
+              ? replacements[tag]
+              : undefined;
         const replacement = typed ?? untyped;
         const attribute = classAttribute(node);
         if (

@@ -298,11 +298,11 @@ const TYPE_WRAPPERS = new Set([
   "TSUnionType",
 ]);
 
-export const FUNCTIONS = new Set([
+export const CALLBACKS = new Set([
   "ArrowFunctionExpression",
-  "FunctionDeclaration",
   "FunctionExpression",
 ]);
+export const FUNCTIONS = new Set([...CALLBACKS, "FunctionDeclaration"]);
 
 export function some(node: Node, matches: (node: Node) => boolean): boolean {
   if (matches(node)) {
@@ -369,7 +369,7 @@ export function holderOf(node: Node) {
   return holder;
 }
 
-const COMPONENT_WRAPPERS = new Set(["forwardRef", "memo"]);
+export const COMPONENT_WRAPPERS = new Set(["forwardRef", "memo"]);
 
 export function isComponent(fn: Node) {
   if (fn.id) {
@@ -459,4 +459,10 @@ export function lastName(node: Node | undefined) {
   return node?.type === "MemberExpression"
     ? nameOf(node.property)
     : nameOf(node);
+}
+
+export function propertyOf(object: Node | null | undefined, key: string) {
+  return valueNode(
+    (object?.properties ?? []).find((property) => keyOf(property) === key),
+  );
 }

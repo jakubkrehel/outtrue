@@ -1,15 +1,13 @@
 import { posix } from "node:path";
 import { type Node, type Visitor } from "../lib/ast.ts";
 import { folders, list } from "../lib/options.ts";
-import { isUnder } from "../lib/paths.ts";
+import {
+  isUnder,
+  ICON_FOLDER,
+  EXPORTS_COMPONENT,
+  JSX_FILE,
+} from "../lib/paths.ts";
 import { ratcheted } from "../lib/ratchet.ts";
-
-const ICON = /(?:^|\/)icons?\//;
-
-const COMPONENT_FILE = /\.[jt]sx$/;
-
-const EXPORTS_COMPONENT =
-  /\bexport\s+(?:default\s+(?:function\s+)?|(?:function|class|const)\s+|\{(?:[^}]*,)?\s*(?:\w+\s+as\s+)?)[A-Z][\dA-Z_]*[a-z]/;
 
 const HOOK = /^use[\dA-Z_-]/;
 
@@ -44,7 +42,7 @@ export const primitiveNaming = ratcheted(
     if (!isUnder(file, primitives) || isTest) {
       return {};
     }
-    const isIcon = ICON.test(file);
+    const isIcon = ICON_FOLDER.test(file);
     const isBanned = (word: string) =>
       banned.includes(word.toLowerCase()) &&
       (!isIcon || VERSION.test(word.toLowerCase()));
@@ -53,10 +51,7 @@ export const primitiveNaming = ratcheted(
         const base = posix.basename(file).replace(/\..+$/, "");
         if (
           HOOK.test(base) ||
-          !(
-            COMPONENT_FILE.test(file) ||
-            EXPORTS_COMPONENT.test(source.getText())
-          )
+          !(JSX_FILE.test(file) || EXPORTS_COMPONENT.test(source.getText()))
         ) {
           return;
         }

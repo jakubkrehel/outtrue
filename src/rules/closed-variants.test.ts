@@ -85,3 +85,13 @@ test("leaves the first parameter of a function that is not a component", () => {
 
   expect(result["src/design-system/components/styles.ts"]).toHaveLength(0);
 });
+
+test("leaves strings intersected with a literal union or a brand", () => {
+  const file = "src/design-system/components/badge.tsx";
+  expect(
+    lint("closed-variants", {
+      [file]:
+        'interface BadgeProps { variant?: string & ("primary" | "secondary"); size: string & {brand: "Size"} } export function Badge(props:BadgeProps){return <span/>;}',
+    })[file],
+  ).toStrictEqual([]);
+});

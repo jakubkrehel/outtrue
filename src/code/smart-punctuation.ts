@@ -1,11 +1,5 @@
-import { type Node, valueNode, type Visitor } from "../lib/ast.ts";
-import {
-  classAttribute,
-  classStrings,
-  constantsOf,
-  tokensOf,
-  utilityOf,
-} from "../lib/classes.ts";
+import { type Node, type Visitor } from "../lib/ast.ts";
+import { utilityOf } from "../lib/classes.ts";
 import {
   COPY_ATTRIBUTES,
   copySites,
@@ -15,6 +9,7 @@ import {
 } from "../lib/copy.ts";
 import { list, map } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
+import { visibleTokens } from "../lib/visible-tokens.ts";
 
 type Write = (found: string, ...groups: string[]) => string;
 
@@ -107,9 +102,7 @@ function isMonospaced(node: Node) {
       holder.type === "JSXElement" ? holder.openingElement : undefined;
     if (
       opening &&
-      classStrings(valueNode(classAttribute(opening)), constantsOf(opening))
-        .flatMap(({ text }) => tokensOf(text))
-        .some((token) => MONOSPACED.test(utilityOf(token)))
+      visibleTokens(opening).some((token) => MONOSPACED.test(utilityOf(token)))
     ) {
       return true;
     }
@@ -135,12 +128,12 @@ export const smartPunctuation = ratcheted(
   }): Visitor => {
     const spell = (typed: string) =>
       Object.hasOwn(terms, typed) ? (terms[typed] ?? typed) : typed;
-    return copySites({ attributes, calls, skip }, (node, _text, toast) => {
+    return copySites({ attributes, calls, skip }, (node, toast) => {
       const site = written(node, source);
       if (!site) {
         return;
       }
-      const { range, text } = site;
+      const { delimiter, range, text } = site;
       const parts = text.split(VERBATIM);
       const prose = parts.filter((_part, index) => index % 2 === 0);
       const found = MARKS.filter(({ pattern }) =>
@@ -152,6 +145,7 @@ export const smartPunctuation = ratcheted(
       const monospaced = !toast && !inAttribute(node) && isMonospaced(node);
       const advice = new Set<string>();
       let unwritten = false;
+      let unsafe = false;
       for (const mark of found) {
         const typed = mark.typed.map(spell);
         if (monospaced && !mark.monospaced) {
@@ -161,6 +155,14 @@ export const smartPunctuation = ratcheted(
           unwritten ||= mark.pattern === ASIDE;
           continue;
         }
+        unsafe ||= typed.some((form) => {
+          if (node.type === "JSXText") return /[<>{}&]/.test(form);
+          if (form.includes(delimiter)) return true;
+          if (node.parent?.type === "JSXAttribute") return form.includes("&");
+          return (
+            /[\\\r\n]/.test(form) || (delimiter === "`" && /[${]/.test(form))
+          );
+        });
         const write = mark.write(...typed);
         const pattern =
           mark.spaced && typed.some((form) => form !== form.trim())
@@ -188,7 +190,7 @@ export const smartPunctuation = ratcheted(
       if (sentences.length > 0) {
         report({
           fix:
-            unwritten || rewritten === text
+            unwritten || unsafe || rewritten === text
               ? undefined
               : (fixer) => fixer.replaceTextRange(range, rewritten),
           message: `This copy has keyboard punctuation. ${sentences.join(" ")}`,

@@ -1,11 +1,18 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  renameSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { expect, test } from "vitest";
 
 import { type Project } from "./paths.ts";
-import { themed } from "./theme.ts";
+import { themed, themeFiles } from "./theme.ts";
 
 const read = themed((sheets, _setting: boolean, unresolved) => ({
   sheets,
@@ -186,3 +193,42 @@ test("reads the files a theme option names instead of looking", () => {
     },
   );
 });
+
+test("refreshes automatic discovery after creating and moving an entry", () => {
+  withProject({ "src/app/page.tsx": "" }, (at) => {
+    const page = "src/app/page.tsx";
+    const css = '@import "tailwindcss"; @theme { --spacing:8px; }';
+    expect(read(at, undefined, false, page).sheets).toStrictEqual([]);
+    const entry = join(at.root, "src/app/new.css");
+    writeFileSync(entry, css);
+    expect(read(at, undefined, false, page).sheets).toStrictEqual([css]);
+    renameSync(entry, join(at.root, "src/app/moved.css"));
+    expect(themeFiles(at, undefined, page)).toStrictEqual([
+      "src/app/moved.css",
+    ]);
+    expect(read(at, undefined, false, page).sheets).toStrictEqual([css]);
+  });
+});
+
+test.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+  "reports incomplete discovery and retries after access returns",
+  () => {
+    const css = '@import "tailwindcss"; @theme { --spacing:8px; }';
+    withProject({ "src/app/new.css": css }, (at) => {
+      const folder = join(at.root, "src/app");
+      chmodSync(folder, 0o111);
+      try {
+        expect(read(at, undefined, false).unresolved).toHaveLength(1);
+        expect(read(at, ["src/app/new.css"], false).sheets).toStrictEqual([
+          css,
+        ]);
+      } finally {
+        chmodSync(folder, 0o755);
+      }
+      expect(read(at, undefined, false)).toStrictEqual({
+        sheets: [css],
+        unresolved: [],
+      });
+    });
+  },
+);

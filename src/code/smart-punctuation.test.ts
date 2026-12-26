@@ -1,11 +1,8 @@
 import { expect, test } from "vitest";
 
-import { fixed, lint } from "../rules/rule.test-utils.ts";
+import { fixed, lint, page } from "../rules/rule.test-utils.ts";
 
 const rule = "outtrue/smart-punctuation";
-
-const page = (body: string) =>
-  `export default function Fixture(props: { className?: string }) {\n  return (\n    <section>\n      ${body}\n    </section>\n  );\n}\n`;
 
 test("reports keyboard punctuation in copy", () => {
   const result = lint(rule, {

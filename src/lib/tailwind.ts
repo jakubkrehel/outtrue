@@ -55,6 +55,8 @@ export function tailwindVersion(file: string) {
   return packageVersion(file, "tailwindcss");
 }
 
+export type Version = ReturnType<typeof tailwindVersion>;
+
 export function tailwindMajor(file: string) {
   return tailwindVersion(file)?.[0];
 }

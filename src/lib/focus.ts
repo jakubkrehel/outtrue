@@ -229,22 +229,15 @@ export function focusAround() {
     },
   };
   return {
-    drawn(opening: Node | undefined, tokens: string[]) {
-      // A bare group lets a component from any file draw focus with group-focus-visible:, so only named groups and peers wait for a relative in this file.
-      if (
-        outside ||
-        tokens.some((token) => utilityOf(token) === "group") ||
-        ((!opening || tokens.some(isAnchor)) && drawers.size > 0)
-      ) {
-        return true;
-      }
-      const above = opening ? holders(opening) : [];
+    drawn(opening: Node) {
+      if (outside) return true;
+      const above = holders(opening);
       return [...drawers].some((drawer) => {
         const around = holders(drawer);
         return (
           drawer === opening ||
           above.includes(drawer) ||
-          (opening !== undefined && around.includes(opening)) ||
+          around.includes(opening) ||
           around.some((holder) => above.includes(holder) && isGroup(holder))
         );
       });
@@ -252,3 +245,13 @@ export function focusAround() {
     visitor,
   };
 }
+
+export const ALWAYS_FOCUSABLE = new Set([
+  "button",
+  "iframe",
+  "select",
+  "summary",
+  "textarea",
+]);
+
+export const DISABLEABLE = new Set(["button", "input", "select", "textarea"]);

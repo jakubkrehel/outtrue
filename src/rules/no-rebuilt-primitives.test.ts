@@ -23,11 +23,12 @@ test("reports raw controls and hand-built overlays", () => {
 
 test("leaves the design system itself alone", () => {
   const result = lint("no-rebuilt-primitives", {
-    "src/design-system/components/button.tsx":
+    "src/design-system/components/button.tsx": PRIMITIVE,
+    "src/design-system/components/toolbar.tsx":
       'export default function Fixture() {\n  return (\n    <button type="button">Save</button>\n  );\n}\n',
   });
 
-  expect(result["src/design-system/components/button.tsx"]).toHaveLength(0);
+  expect(result["src/design-system/components/toolbar.tsx"]).toHaveLength(0);
 });
 
 test("names the primitive for a radio input", () => {
@@ -291,4 +292,26 @@ test("reads a non-breaking space in a label the same in both linters", () => {
   expect(result["src/app/page.tsx"]).toStrictEqual([
     "<label> rebuilds a primitive the design system already has. Use Label.",
   ]);
+});
+
+test("ignores inherited names and checks inputs whose hidden flag is false", () => {
+  const file = "src/page.tsx";
+  expect(
+    lint("no-rebuilt-primitives", {
+      "src/design-system/components/input.tsx": PRIMITIVE,
+      [file]:
+        "const view=<><constructor/><input hidden={false}/><input hidden/><input hidden={flag}/></>;",
+    })[file],
+  ).toStrictEqual([expect.stringContaining("<input> rebuilds")]);
+});
+
+test("honors explicit constructor mappings and empty opt-outs", () => {
+  const file = "src/page.tsx";
+  expect(
+    lint(
+      "no-rebuilt-primitives",
+      { [file]: "const view=<><constructor/><button/></>;" },
+      { elements: { constructor: "Widget", button: "" } },
+    )[file],
+  ).toStrictEqual([expect.stringContaining("<constructor> rebuilds")]);
 });
