@@ -1,7 +1,3 @@
-import { themeOf } from "./css.ts";
-import { type Project } from "./paths.ts";
-import { themed } from "./theme.ts";
-
 export const SIZES: Record<string, string> = {
   "2xl": "1.5rem",
   "3xl": "1.875rem",
@@ -37,54 +33,4 @@ export function remOf(sizes: readonly (string | null)[]) {
     return null;
   }
   return Number(amount) * (unit === "px" ? 1 : unit === "%" ? 0.16 : 16);
-}
-
-const SIZE = /^text-(?:\[(?:length:)?([^\]]+)\]|([\w.-]+))(?:\/.+)?$/;
-
-const scaleOf = themed((sheets) => {
-  const { declared, rootFontSizes } = themeOf(sheets);
-  const rem = remOf(rootFontSizes);
-  const reset = ["--*", "--text-*"].some((key) =>
-    declared
-      .get(key)
-      ?.some(({ theme, value }) => theme !== null && value === "initial"),
-  );
-  const sizes = new Map<string, number>();
-  if (!reset) {
-    for (const [name, value] of Object.entries(SIZES)) {
-      sizes.set(name, pixels(value, rem) ?? Number.NaN);
-    }
-  }
-  for (const [key, entries] of declared) {
-    const name = /^--text-([\w-]+)$/.exec(key)?.[1];
-    if (!name || name.includes("--")) continue;
-    const values = new Set(
-      entries
-        .filter((entry) => entry.theme !== null)
-        .map((entry) => pixels(entry.value, rem)),
-    );
-    if (values.size) {
-      const [only] = values;
-      sizes.set(name, values.size === 1 && only != null ? only : Number.NaN);
-    }
-  }
-  return { rem, sizes };
-});
-
-export function fontSizes(
-  project: Project,
-  theme: string[] | undefined,
-  file: string,
-) {
-  return scaleOf(project, theme, false, file);
-}
-
-export function fontSizeOf(
-  utility: string,
-  { rem, sizes }: ReturnType<typeof fontSizes>,
-) {
-  const [, arbitrary, named = ""] = SIZE.exec(utility) ?? [];
-  return arbitrary === undefined
-    ? (sizes.get(named) ?? Number.NaN)
-    : (pixels(arbitrary, rem) ?? Number.NaN);
 }

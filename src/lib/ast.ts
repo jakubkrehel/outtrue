@@ -135,14 +135,6 @@ export function stringOf(node: Node | undefined) {
     : value;
 }
 
-export function declarationsOf(program: Node) {
-  return (program.body ?? []).map((statement) =>
-    statement.type === "ExportNamedDeclaration"
-      ? statement.declaration
-      : statement,
-  );
-}
-
 // Keep parser nodes intact for ESLint ranges and scope lookups. Consumers
 // only need these four kinds when reading markup children and attributes.
 export function markupKind(node: Node | undefined) {

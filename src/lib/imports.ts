@@ -88,20 +88,6 @@ export function importSites(
   };
 }
 
-export function importVisitor(
-  file: string,
-  alias: Alias,
-  check: (target: string, node: Node) => void,
-  root?: string,
-) {
-  return importSites((source, node) => {
-    const target = resolveImport(file, source, alias, root);
-    if (target) {
-      check(target, node.source ?? node);
-    }
-  });
-}
-
 export function isTypeOnly(node: Node) {
   const specifiers = node.specifiers ?? [];
   return (
