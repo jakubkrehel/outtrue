@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { fixed, lint } from "../rules/rule.test-utils.ts";
+import { fixed, lint, classPage as page } from "../rules/rule.test-utils.ts";
 
 const rule = "outtrue/restricted-classes";
 
@@ -12,9 +12,6 @@ const options = {
     "w-screen": "w-full",
   },
 };
-
-const page = (classes: string) =>
-  `export default function Fixture() {\n  return <div className="${classes}" />;\n}\n`;
 
 test("reports a variant written without its gate, and fixes it", () => {
   const code = page("p-2 md:hover:bg-gray-200 group-hover:opacity-100");

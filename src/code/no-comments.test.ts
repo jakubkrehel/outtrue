@@ -248,3 +248,14 @@ test("counts comments against the baseline", () => {
     ],
   ).toHaveLength(2);
 });
+
+test("code separates consecutive trailing comments from a directive and each other", () => {
+  const result = lint(rule, {
+    "src/item.ts":
+      '// @ts-expect-error\nconst item: number = "hello"; // item label\nconst count = 1; // count label\n',
+  });
+  expect(result["src/item.ts"]).toStrictEqual([
+    expect.stringContaining("item label"),
+    expect.stringContaining("count label"),
+  ]);
+});

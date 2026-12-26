@@ -141,7 +141,12 @@ function paletteOf(
   return palette;
 }
 
-function modelOf(sheets: string[], code: number): Model | null {
+function modelOf(
+  sheets: string[],
+  code: number,
+  unresolved: string[],
+): Model | null {
+  if (unresolved.length > 0) return null;
   const theme = themeOf(sheets);
   const major =
     code === 0
@@ -188,7 +193,7 @@ function modelOf(sheets: string[], code: number): Model | null {
   return {
     classes: theme.classes,
     dark: [...declared.values()].some((placed) =>
-      placed.some(({ dark }) => dark),
+      placed.some(({ dark, value }) => dark || value.includes("light-dark(")),
     ),
     declared,
     names: {

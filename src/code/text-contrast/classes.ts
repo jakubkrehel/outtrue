@@ -1,4 +1,5 @@
 import {
+  propertyOf,
   cookedOf,
   nameOf,
   type Node,
@@ -11,7 +12,6 @@ import { tokensOf } from "../../lib/classes.ts";
 import { keyOf } from "../../lib/elements.ts";
 import {
   type Alternative,
-  emptyFacts,
   type Facts,
   type Group,
   isGroup,
@@ -25,12 +25,6 @@ import {
 const MERGING = new Set(["cn", "twMerge"]);
 
 const DISABLED = /disabled|inactive/i;
-
-function propertyOf(object: Node | null | undefined, key: string) {
-  return valueNode(
-    (object?.properties ?? []).find((property) => keyOf(property) === key),
-  );
-}
 
 export function leavesClass(argument: Node | undefined, depth = 0): boolean {
   if (argument?.type !== "Identifier" || depth > 4) {
@@ -62,7 +56,7 @@ interface Walk {
 
 export function walkOf(reading: Reading): Walk {
   return {
-    facts: emptyFacts(),
+    facts: { tests: new Map(), values: new Map() },
     merged: false,
     reading,
     seen: new Set(),

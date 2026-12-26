@@ -1,3 +1,4 @@
+import { isAriaHidden } from "../lib/accessibility.ts";
 import {
   cookedOf,
   elementName,
@@ -10,6 +11,7 @@ import {
   attributeOf,
   expressionOf,
   hasSpread,
+  isMerged,
   isNamed,
   isOn,
   tagOf,
@@ -54,11 +56,6 @@ const SECTIONS = new Set([
 
 const QUESTION = /^what (?:is|are) (?:(?:an?|the) )?/i;
 
-function isHidden(opening: Node) {
-  const hidden = attributeOf(opening, "aria-hidden");
-  return isOn(hidden) && textOf(hidden) !== "false";
-}
-
 function decoded(part: string) {
   try {
     return decodeURIComponent(part);
@@ -95,10 +92,8 @@ function topicOf(href: string | null, texts: string[]) {
   return null;
 }
 
-function hrefOf(opening: Node | undefined) {
-  const written = opening
-    ? (attributeOf(opening, "href") ?? attributeOf(opening, "to"))
-    : undefined;
+function hrefOf(opening: Node) {
+  const written = attributeOf(opening, "href") ?? attributeOf(opening, "to");
   const held = expressionOf(written);
   if (held?.type === "TemplateLiteral" && held.expressions?.length === 0) {
     return cookedOf(held.quasis?.[0] ?? { type: "" }) ?? null;
@@ -130,7 +125,7 @@ function isIcon(element: Node, icon: RegExp) {
     return false;
   }
   return (
-    isHidden(opening) ||
+    isAriaHidden(opening) ||
     (tagOf(opening) === "img" && textOf(attributeOf(opening, "alt")) === "") ||
     (icon.test(elementName(elementOf(opening))) &&
       !(element.children ?? []).some(
@@ -194,10 +189,20 @@ export const descriptiveLinkText = ratcheted(
         if (
           !opening ||
           !link ||
+          (opening === link &&
+            tagOf(opening) === "a" &&
+            !attributeOf(opening, "href") &&
+            !attributeOf(opening, "role") &&
+            !attributeOf(opening, "render") &&
+            !isMerged(opening)) ||
           text === null ||
           !texts.includes(plain(text)) ||
           [opening, link].some(
-            (each) => hasSpread(each) || isNamed(each) || isHidden(each),
+            (each) =>
+              hasSpread(each) ||
+              isNamed(each) ||
+              isAriaHidden(each) ||
+              isOn(attributeOf(each, "hidden")),
           )
         ) {
           return;

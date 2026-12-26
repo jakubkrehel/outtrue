@@ -5,6 +5,7 @@ import {
   type Fixer,
   innerRange,
   lastName,
+  CALLBACKS,
   type Node,
   openingOf,
   markupKind,
@@ -55,8 +56,6 @@ const PLACED =
 const MOST_COLUMNS = 12;
 
 const MAPS = new Set(["flatMap", "map"]);
-
-const CALLBACKS = new Set(["ArrowFunctionExpression", "FunctionExpression"]);
 
 interface Bare {
   at: number;

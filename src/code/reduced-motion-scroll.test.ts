@@ -113,7 +113,7 @@ test("leaves a scroll behind a reduced-motion check", () => {
     [path]: `import { useEffect } from "react";
 import { useReducedMotion } from "motion/react";
 
-export function Thread({ node, options }: { node: HTMLElement; options: ScrollToOptions }) {
+export function Thread(node: HTMLElement, options: ScrollToOptions) {
   const reduce = useReducedMotion();
   const instant = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -283,4 +283,31 @@ function custom(list: List, window: List) {
   expect(
     ts.getPreEmitDiagnostics(program).map((d) => d.messageText),
   ).toStrictEqual([]);
+});
+
+test("does not introduce a call to a shadowing parameter", () => {
+  const code =
+    'function go(matchMedia: boolean) { window.scrollTo({behavior: "smooth"}) }\n';
+  expect(lint(rule, { [path]: code })[path]).toStrictEqual([
+    scrolled("scrollTo").replace("matchMedia", "globalThis.matchMedia"),
+  ]);
+  expect(fixed(rule, code)).toBe(code);
+});
+test("a preference check that falls through still scrolls", () => {
+  const code =
+    'if (matchMedia("(prefers-reduced-motion: reduce)").matches) warn(); window.scrollTo({behavior:"smooth"});';
+  expect(lint(rule, { [path]: code })[path]).toStrictEqual([
+    scrolled("scrollTo"),
+  ]);
+});
+test("requires both a reduced-motion query and a scroll reset", () => {
+  const files = {
+    ...tailwind,
+    "src/app/globals.css":
+      '@import "tailwindcss"; @media (prefers-reduced-motion:no-preference){html{scroll-behavior:auto}} @media (prefers-reduced-motion:reduce){html{scroll-behavior:smooth}}',
+    "src/app/layout.tsx": layout("scroll-smooth"),
+  };
+  expect(lint(rule, files)["src/app/layout.tsx"]).toStrictEqual([
+    smoothClass("scroll-smooth"),
+  ]);
 });

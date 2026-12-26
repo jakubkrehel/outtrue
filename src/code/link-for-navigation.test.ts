@@ -226,3 +226,13 @@ test("reads the components option", () => {
     sameTab("button", 'router.push("/settings")', '<Link href="/settings">'),
   ]);
 });
+
+test("leaves spread arguments and destinations with click-time effects", () => {
+  const result = lint(rule, {
+    "src/page.tsx": page(`<button onClick={() => window.open(...args)} />
+    <button onClick={() => router.push(createOrder())} />
+    <button onClick={() => location.href = urls[i++]} />
+    <button onClick={() => router.push(url = next)} />`),
+  });
+  expect(result["src/page.tsx"]).toStrictEqual([]);
+});

@@ -213,13 +213,13 @@ test("reads a namespaced or member element without failing", () => {
   expect(result["src/app/empty.tsx"] ?? []).toHaveLength(0);
 });
 
-test("lets a stylesheet override the radii it imports", () => {
+test("leaves a radius with distinct imported and local values", () => {
   const result = lint(rule, {
     "src/app/globals.css":
       '@import "tailwindcss";\n@import "./tokens.css";\n\n@theme {\n  --radius-card: 1rem;\n}\n',
     "src/app/tokens.css": "@theme {\n  --radius-card: 0.5rem;\n}\n",
     "src/app/page.tsx": page(
-      '<div className="rounded-card p-1"><div className="rounded-[12px]">x</div></div>',
+      '<div className="rounded-card p-1"><div className="rounded-[8px]">x</div></div>',
     ),
   });
 
@@ -232,7 +232,7 @@ test("leaves a radius or spacing step that a class redefines", () => {
       '@import "tailwindcss";\n@import "./themes.css";\n\n@theme {\n  --radius-lg: 1rem;\n}\n\n.dense {\n  --radius-lg: 0.5rem;\n}\n',
     "src/app/themes.css": ".theme-dense {\n  --spacing: 0.2rem;\n}\n",
     "src/app/page.tsx": page(
-      '<div className="rounded-lg p-1"><div className="rounded-xl">x</div></div>\n      <div className="rounded-3xl p-2"><div className="rounded-2xl">x</div></div>',
+      '<div className="rounded-lg p-[4px]"><div className="rounded-md">x</div></div>\n      <div className="rounded-3xl p-2"><div className="rounded-xl">x</div></div>',
     ),
   });
 
@@ -244,6 +244,7 @@ test("leaves an inset changed by an inline style or a nonuniform border", () => 
     "src/app/page.tsx": page(
       [
         '<div className="rounded-2xl p-1" style={{padding: 8}}><div className="rounded-lg" /></div>',
+        '<div className="rounded-2xl p-1" style={{paddingInlineStart: 8, paddingBlockStart: 8}}><div className="rounded-lg" /></div>',
         '<div className="rounded-2xl p-1"><div className="rounded-lg" style={{borderRadius: 12}} /></div>',
         '<div className="rounded-2xl p-1 border-t-4"><div className="rounded-lg" /></div>',
         '<div className="rounded-2xl p-1 border-[4px]"><div className="rounded-lg" /></div>',

@@ -1,11 +1,8 @@
 import { expect, test } from "vitest";
 
-import { lint } from "../rules/rule.test-utils.ts";
+import { lint, page } from "../rules/rule.test-utils.ts";
 
 const rule = "outtrue/muted-autoplay";
-
-const page = (body: string) =>
-  `export default function Fixture(props: { className?: string }) {\n  return (\n    <section>\n      ${body}\n    </section>\n  );\n}\n`;
 
 test("reports an autoplaying video with no muted", () => {
   const result = lint(rule, {

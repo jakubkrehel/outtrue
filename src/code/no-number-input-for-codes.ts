@@ -1,5 +1,5 @@
 import { attributeName, type Node, type Visitor } from "../lib/ast.ts";
-import { attributeOf, tagOf, textOf } from "../lib/elements.ts";
+import { attributeOf, hasSpreadAfter, tagOf, textOf } from "../lib/elements.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 const CODES = new Set([
@@ -24,6 +24,9 @@ export const noNumberInputForCodes = ratcheted({}, ({ report }): Visitor => ({
     if (
       tagOf(node) !== "input" ||
       !type ||
+      !autoComplete ||
+      hasSpreadAfter(type) ||
+      hasSpreadAfter(autoComplete) ||
       textOf(type) !== "number" ||
       !field
     ) {

@@ -2,17 +2,12 @@ import { join } from "node:path";
 
 import { type Node, openingOf, type Visitor } from "../lib/ast.ts";
 import { classSites, tokensOf, variantsOf } from "../lib/classes.ts";
-import { type Theme, themeOf } from "../lib/css.ts";
+import { type Switch as Switches, type Theme, themeOf } from "../lib/css.ts";
 import { writtenClasses } from "../lib/elements.ts";
 import { list } from "../lib/options.ts";
 import { markupRule } from "../lib/template.ts";
 import { tailwindMajor } from "../lib/tailwind.ts";
 import { themed, themeFiles } from "../lib/theme.ts";
-
-interface Switches {
-  media: boolean;
-  selectors: string[];
-}
 
 type Mismatch =
   | { tokens: string | null; variant: string }
@@ -150,11 +145,8 @@ export const darkVariantMatchesTheme = markupRule(
     if (!mismatch) {
       return {};
     }
-    const [sheet = project.source("app/globals.css")] = themeFiles(
-      project,
-      theme,
-      file,
-    );
+    const sheets = themeFiles(project, theme, file);
+    const sheet = sheets.length === 1 ? sheets[0]! : "the configured theme";
     return classSites(functions, (strings, { attribute }) => {
       for (const string of strings) {
         const token = tokensOf(string.text).find(isDark);

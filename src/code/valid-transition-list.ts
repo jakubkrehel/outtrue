@@ -167,7 +167,7 @@ export const validTransitionList = markupRule(
             const inner =
               locked ||
               (node.parent?.type === "JSXAttribute" &&
-                ENTITY.test(String(node.raw ?? "")))
+                ENTITY.test(node.raw ?? ""))
                 ? undefined
                 : innerRange(node, text);
             report({
@@ -184,7 +184,9 @@ export const validTransitionList = markupRule(
             continue;
           }
           for (const entry of entries) {
-            const property = TAILWIND_NAMES[entry];
+            const property = Object.hasOwn(TAILWIND_NAMES, entry)
+              ? TAILWIND_NAMES[entry]
+              : undefined;
             const near = property ? undefined : nearest(entry);
             if (property) {
               report({

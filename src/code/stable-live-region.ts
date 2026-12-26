@@ -6,6 +6,7 @@ import {
   type Visitor,
 } from "../lib/ast.ts";
 import {
+  LIVE_ROLES,
   attributeOf,
   holders,
   isHost,
@@ -13,8 +14,6 @@ import {
   textOf,
 } from "../lib/elements.ts";
 import { ratcheted } from "../lib/ratchet.ts";
-
-const ROLES = new Set(["alert", "log", "status"]);
 
 function politeRegion(opening: Node) {
   const live = attributeOf(opening, "aria-live");
@@ -32,7 +31,7 @@ function isLive(opening: Node) {
   const live = attributeOf(opening, "aria-live");
   return live
     ? textOf(live) !== "off"
-    : ROLES.has(textOf(attributeOf(opening, "role")) ?? "");
+    : LIVE_ROLES.has(textOf(attributeOf(opening, "role")) ?? "");
 }
 
 function isBranch(node: Node) {
@@ -51,7 +50,10 @@ function branchesOf(node: Node | undefined): (Node | undefined)[] {
 
 export const stableLiveRegion = ratcheted({}, ({ report, source }): Visitor => {
   const keyOf = (opening: Node) => {
-    const key = valueNode(attributeOf(opening, "key"));
+    const attribute = attributeOf(opening, "key");
+    const literal = textOf(attribute);
+    if (literal !== null) return JSON.stringify(literal);
+    const key = valueNode(attribute);
     return key ? source.getText(key) : "";
   };
   return {

@@ -86,6 +86,7 @@ function windowOpen(call: Node): Navigation | null {
   const rel = settings.split(/[\s,]+/).filter(Boolean);
   if (
     !destination ||
+    destination.type === "SpreadElement" ||
     opened === null ||
     rel.some((setting) => !OPENER.has(setting.toLowerCase()))
   ) {
@@ -190,6 +191,12 @@ function readsLate(destination: Node, handler: Node) {
   );
   return nodesIn(destination).some(
     (node) =>
+      node.type === "CallExpression" ||
+      node.type === "NewExpression" ||
+      node.type === "TaggedTemplateExpression" ||
+      node.type === "AssignmentExpression" ||
+      node.type === "UpdateExpression" ||
+      (node.type === "UnaryExpression" && node.operator === "delete") ||
       (node.type === "Identifier" && params.has(nameOf(node) ?? "")) ||
       (node.type === "MemberExpression" &&
         !node.computed &&

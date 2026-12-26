@@ -183,3 +183,15 @@ test("reports a dev route with no guard here or in a layout above", () => {
       .flatMap(([, messages]) => messages),
   ).toHaveLength(0);
 });
+
+test("allowIn exempts imports but still requires a route guard", () => {
+  const path = "src/app/dev/page.tsx";
+  const result = lint(
+    rule,
+    { [path]: 'import "esqia"; import("esqia/editor");\n' + page },
+    { ...options, allowIn: [path] },
+  );
+  expect(result[path]).toStrictEqual([
+    expect.stringContaining("dev-only route"),
+  ]);
+});

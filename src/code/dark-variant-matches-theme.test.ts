@@ -96,6 +96,7 @@ test("reads the stylesheets named in theme and the files they import", () => {
   const result = lint(
     rule,
     {
+      "src/app/globals.css": `@import "tailwindcss";\n${MEDIA_TOKENS}`,
       "src/styles/globals.css": `@import "tailwindcss";\n@import "./tokens.css";\n\n@custom-variant dark (&:where(.dark, .dark *));\n`,
       "src/styles/tokens.css": `@layer base {\n${MEDIA_TOKENS}}\n\n@theme inline {\n  --color-gray-100: var(--color-gray-100);\n}\n`,
       "src/app/page.tsx": page(
@@ -269,4 +270,19 @@ test("leaves tokens that a section class redefines", () => {
   });
 
   expect(result["src/app/page.tsx"]).toStrictEqual([]);
+});
+
+test("does not attribute a combined theme to its first file", () => {
+  const result = lint(
+    rule,
+    {
+      "src/tokens.css": "@theme { --radius-card: 1rem; }",
+      "src/main.css": `@import "tailwindcss";\n${CLASS_TOKENS}`,
+      "src/app/page.tsx": page('<div className="dark:bg-background"/>'),
+    },
+    { theme: ["src/tokens.css", "src/main.css"] },
+  );
+  expect(result["src/app/page.tsx"]).toStrictEqual([
+    expect.stringContaining("color tokens in the configured theme switch"),
+  ]);
 });

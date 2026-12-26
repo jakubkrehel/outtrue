@@ -1,3 +1,4 @@
+import { mayExit } from "../lib/branch-exit.ts";
 import {
   attributeName,
   elementName,
@@ -31,13 +32,13 @@ function guarded(block: Node, statement: Node) {
   const statements = statementsOf(block);
   return statements
     .slice(0, Math.max(statements.indexOf(statement), 0))
-    .some((earlier) => GUARDS.has(earlier.type));
+    .some((earlier) => GUARDS.has(earlier.type) && mayExit(earlier));
 }
 
 function itemName(callback: Node, call: Node) {
   const [item, index] = callback.params ?? [];
   if (lastName(call.callee?.object) === "Children") {
-    return nameOf(index) ?? "index";
+    return nameOf(index);
   }
   if (item?.type === "ObjectPattern") {
     const names = (item.properties ?? []).flatMap((property) => {
@@ -46,9 +47,9 @@ function itemName(callback: Node, call: Node) {
         nameOf(value?.type === "AssignmentPattern" ? value.left : value) ?? []
       );
     });
-    return names.find((name) => name === "id") ?? names[0] ?? "id";
+    return names.find((name) => name === "id") ?? names[0] ?? nameOf(index);
   }
-  return nameOf(item) ?? "id";
+  return nameOf(item) ?? nameOf(index);
 }
 
 function itemOf(attribute: Node, text: (node: Node) => string) {
@@ -77,10 +78,14 @@ function itemOf(attribute: Node, text: (node: Node) => string) {
       ) {
         return null;
       }
-      if (key?.type === "TemplateLiteral") {
+      if (key?.type === "TemplateLiteral" && key.expressions?.length) {
         return text(key).slice(1, -1);
       }
-      return `\${${key && key.type !== "Literal" ? text(key) : itemName(current, call)}}`;
+      const expression =
+        key && key.type !== "Literal" && key.type !== "TemplateLiteral"
+          ? text(key)
+          : itemName(current, call);
+      return expression ? `\${${expression}}` : "";
     }
     child = current;
     current = current.parent;
@@ -97,9 +102,10 @@ export const uniqueLayoutId = ratcheted({}, ({ report, source }): Visitor => ({
       isMotionMember(node.parent)
         ? itemOf(node, (held) => source.getText(held))
         : null;
-    if (id !== null && item !== null) {
+    if (item !== null) {
+      const example = item ? `: layoutId={\`${id}-${item}\`}` : "";
       report({
-        message: `layoutId="${id}" is on every element this map renders, and a layoutId has to be unique among mounted elements. Render the element for one item only, or build the id from the item's key: layoutId={\`${id}-${item}\`}.`,
+        message: `layoutId="${id}" is on every element this map renders, and a layoutId has to be unique among mounted elements. Render the element for one item only, or build the id from the item's key${example}.`,
         node,
       });
     }

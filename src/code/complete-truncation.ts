@@ -8,10 +8,12 @@ import {
   CLASS_FUNCTIONS,
   classAttribute,
   utilityOf,
+  tokensOf,
   variantsOf,
 } from "../lib/classes.ts";
 import {
   attributeOf,
+  classesOn,
   describe,
   expressionOf,
   FIELDS,
@@ -24,6 +26,8 @@ import {
   writtenClasses,
 } from "../lib/elements.ts";
 import {
+  DESCENDANTS,
+  CHILDREN,
   addClass,
   displayOf,
   isColumn,
@@ -37,10 +41,10 @@ import { list } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 const CLIPS =
-  /^(?:overflow-(?:x-)?(?:auto|clip|hidden|scroll)|overflow-y-(?:auto|hidden|scroll)|truncate|line-clamp-.+|\[overflow(?:-[xy])?:(?:auto|clip|hidden|scroll)\])$/;
+  /^(?:overflow-(?:x-)?(?:auto|clip|hidden|scroll)|overflow-y-(?:auto|hidden|scroll)|truncate|line-clamp-(?!none$).+|\[overflow(?:-[xy])?:(?:auto|clip|hidden|scroll)\])$/;
 
 const ONE_LINE =
-  /^(?:whitespace-(?:nowrap|pre)|text-nowrap|truncate|line-clamp-.+|\[(?:white-space|text-wrap(?:-mode)?):(?:nowrap|pre)\])$/;
+  /^(?:whitespace-(?:nowrap|pre)|text-nowrap|truncate|line-clamp-(?!none$).+|\[(?:white-space|text-wrap(?:-mode)?):(?:nowrap|pre)\])$/;
 
 const CLIP_STYLES = new Set(["overflow", "overflowX", "overflowY"]);
 
@@ -72,10 +76,6 @@ const SELF_STOPPED = /^(?:self-(?!stretch$|auto$).+|m[xlrse]?-auto)$/;
 
 const CONTAINED =
   /^(?:@container(?:-size)?(?:\/.+)?|contain-(?:size|inline-size|strict)|\[container-type:(?:inline-)?size\]|\[contain:[^\]]*(?:size|strict)[^\]]*\])$/;
-
-const CHILDREN = /^(?:\*{1,2}|\[&.+\])$/;
-
-const DESCENDANTS = /^(?:\*\*|\[&_.+\])$/;
 
 const ITEM_STYLES = new Set([
   "contain",
@@ -170,8 +170,24 @@ function wrapping(base: string[]) {
 export const completeTruncation = ratcheted(
   { functions: list(CLASS_FUNCTIONS) },
   ({ options: { functions }, report }): Visitor => {
+    const conditionalLayout = (opening: Node) =>
+      classesOn(opening, functions).strings.some(
+        ({ conditional, text }) =>
+          conditional &&
+          unvaried(tokensOf(text)).some(
+            (utility) =>
+              isFlex(utility) ||
+              utility === "truncate" ||
+              utility === "text-ellipsis" ||
+              BREAKS.test(utility) ||
+              ELLIPSIS_CLIPS.test(utility) ||
+              NOWRAP.test(utility),
+          ),
+      );
     const read = (opening: Node) =>
-      isHost(opening, MOTION) ? writtenClasses(opening, functions) : null;
+      isHost(opening, MOTION) && !conditionalLayout(opening)
+        ? writtenClasses(opening, functions)
+        : null;
     const reported = new Set<Node>();
 
     const blockified = (opening: Node) => {
@@ -257,6 +273,7 @@ export const completeTruncation = ratcheted(
       const found = wrapping(unvaried(classes));
       if (
         !found ||
+        conditionalLayout(node) ||
         !isHost(node, MOTION) ||
         !(node.parent?.children ?? []).some(isDynamic)
       ) {

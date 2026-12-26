@@ -1,7 +1,13 @@
 import { cookedOf, type Node, stringOf, type Visitor } from "../lib/ast.ts";
 import { CLASS_FUNCTIONS, tokensOf, utilityOf } from "../lib/classes.ts";
-import { elementStyles } from "../lib/css.ts";
-import { holders, styleSets, tagOf, writtenClasses } from "../lib/elements.ts";
+import { styledTags } from "../lib/typography.ts";
+import {
+  holders,
+  styleKey,
+  styleSets,
+  tagOf,
+  writtenClasses,
+} from "../lib/elements.ts";
 import { rendersImage } from "../lib/imports.ts";
 import { list } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
@@ -21,14 +27,7 @@ const WRAP_PROPERTIES = new Set([
   "white-space",
 ]);
 
-const EVERY_ELEMENT = new Set(["*", ":root", "body", "html"]);
-
-const WRAP_STYLES = new Set([
-  "textWrap",
-  "textWrapMode",
-  "textWrapStyle",
-  "whiteSpace",
-]);
+const WRAP_STYLES = new Set([...WRAP_PROPERTIES].map(styleKey));
 
 const SHORT = 3;
 
@@ -36,6 +35,7 @@ const PROSE_WORDS = 50;
 const PROSE_CHARACTERS = 300;
 
 interface Length {
+  inWord: boolean;
   words: number;
   characters: number;
   line: number;
@@ -51,13 +51,16 @@ function measure(node: Node | undefined, prior: Length): Length {
         node.type === "TemplateElement" ? cookedOf(node) : stringOf(node);
       const text = raw?.trim().replaceAll(/\s+/g, " ");
       if (!text) {
-        return prior;
+        return raw ? { ...prior, inWord: false } : prior;
       }
-      const words = text.split(" ").length;
+      const joined = prior.inWord && !/^\s/.test(raw ?? "");
+      const words = text.split(" ").length - Number(joined);
       const line = prior.line + words;
       return {
+        inWord: !/\s$/.test(raw ?? ""),
         words: prior.words + words,
-        characters: prior.characters + text.length + (prior.words ? 1 : 0),
+        characters:
+          prior.characters + text.length + (prior.words && !joined ? 1 : 0),
         line,
         longest: Math.max(line, prior.longest),
       };
@@ -73,6 +76,7 @@ function measure(node: Node | undefined, prior: Length): Length {
           : measure(node.left ?? node.consequent, prior);
       const right = measure(node.right ?? node.alternate, prior);
       return {
+        inWord: left.inWord || right.inWord,
         words: Math.max(left.words, right.words),
         characters: Math.max(left.characters, right.characters),
         line: Math.max(left.line, right.line),
@@ -82,7 +86,7 @@ function measure(node: Node | undefined, prior: Length): Length {
     case "JSXElement":
     case "JSXFragment": {
       if (node.openingElement && tagOf(node.openingElement) === "br") {
-        return { ...prior, line: 0 };
+        return { ...prior, inWord: false, line: 0 };
       }
       return (node.children ?? []).reduce(
         (size, child) => measure(child, size),
@@ -106,7 +110,13 @@ function proseMarker(token: string) {
 }
 
 function needsWrap(node: Node, heading: boolean) {
-  const size = measure(node, { words: 0, characters: 0, line: 0, longest: 0 });
+  const size = measure(node, {
+    inWord: false,
+    words: 0,
+    characters: 0,
+    line: 0,
+    longest: 0,
+  });
   return (
     size.longest > SHORT &&
     (heading ||
@@ -121,23 +131,16 @@ export const textWrap = ratcheted(
       return {};
     }
     let image = false;
-    let wrapped: Set<string> | undefined;
+
     const read = (opening: Node) =>
       writtenClasses(opening, functions)?.map(utilityOf);
-    const wrappedInStylesheet = (tag: string) => {
-      wrapped ??= new Set(
-        elementStyles(project).flatMap(({ elements, property, value }) =>
-          WRAP_PROPERTIES.has(property) ||
-          (property === "@apply" &&
-            tokensOf(value).some((token) => SETTLED.test(utilityOf(token))))
-            ? elements.map((element) =>
-                EVERY_ELEMENT.has(element) ? "*" : element,
-              )
-            : [],
-        ),
-      );
-      return wrapped.has("*") || wrapped.has(tag);
-    };
+    const wrappedInStylesheet = styledTags(
+      project,
+      ({ property, value }) =>
+        WRAP_PROPERTIES.has(property) ||
+        (property === "@apply" &&
+          tokensOf(value).some((token) => SETTLED.test(utilityOf(token)))),
+    );
     return {
       JSXElement(node: Node) {
         const opening = node.openingElement;

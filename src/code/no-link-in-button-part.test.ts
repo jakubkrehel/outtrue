@@ -65,3 +65,12 @@ test("reads the components option", () => {
 
   expect(result["src/app/page.tsx"]).toHaveLength(1);
 });
+
+test("reads a single unconditional return in a render callback", () => {
+  const result = lint(rule, {
+    "src/page.tsx":
+      page(`<Dialog.Close render={props => { return <a {...props} href="/docs" />; }} />
+  <Dialog.Close render={props => { if (visible) return <a {...props} />; return null; }} />`),
+  });
+  expect(result["src/page.tsx"]).toHaveLength(1);
+});

@@ -15,6 +15,8 @@ import {
   utilityOf,
   variantsOf,
 } from "../lib/classes.ts";
+import { mayExit } from "../lib/branch-exit.ts";
+import { walk } from "../lib/css.ts";
 import { bindingOf } from "../lib/bindings.ts";
 import { keyOf } from "../lib/elements.ts";
 import { list } from "../lib/options.ts";
@@ -30,26 +32,24 @@ const NAME = /[\w$]+/g;
 
 const WRAPPERS = new Set(["TSAsExpression", "TSSatisfiesExpression"]);
 
-const REDUCED_QUERY = /@media[^{]*prefers-reduced-motion[^{]*\{/g;
+const REDUCED_QUERY =
+  /@media\b[^{}]*\(\s*prefers-reduced-motion\s*(?::\s*reduce\s*)?\)/i;
 
 const MOTION_VARIANTS = new Set(["motion-reduce", "motion-safe"]);
 
 const QUERY = "(prefers-reduced-motion: reduce)";
 
 function resetsScroll(css: string) {
-  return [...css.matchAll(REDUCED_QUERY)].some((match) => {
-    let depth = 1;
-    let end = match.index + match[0].length;
-    while (end < css.length && depth > 0) {
-      if (css[end] === "{") {
-        depth++;
-      } else if (css[end] === "}") {
-        depth--;
-      }
-      end++;
-    }
-    return css.slice(match.index, end).includes("scroll-behavior");
-  });
+  return walk(css).declarations.some(
+    ({ property, value, context }) =>
+      property.toLowerCase() === "scroll-behavior" &&
+      /^(?:auto|initial|unset|revert|revert-layer)$/i.test(value) &&
+      context.some(
+        (rule) =>
+          REDUCED_QUERY.test(rule) &&
+          !/\bnot\s+(?:\w+\s+and\s+)?\(\s*prefers-reduced-motion/i.test(rule),
+      ),
+  );
 }
 
 const resetIn = themed(
@@ -96,7 +96,9 @@ function isGuarded(call: Node, mentions: (test: Node | undefined) => boolean) {
           .slice(0, statementsOf(holder).indexOf(child))
           .some(
             (statement) =>
-              statement.type === "IfStatement" && mentions(statement.test),
+              statement.type === "IfStatement" &&
+              mentions(statement.test) &&
+              mayExit(statement),
           ));
     if (guarded) {
       return true;
@@ -230,9 +232,18 @@ export const reducedMotionScroll = markupRule(
           ) {
             continue;
           }
+          const shadowed = bindingOf({
+            type: "Identifier",
+            name: "matchMedia",
+            parent: smooth.literal,
+          });
+          const query = shadowed ? "globalThis.matchMedia" : "matchMedia";
           report({
-            fix: smooth.exact ? instantFix(smooth.literal) : undefined,
-            message: `behavior: "smooth" in ${nameOf(call.callee?.property)}() animates the scroll even when the system asks for reduced motion. Write behavior: matchMedia("${QUERY}").matches ? "instant" : "smooth".`,
+            fix:
+              smooth.exact && !shadowed
+                ? instantFix(smooth.literal)
+                : undefined,
+            message: `behavior: "smooth" in ${nameOf(call.callee?.property)}() animates the scroll even when the system asks for reduced motion. Write behavior: ${query}("${QUERY}").matches ? "instant" : "smooth".`,
             node: smooth.literal,
           });
         }

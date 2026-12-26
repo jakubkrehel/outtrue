@@ -139,3 +139,17 @@ test("reports nothing with no imports listed", () => {
     lint(rule, { "src/app/page.tsx": admin })["src/app/page.tsx"],
   ).toHaveLength(0);
 });
+
+test("exempts a dotted module's own test but not a sibling with a longer name", () => {
+  const code = 'import { x } from "./admin.server";';
+  const result = lint(
+    rule,
+    {
+      "src/lib/admin.server.test.ts": code,
+      "src/lib/admin.servers.test.ts": code,
+    },
+    { imports: { "@/lib/admin.server": { allowIn: [] } } },
+  );
+  expect(result["src/lib/admin.server.test.ts"]).toStrictEqual([]);
+  expect(result["src/lib/admin.servers.test.ts"]).toHaveLength(1);
+});

@@ -106,7 +106,7 @@ function statesOf(pattern: Node | undefined): string[] {
 
 export const pausableVideo = ratcheted({}, ({ report }): Visitor => {
   const toggles = new Set<string>();
-  const videos: Node[] = [];
+  const videos: { video: Node; autoPlay: Node }[] = [];
   return {
     JSXOpeningElement(node: Node) {
       const autoPlay =
@@ -121,20 +121,18 @@ export const pausableVideo = ratcheted({}, ({ report }): Visitor => {
         !mayPause(node) &&
         !holders(node).some(isClosable)
       ) {
-        videos.push(node);
+        videos.push({ video: node, autoPlay });
       }
     },
     "Program:exit"() {
-      for (const video of videos) {
+      for (const { video, autoPlay } of videos) {
         const shownByToggle = conditionsOf(video).some((test) =>
           nodesIn(test).some(
             (node) =>
               node.type === "Identifier" && toggles.has(nameOf(node) ?? ""),
           ),
         );
-        const autoPlay =
-          attributeOf(video, "autoPlay") ?? attributeOf(video, "autoplay");
-        if (shownByToggle || !autoPlay) {
+        if (shownByToggle) {
           continue;
         }
         const written = `<${elementName(elementOf(video))} ${attributeName(autoPlay) ?? "autoPlay"} loop>`;

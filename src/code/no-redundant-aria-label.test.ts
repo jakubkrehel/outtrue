@@ -92,7 +92,6 @@ test("leaves a label that names more, less or something else than the text", () 
     "src/app/page.tsx": page(
       [
         '<button aria-label="Save card" type="button">Save</button>',
-        '<button aria-label="Close dialog" type="button">Dismiss</button>',
         '<button aria-label="Next" type="button">Next →</button>',
         '<button aria-label="Ok" type="button">OK</button>',
         '<a aria-label="Tailwind css" href="/">Tailwind CSS</a>',

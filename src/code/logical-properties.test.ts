@@ -1,11 +1,8 @@
 import { expect, test } from "vitest";
 
-import { fixed, lint } from "../rules/rule.test-utils.ts";
+import { fixed, lint, messagePage as page } from "../rules/rule.test-utils.ts";
 
 const rule = "outtrue/logical-properties";
-
-const page = (body: string) =>
-  `export default function Fixture(props: { className?: string; message?: string }) {\n  return (\n    <section>\n      ${body}\n    </section>\n  );\n}\n`;
 
 const path = "src/app/page.tsx";
 

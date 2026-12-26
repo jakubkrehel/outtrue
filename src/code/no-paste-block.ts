@@ -36,7 +36,8 @@ function called(statement: Node, event: string) {
     : null;
 }
 
-const LISTENED = /\(\s*(["'`])paste\1/;
+const LISTENED =
+  /\b(?:addEventListener|on|once|addListener|listen|useEventListener)\s*\(\s*(["'`])paste\1/;
 
 export const noPasteBlock = ratcheted({}, ({ report, source }): Visitor => {
   let listened: boolean | undefined;

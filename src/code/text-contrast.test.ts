@@ -6,11 +6,10 @@ const rule = "outtrue/text-contrast";
 
 // Keep the full WCAG regression suite on its original level.
 function lint(
-  id: string,
   files: Record<string, string>,
   options?: Record<string, unknown>,
 ) {
-  return runLint(id, files, { level: "AA", ...options });
+  return runLint(rule, files, { level: "AA", ...options });
 }
 
 const path = "src/app/page.tsx";
@@ -67,7 +66,6 @@ function contrast(
   options?: Record<string, unknown>,
 ) {
   return lint(
-    rule,
     { "src/app/globals.css": styles, [path]: page(body, head) },
     options,
   )[path];
@@ -126,7 +124,7 @@ test("reports a cva variant and a conditional class with the classes always writ
 });
 
 test("reports a component that passes its children through a spread", () => {
-  const result = lint(rule, {
+  const result = lint({
     "src/app/globals.css": STYLES,
     "src/components/button.tsx":
       'import { cn } from "@/lib/utils";\n\nexport function Button({ className, ...props }: React.ComponentProps<"button">) {\n  return <button className={cn("bg-red-500 text-white", className)} {...props} />;\n}\n',
@@ -400,7 +398,7 @@ test("measures the classes that a condition brings along", () => {
 
 test("leaves test files", () => {
   const body = '<button className="bg-red-500 text-white">Delete</button>';
-  const result = lint(rule, {
+  const result = lint({
     "src/app/globals.css": STYLES,
     "src/app/page.test.tsx": page(body),
     "src/test/fixtures/page.tsx": page(body),
@@ -415,7 +413,7 @@ test("leaves test files", () => {
 });
 
 test("leaves a library container whose parts paint their own text", () => {
-  const result = lint(rule, {
+  const result = lint({
     "src/app/globals.css": STYLES,
     "src/components/tabs.tsx":
       'import * as TabsPrimitive from "@radix-ui/react-tabs";\nimport { cn } from "@/lib/utils";\n\nexport function TabsList({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.List>) {\n  return <TabsPrimitive.List className={cn("bg-gray-100 text-gray-400", className)} {...props} />;\n}\n\nexport function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Trigger>) {\n  return <TabsPrimitive.Trigger className={cn("text-gray-950 data-[state=active]:bg-white", className)} {...props} />;\n}\n',
@@ -460,7 +458,7 @@ test("leaves tokens that a scoped theme or a style prop redefines", () => {
 test("stays quiet without a Tailwind 4 stylesheet it can read", () => {
   const body = '<button className="bg-red-500 text-white">Delete</button>';
 
-  expect(lint(rule, { [path]: page(body) })[path]).toStrictEqual([]);
+  expect(lint({ [path]: page(body) })[path]).toStrictEqual([]);
   expect(
     contrast(body, `${STYLES}@config "../../tailwind.config.js";\n`),
   ).toStrictEqual([]);
@@ -479,7 +477,7 @@ test("uses the Tailwind 3 palette when the project depends on Tailwind 3", () =>
     contrast('<span className="bg-indigo-500 text-white">New</span>'),
   ).toStrictEqual([]);
   expect(
-    lint(rule, {
+    lint({
       ...files,
       "package.json": JSON.stringify({
         devDependencies: { tailwindcss: "^3.4.0" },
@@ -489,7 +487,7 @@ test("uses the Tailwind 3 palette when the project depends on Tailwind 3", () =>
     "text-white on bg-indigo-500 measures 4.47:1, under the 4.5:1 that text needs. bg-indigo-600 measures 6.28:1.",
   ]);
   expect(
-    lint(rule, {
+    lint({
       ...files,
       "package.json": JSON.stringify({
         devDependencies: { tailwindcss: "^3.4.0" },
@@ -523,8 +521,8 @@ test("measures only the appearances it is given", () => {
 
 test("reads the theme from the stylesheets it is given", () => {
   const result = lint(
-    rule,
     {
+      "src/app/globals.css": STYLES,
       "src/styles/globals.css": `${STYLES}@import "./tokens.css";\n`,
       "src/styles/tokens.css":
         "@theme inline {\n  --color-accent: var(--color-sky-400);\n}\n",
@@ -560,7 +558,7 @@ test("reads each Tailwind 3 app's own stylesheet when their configs match", () =
   const layers =
     "@tailwind base;\n@tailwind components;\n@tailwind utilities;\n";
   const title = page('<p className="bg-white text-2xl text-red-500">Title</p>');
-  const result = lint(rule, {
+  const result = lint({
     "apps/a/package.json": manifest,
     "apps/a/src/app/globals.css": `${layers}\nhtml {\n  font-size: 62.5%;\n}\n`,
     "apps/a/src/app/page.tsx": title,
@@ -579,7 +577,7 @@ test("reads each Tailwind 3 app's own stylesheet when their configs match", () =
 });
 
 test("lets a stylesheet override the tokens it imports", () => {
-  const result = lint(rule, {
+  const result = lint({
     "src/app/globals.css": `${STYLES}@import "./tokens.css";\n\n@theme inline {\n  --color-ink: #595959;\n}\n`,
     "src/app/tokens.css": "@theme inline {\n  --color-ink: #aaaaaa;\n}\n",
     [path]: page('<p className="bg-white text-ink">{title}</p>'),
@@ -589,7 +587,7 @@ test("lets a stylesheet override the tokens it imports", () => {
 });
 
 test("keeps the stylesheet that a CSS module imports for reference as the theme", () => {
-  const result = lint(rule, {
+  const result = lint({
     "src/app/globals.css": STYLES,
     "src/components/editor/editor.module.css":
       '@import "../../app/globals.css" reference;\n\n.editor {\n  @apply p-2;\n}\n',
@@ -604,7 +602,7 @@ test("keeps the stylesheet that a CSS module imports for reference as the theme"
 test("leaves tokens that a section class redefines", () => {
   expect(
     contrast(
-      '<p className="bg-surface text-gray-900">{title}</p>',
+      '<p className="bg-surface text-gray-300">{title}</p>',
       `${STYLES}
 @theme {
   --color-surface: #fff;
@@ -766,4 +764,28 @@ test("keeps opposite APCA polarities distinct when both themes fail", () => {
       /measures -[\d.]+ Lc in the light theme and [\d.]+ Lc in the dark theme/,
     ),
   ]);
+});
+
+test("important hidden classes hide own and inherited text until a display variant reveals it", () => {
+  const messages = contrast(
+    lines(
+      '<p className="text-gray-300 bg-white hidden!">A</p>',
+      '<p className="text-gray-300 bg-white !hidden">B</p>',
+      '<p className="text-gray-300 bg-white"><span className="hidden!">C</span></p>',
+      '<p className="text-gray-300 bg-white"><span className="!hidden">D</span></p>',
+      '<p className="text-gray-300 bg-white"><span className="hidden sm:flex">E</span></p>',
+      '<p className="text-gray-300 bg-white sm:hidden">F</p>',
+    ),
+  );
+  expect(messages).toHaveLength(2);
+  expect(messages?.[0]).toContain("1.47:1");
+});
+test("an alpha change is a text color change between themes", () => {
+  const messages = contrast(
+    '<p className="text-ink bg-paper">Save</p>',
+    STYLES +
+      ":root {--ink:#000; --paper:#fff;} .dark {--ink:#0003; --paper:#eee;} @theme inline {--color-ink:var(--ink); --color-paper:var(--paper);}",
+  );
+  expect(messages?.[0]).toContain("1.60:1");
+  expect(messages?.[0]).not.toContain("does not");
 });

@@ -1,12 +1,11 @@
 import {
-  FUNCTIONS,
   nameOf,
   type Node,
   some,
-  statementsOf,
   valueNode,
   type Visitor,
 } from "../lib/ast.ts";
+import { bindingOf } from "../lib/bindings.ts";
 import { attributeOf, describe, expressionOf, keyOf } from "../lib/elements.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
@@ -14,60 +13,9 @@ const SIZES = new Set(["height", "width"]);
 
 const OWN_SIZE = new Set(["auto", "fit-content", "max-content", "min-content"]);
 
-function binds(pattern: Node | null | undefined, name: string): boolean {
-  switch (pattern?.type) {
-    case "Identifier": {
-      return nameOf(pattern) === name;
-    }
-    case "AssignmentPattern": {
-      return binds(pattern.left, name);
-    }
-    case "RestElement": {
-      return binds(pattern.argument, name);
-    }
-    case "ArrayPattern": {
-      return (pattern.elements ?? []).some((element) => binds(element, name));
-    }
-    case "ObjectPattern": {
-      return (pattern.properties ?? []).some((property) =>
-        binds(
-          property.type === "Property" ? valueNode(property) : property,
-          name,
-        ),
-      );
-    }
-    default: {
-      return false;
-    }
-  }
-}
-
-function declaratorOf(identifier: Node) {
-  const name = nameOf(identifier) ?? "";
-  for (let scope = identifier.parent; scope; scope = scope.parent) {
-    if (
-      FUNCTIONS.has(scope.type) &&
-      (scope.params ?? []).some((param) => binds(param, name))
-    ) {
-      return undefined;
-    }
-    if (scope.type === "BlockStatement" || scope.type === "Program") {
-      for (const statement of statementsOf(scope)) {
-        const declarator =
-          statement.type === "VariableDeclaration"
-            ? (statement.declarations ?? []).find(({ id }) => binds(id, name))
-            : undefined;
-        if (declarator) {
-          return declarator;
-        }
-      }
-    }
-  }
-  return undefined;
-}
-
 function measurementOf(ref: Node | undefined) {
-  const declarator = ref?.type === "Identifier" ? declaratorOf(ref) : undefined;
+  const declarator =
+    ref?.type === "Identifier" ? bindingOf(ref)?.declarator : undefined;
   const [first, bounds] = declarator?.id?.elements ?? [];
   return declarator?.id?.type === "ArrayPattern" &&
     nameOf(first ?? undefined) === nameOf(ref) &&
@@ -97,7 +45,7 @@ export const noMeasureOnAnimated = ratcheted({}, ({ report }): Visitor => ({
     const { bounds, declarator } = measurement;
     const measured = (identifier: Node) =>
       identifier.type === "Identifier" &&
-      declaratorOf(identifier) === declarator;
+      bindingOf(identifier)?.declarator === declarator;
     const isSize = (read: Node, size: string) => {
       if (read.type === "MemberExpression") {
         return (

@@ -1,11 +1,8 @@
 import { expect, test } from "vitest";
 
-import { lint } from "../rules/rule.test-utils.ts";
+import { lint, page } from "../rules/rule.test-utils.ts";
 
 const rule = "outtrue/no-double-disabled";
-
-const page = (body: string) =>
-  `export default function Fixture(props: { className?: string }) {\n  return (\n    <section>\n      ${body}\n    </section>\n  );\n}\n`;
 
 const repeated = (tag: string) =>
   `disabled already tells assistive technology the <${tag}> is unavailable, so aria-disabled repeats it. Remove aria-disabled, or, to keep the <${tag}> focusable, remove disabled and block its pointer, keyboard and form behavior in code.`;

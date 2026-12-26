@@ -6,7 +6,8 @@ import {
   type Visitor,
 } from "../lib/ast.ts";
 import { CLASS_FUNCTIONS, tokensOf, utilityOf } from "../lib/classes.ts";
-import { type ElementStyle, elementStyles } from "../lib/css.ts";
+import { styledTags } from "../lib/typography.ts";
+import type { ElementStyle } from "../lib/css.ts";
 import {
   attributeOf,
   holders,
@@ -26,8 +27,6 @@ const SETTLED =
   /^(?:(?:tabular|proportional)-nums|font-.*mono.*|\[font-(?:feature-settings|variant-numeric):.*(?:[pt]num|(?:tabular|proportional)-nums).*\]|font-features-\[.*[pt]num.*\])$/;
 
 const NO_EFFECT = new Set(["code", "kbd", "pre", "samp", "title"]);
-
-const EVERY_ELEMENT = new Set(["*", ":root", "body", "html"]);
 
 function settlesNumbers({ property, value }: ElementStyle) {
   switch (property) {
@@ -139,22 +138,7 @@ export const tabularNumbers = ratcheted(
     }
     const reported = new Set<Node>();
     let image = false;
-    let settled: Set<string> | undefined;
-    const settledInStylesheet = (openings: Node[]) => {
-      settled ??= new Set(
-        elementStyles(project).flatMap((style) =>
-          settlesNumbers(style)
-            ? style.elements.map((element) =>
-                EVERY_ELEMENT.has(element) ? "*" : element,
-              )
-            : [],
-        ),
-      );
-      const tags = settled;
-      return (
-        tags.has("*") || openings.some((held) => tags.has(tagOf(held) ?? ""))
-      );
-    };
+    const settledInStylesheet = styledTags(project, settlesNumbers);
     const read = (opening: Node) =>
       writtenClasses(opening, functions)?.map(utilityOf);
     return {
@@ -186,7 +170,7 @@ export const tabularNumbers = ratcheted(
           return;
         }
         const set =
-          settledInStylesheet(openings) ||
+          openings.some((held) => settledInStylesheet(tagOf(held) ?? "")) ||
           openings.some((holder) => {
             const utilities = read(holder);
             return (

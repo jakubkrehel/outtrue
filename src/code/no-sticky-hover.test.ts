@@ -347,7 +347,7 @@ test("leaves a state the element also sets on focus, click or touch", () => {
     ]),
     "src/touch.tsx": component([
       "const [hover, setHover] = useState(false);",
-      'return <div className={hover ? "ring" : ""} onTouchStart={() => setHover(false)} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} />;',
+      'return <div className={hover ? "ring" : ""} onTouchMove={() => setHover(false)} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} />;',
     ]),
   });
 
@@ -674,5 +674,35 @@ test("reports icons, images and styling props on components it can't read", () =
     "src/chart.tsx": [message("active", "setActive")],
     "src/icons.tsx": [message("hovered", "setHovered")],
     "src/styled.tsx": [message("hovered", "setHovered")],
+  });
+});
+
+const card = (body: string) =>
+  component([
+    "const [hover, setHover] = useState(false);",
+    "return " + body + ";",
+  ]);
+
+test("uses the hook bindings and effective handlers, and leaves media controls reachable", () => {
+  const pair =
+    "onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}";
+  const styled = `className={hover ? "active" : ""} ${pair}`;
+  const result = lint(rule, {
+    "src/state.tsx": card(`rows.map(({hover}) => <div ${styled} />)`),
+    "src/setter.tsx": card(`rows.map(({setHover}) => <div ${styled} />)`),
+    "src/video.tsx": card(`<div ${pair}>{hover && <video controls />}</div>`),
+    "src/audio.tsx": card(`<div ${pair}>{hover && <audio controls />}</div>`),
+    "src/after.tsx": card(`<div ${styled} {...{onMouseEnter:undefined}} />`),
+    "src/before.tsx": card(
+      `<div {...props} ${styled} onTouchMove={() => track()} />`,
+    ),
+  });
+  expect(result).toStrictEqual({
+    "src/state.tsx": [],
+    "src/setter.tsx": [],
+    "src/video.tsx": [],
+    "src/audio.tsx": [],
+    "src/after.tsx": [],
+    "src/before.tsx": [message("hover", "setHover")],
   });
 });

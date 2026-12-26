@@ -1,6 +1,7 @@
 import { type Node, type Visitor } from "../lib/ast.ts";
 import { CLASS_FUNCTIONS } from "../lib/classes.ts";
 import {
+  LIVE_ROLES,
   attributeOf,
   certainClasses,
   expressionOf,
@@ -15,8 +16,6 @@ import { markupRule } from "../lib/template.ts";
 
 const LIVE = new Set(["assertive", "polite"]);
 
-const ROLES = new Set(["alert", "log", "status"]);
-
 export const noHiddenLiveRegion = markupRule(
   { functions: list(CLASS_FUNCTIONS) },
   ({ options: { functions }, report }): Visitor => ({
@@ -26,7 +25,7 @@ export const noHiddenLiveRegion = markupRule(
       const role = textOf(attributeOf(node, "role")) ?? "";
       const isLive = politeness
         ? live !== null && LIVE.has(live)
-        : ROLES.has(role);
+        : LIVE_ROLES.has(role);
       if (
         !tagOf(node) ||
         hasSpread(node) ||
@@ -42,7 +41,8 @@ export const noHiddenLiveRegion = markupRule(
         attribute !== undefined &&
         (value === undefined ||
           (value.type === "Literal" && value.value === true));
-      const classes = certainClasses(node, functions) ?? [];
+      const classes = certainClasses(node, functions);
+      if (!classes) return;
       const hidden = held
         ? "hidden"
         : classes.find((token) => token === "hidden" || token === "invisible");

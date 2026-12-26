@@ -1,6 +1,7 @@
 import { join } from "node:path";
 
 import {
+  propertyOf,
   elementOf,
   nameOf,
   type Node,
@@ -24,7 +25,8 @@ import {
   holders,
   keyOf,
   textOf,
-  styleSets,
+  overridesVisibility,
+  VISIBILITY,
   tagOf,
 } from "../lib/elements.ts";
 import { isMotionMember } from "../lib/motion.ts";
@@ -52,8 +54,6 @@ const HANDLED = [
 
 const HOLDING = ["aria-hidden", "hidden", "inert", "onFocus", "onFocusCapture"];
 
-const SHOWN = new Set(["display", "visibility"]);
-
 const HIDING = new Set(["hidden", "invisible", "sr-only"]);
 
 const OWN = new Set([...HIDING, "peer"]);
@@ -77,25 +77,19 @@ function isZero(node: Node | undefined) {
   return node?.type === "Literal" && node.value === 0;
 }
 
-function propertyOf(target: Node | undefined, name: string) {
-  return (target?.properties ?? []).find(
-    (property) => keyOf(property) === name,
-  );
-}
-
 function showsOtherwise(target: Node | undefined): boolean {
   return (target?.properties ?? []).some((property) => {
     const key = keyOf(property);
     return (
       key === null ||
-      SHOWN.has(key) ||
+      VISIBILITY.has(key) ||
       (key === "transitionEnd" && showsOtherwise(valueNode(property)))
     );
   });
 }
 
 function fadeIn(target: Node | undefined): Fade | null {
-  const opacity = unwrapped(valueNode(propertyOf(target, "opacity")));
+  const opacity = unwrapped(propertyOf(target, "opacity"));
   if (isZero(opacity)) {
     return {};
   }
@@ -167,7 +161,7 @@ function isHandled(opening: Node) {
     HANDLED.some((name) => attributeOf(opening, name)) ||
     GESTURES.some((name) => setsOpacity(attributeOf(opening, name))) ||
     hidesByClass(opening, OWN) ||
-    styleSets(opening, SHOWN) ||
+    overridesVisibility(opening) ||
     holders(opening).some(
       (holder) =>
         HOLDING.some((name) => attributeOf(holder, name)) ||

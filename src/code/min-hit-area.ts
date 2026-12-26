@@ -55,7 +55,7 @@ export const minHitArea = ratcheted(
     JSXOpeningElement(node: Node) {
       const tag = tagOf(node);
       const classes = certainClasses(node, functions);
-      if ((tag !== "button" && tag !== "a") || !classes) {
+      if (spacing <= 0 || (tag !== "button" && tag !== "a") || !classes) {
         return;
       }
       const sides: Record<string, number> = {};
@@ -78,6 +78,7 @@ export const minHitArea = ratcheted(
           written = written ? `${written} ${token}` : token;
         }
       }
+      if ("size" in sides && ("w" in sides || "h" in sides)) return;
       const width = sides["size"] ?? sides["w"];
       const height = sides["size"] ?? sides["h"];
       if (width === undefined || height === undefined) {

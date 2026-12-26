@@ -112,3 +112,14 @@ test("leaves a size that a condition hands back to the content", () => {
     "<m.div> is measured by ref and gets its height from that measurement in animate, so it measures the height it was just given. Put ref on an inner element and keep animate on this one.",
   ]);
 });
+
+test("leaves loop and catch bindings that shadow measured bounds", () => {
+  const result = lint(rule, {
+    "src/page.tsx": `function Page() {
+    const [ref, bounds] = useMeasure();
+    for (const bounds of items) { render(<div ref={ref} style={{height:bounds.height}} />); }
+    try { run(); } catch (bounds) { return <div ref={ref} style={{height:bounds.height}} />; }
+  }`,
+  });
+  expect(result["src/page.tsx"]).toStrictEqual([]);
+});

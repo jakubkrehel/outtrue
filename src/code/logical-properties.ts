@@ -17,6 +17,7 @@ import {
   variantOf,
   variantsOf,
 } from "../lib/classes.ts";
+import { containerOf } from "../lib/container.ts";
 import { attributeOf, expressionOf, keyOf, textOf } from "../lib/elements.ts";
 import { isFrom, sourceOf } from "../lib/imports.ts";
 import { list } from "../lib/options.ts";
@@ -105,12 +106,6 @@ const FULL = /^(?:(?:max-|min-)?w|size)-(?:full|screen|none|[dls]vw)$/;
 const PLAY = /(?:^|[^A-Z])Play(?![a-z])/;
 
 const NUDGE = /^m[lr]-/;
-
-const WRAPPERS = new Set([
-  "ConditionalExpression",
-  "JSXExpressionContainer",
-  "LogicalExpression",
-]);
 
 const EMAIL = [
   "react-email",
@@ -324,12 +319,9 @@ function playback(opening: Node | undefined) {
   ) {
     return false;
   }
-  let holder = opening.parent?.parent;
-  while (holder && WRAPPERS.has(holder.type)) {
-    holder = holder.parent;
-  }
+  const holder = containerOf(opening);
   return (
-    (holder?.type !== "JSXElement" && holder?.type !== "JSXFragment") ||
+    !holder ||
     (holder.children ?? []).filter(
       (child) =>
         !(child.type === "JSXText" && (stringOf(child) ?? "").trim() === ""),
@@ -434,7 +426,7 @@ export const logicalProperties = markupRule(
     let email: boolean | undefined;
     let level: number | undefined;
     const printed = (node: Node) => source.getText(node);
-    return classSites(functions, (strings, { attribute, tokens }) => {
+    return classSites(functions, (strings, { attribute }) => {
       const [first] = strings;
       if (!first) {
         return;
@@ -450,20 +442,10 @@ export const logicalProperties = markupRule(
       const nudged = playback(attribute?.parent);
       const sliding = slides(attribute?.parent);
       let twins: string[][] | undefined;
-      const elsewhere = [...tokens];
-      for (const token of strings.flatMap(({ text }) => tokensOf(text))) {
-        const index = elsewhere.indexOf(token);
-        if (index !== -1) {
-          elsewhere.splice(index, 1);
-        }
-      }
       for (const string of strings) {
-        const together = [
-          ...elsewhere,
-          ...strings
-            .filter((other) => !exclusive(string.node, other.node))
-            .flatMap(({ text }) => tokensOf(text)),
-        ];
+        const together = strings
+          .filter((other) => !exclusive(string.node, other.node))
+          .flatMap(({ text }) => tokensOf(text));
         if (handled(together) || sided(string.node)) {
           continue;
         }

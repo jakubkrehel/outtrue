@@ -1,11 +1,8 @@
 import { expect, test } from "vitest";
 
-import { lint } from "../rules/rule.test-utils.ts";
+import { lint, page } from "../rules/rule.test-utils.ts";
 
 const rule = "outtrue/no-disabled-submit";
-
-const page = (body: string) =>
-  `export default function Fixture(props: { className?: string }) {\n  return (\n    <section>\n      ${body}\n    </section>\n  );\n}\n`;
 
 test("reports a submit button that waits for a valid form", () => {
   const result = lint(rule, {

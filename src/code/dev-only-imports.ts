@@ -46,12 +46,9 @@ export const devOnlyImports = ratcheted(
       .map(localFolder)
       .find((candidate) => isUnder(file, [candidate]));
     const isRoute = folder !== undefined && ROUTE.test(posix.basename(file));
-    if (
-      matchesAny(file, allowIn.map(localFolder)) ||
-      isTest ||
-      CONFIG_FILE.test(file) ||
-      (packages.length === 0 && !isRoute)
-    ) {
+    const checkImports =
+      packages.length > 0 && !matchesAny(file, allowIn.map(localFolder));
+    if (isTest || CONFIG_FILE.test(file) || (!checkImports && !isRoute)) {
       return {};
     }
     const lazy: Node[] = [];
@@ -64,7 +61,12 @@ export const devOnlyImports = ratcheted(
       },
       ImportDeclaration(node: Node) {
         const source = sourceOf(node);
-        if (source !== null && !isTypeOnly(node) && isFrom(source, packages)) {
+        if (
+          checkImports &&
+          source !== null &&
+          !isTypeOnly(node) &&
+          isFrom(source, packages)
+        ) {
           report({
             message: `${source} is a dev tool, and a static import ships it to production. Load it with import("${source}") behind process.env.NODE_ENV === "development".`,
             node: node.source ?? node,
@@ -72,7 +74,7 @@ export const devOnlyImports = ratcheted(
         }
       },
       ImportExpression(node: Node) {
-        if (isFrom(sourceOf(node) ?? "", packages)) {
+        if (checkImports && isFrom(sourceOf(node) ?? "", packages)) {
           lazy.push(node);
         }
       },

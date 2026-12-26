@@ -1,14 +1,27 @@
-import { elementName, elementOf, type Node, type Visitor } from "../lib/ast.ts";
-import { attributeOf, expressionOf, hostTag } from "../lib/elements.ts";
+import {
+  elementName,
+  elementOf,
+  stringOf,
+  type Node,
+  type Visitor,
+} from "../lib/ast.ts";
+import {
+  attributeOf,
+  expressionOf,
+  hasSpreadAfter,
+  hostTag,
+} from "../lib/elements.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
 const CONTROLS = new Set(["button", "fieldset", "input", "select", "textarea"]);
 
-const ON = new Set(["true", '"true"']);
-
-const OFF = new Set(["false", '"false"', "null", "undefined"]);
+const OFF = new Set(["false", "null", "undefined"]);
 
 export const noDoubleDisabled = ratcheted({}, ({ report, source }): Visitor => {
+  const normalized = (node: Node) => {
+    const value = stringOf(node);
+    return value === "true" || value === "false" ? value : source.getText(node);
+  };
   const written = (attribute: Node) => {
     const held = expressionOf(attribute);
     if (!held) {
@@ -20,22 +33,21 @@ export const noDoubleDisabled = ratcheted({}, ({ report, source }): Visitor => {
       operator === "||" &&
       left &&
       right &&
-      OFF.has(source.getText(right))
+      OFF.has(normalized(right))
     ) {
-      return source.getText(left);
+      return normalized(left);
     }
     if (
       type === "ConditionalExpression" &&
       test &&
       consequent &&
       alternate &&
-      ON.has(source.getText(consequent)) &&
-      OFF.has(source.getText(alternate))
+      normalized(consequent) === "true" &&
+      OFF.has(normalized(alternate))
     ) {
       return source.getText(test);
     }
-    const text = source.getText(held);
-    return ON.has(text) ? "true" : text;
+    return normalized(held);
   };
   return {
     JSXOpeningElement(node: Node) {
@@ -46,18 +58,11 @@ export const noDoubleDisabled = ratcheted({}, ({ report, source }): Visitor => {
       if (!CONTROLS.has(tag) || !disabled || !aria) {
         return;
       }
-      const attributes = node.attributes ?? [];
-      const spread = attributes.findLastIndex(
-        (item) => item.type === "JSXSpreadAttribute",
-      );
-      if (
-        spread > attributes.indexOf(disabled) ||
-        spread > attributes.indexOf(aria)
-      ) {
+      if (hasSpreadAfter(disabled) || hasSpreadAfter(aria)) {
         return;
       }
       const state = written(disabled);
-      if (OFF.has(state) || OFF.has(written(aria)) || state !== written(aria)) {
+      if (OFF.has(state) || state !== written(aria)) {
         return;
       }
       const name = elementName(element);

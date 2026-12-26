@@ -1,5 +1,6 @@
 import {
   attributeName,
+  COMPONENT_WRAPPERS,
   elementName,
   elementOf,
   FUNCTIONS,
@@ -11,7 +12,15 @@ import {
   statementsOf,
   type Visitor,
 } from "../lib/ast.ts";
-import { attributeOf, expressionOf, hostTag, textOf } from "../lib/elements.ts";
+import { bindingOf } from "../lib/bindings.ts";
+import {
+  attributeOf,
+  expressionOf,
+  hasSpreadAfter,
+  isOn,
+  hostTag,
+  textOf,
+} from "../lib/elements.ts";
 import { localsOf, sourceOf } from "../lib/imports.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
@@ -83,8 +92,6 @@ const STYLING =
 const DECORATIVE = /^Icon|(?:Avatar|Icon|Image|Img|Logo)$/;
 
 const ICON_SOURCE = /icon|lucide/i;
-
-const WRAPPERS = new Set(["forwardRef", "memo"]);
 
 type Use = "hidden" | "reveal" | "seen";
 
@@ -174,28 +181,25 @@ function sets(node: Node | undefined, value: boolean) {
     node.arguments?.length === 1 &&
     argument?.type === "Literal" &&
     argument.value === value
-    ? nameOf(node.callee)
+    ? node.callee
     : null;
 }
 
-function stateOf(setter: string, from: Node) {
-  for (let scope = from.parent; scope; scope = scope.parent) {
-    if (!FUNCTIONS.has(scope.type)) {
-      continue;
-    }
-    for (const statement of statementsOf(scope)) {
-      for (const { id, init } of statement.declarations ?? []) {
-        const [state, set] =
-          id?.type === "ArrayPattern" ? (id.elements ?? []) : [];
-        if (
-          nameOf(set ?? undefined) === setter &&
-          init?.type === "CallExpression" &&
-          lastName(init.callee) === "useState"
-        ) {
-          return { name: nameOf(state ?? undefined), scope };
-        }
-      }
-    }
+function stateOf(setter: Node) {
+  const binding = bindingOf(setter);
+  const { id, init } = binding?.declarator ?? {};
+  const [state, set] = id?.type === "ArrayPattern" ? (id.elements ?? []) : [];
+  const scope = binding?.scope.parent;
+  if (
+    state &&
+    set &&
+    nameOf(set) === nameOf(setter) &&
+    init?.type === "CallExpression" &&
+    lastName(init.callee) === "useState" &&
+    scope &&
+    FUNCTIONS.has(scope.type)
+  ) {
+    return { state, scope };
   }
   return null;
 }
@@ -207,22 +211,23 @@ function mentions(node: Node | undefined, name: string) {
   );
 }
 
-function alsoOnTap(opening: Node, setter: string, pair: Node[]) {
+function alsoOnTap(opening: Node, setter: string) {
   return (opening.attributes ?? []).some((attribute) => {
     const written = expressionOf(attribute);
     return (
-      !pair.includes(attribute) &&
       ON_TAP.test(attributeName(attribute) ?? "") &&
       mentions(handlerOf(written, opening) ?? written, setter)
     );
   });
 }
 
-function isRead(node: Node, names: Set<string>) {
+function isRead(node: Node, names: Set<Node>) {
+  if (node.type !== "Identifier") return false;
+  const pattern = bindingOf(node)?.declarator?.id;
+  const id = pattern?.type === "ArrayPattern" ? pattern.elements?.[0] : pattern;
+  if (!id || !names.has(id) || nameOf(node) !== nameOf(id)) return false;
   const holder = node.parent;
   return (
-    node.type === "Identifier" &&
-    names.has(nameOf(node) ?? "") &&
     holder?.type !== "ArrayPattern" &&
     !(
       holder?.type === "MemberExpression" &&
@@ -248,7 +253,7 @@ function isJsx(node: Node) {
   return CHILD.has(node.type);
 }
 
-function namesOf(state: string, scope: Node) {
+function namesOf(state: Node, scope: Node) {
   const names = new Set([state]);
   const declarators = collect(
     scope,
@@ -262,13 +267,13 @@ function namesOf(state: string, scope: Node) {
   while (grown) {
     grown = false;
     for (const { id, init } of declarators) {
-      const name = nameOf(id) ?? "";
       if (
-        !names.has(name) &&
+        id &&
+        !names.has(id) &&
         init &&
         find(init, (held) => isRead(held, names))
       ) {
-        names.add(name);
+        names.add(id);
         grown = true;
       }
     }
@@ -284,7 +289,7 @@ function componentOf(node: Node | undefined, depth = 0): Node | undefined {
     return node;
   }
   return node.type === "CallExpression" &&
-    WRAPPERS.has(lastName(node.callee) ?? "")
+    COMPONENT_WRAPPERS.has(lastName(node.callee) ?? "")
     ? componentOf(node.arguments?.[0], depth + 1)
     : undefined;
 }
@@ -319,6 +324,8 @@ function isControl(opening: Node) {
   const tag = hostTag(opening);
   const component = elementName(elementOf(opening));
   return (
+    ((tag === "video" || tag === "audio") &&
+      isOn(attributeOf(opening, "controls"))) ||
     (tag === null
       ? CONTROL_NAMES.test(component) && !component.includes("Icon")
       : CONTROLS.has(tag)) ||
@@ -440,10 +447,21 @@ function useOf(read: Node, scope: Node, hovered: Node): Use {
 function pairedSetter(enter: Node, leave: Node) {
   return stepsOf(enter)
     .map((step) => sets(step, true))
-    .find((name) => name && find(leave, (held) => sets(held, false) === name));
+    .find(
+      (setter) =>
+        setter &&
+        find(leave, (held) => {
+          const other = sets(held, false);
+          return (
+            !!other &&
+            nameOf(other) === nameOf(setter) &&
+            bindingOf(other)?.declarator === bindingOf(setter)?.declarator
+          );
+        }),
+    );
 }
 
-function onlyDecorates(state: string, scope: Node, hovered: Node) {
+function onlyDecorates(state: Node, scope: Node, hovered: Node) {
   const names = namesOf(state, scope);
   const uses = new Set(
     collect(scope, (held) => isRead(held, names)).map((read) =>
@@ -468,6 +486,8 @@ export const noStickyHover = ratcheted({}, ({ report, source }): Visitor => {
       if (
         !entering ||
         !leaving ||
+        hasSpreadAfter(entering) ||
+        hasSpreadAfter(leaving) ||
         !enter ||
         !leave ||
         stepsOf(enter).some((step) => !PLAIN.has(step?.type ?? "")) ||
@@ -475,21 +495,19 @@ export const noStickyHover = ratcheted({}, ({ report, source }): Visitor => {
       ) {
         return;
       }
-      const setter = pairedSetter(enter, leave);
-      const state = setter ? stateOf(setter, node) : null;
-      if (
-        !setter ||
-        !state?.name ||
-        alsoOnTap(node, setter, [entering, leaving])
-      ) {
+      const paired = pairedSetter(enter, leave);
+      const setter = nameOf(paired ?? undefined);
+      const state = paired ? stateOf(paired) : null;
+      const name = nameOf(state?.state);
+      if (!setter || !state || !name || alsoOnTap(node, setter)) {
         return;
       }
       touchAware ??= TOUCH_AWARE.test(source.getText());
-      if (touchAware || !onlyDecorates(state.name, state.scope, node)) {
+      if (touchAware || !onlyDecorates(state.state, state.scope, node)) {
         return;
       }
       report({
-        message: `${attributeName(entering)} also fires on a tap, and ${attributeName(leaving)} waits for a tap somewhere else, so ${state.name} stays true after a tap on a touch screen. Use onPointerEnter and onPointerLeave, and call ${setter}(true) only when event.pointerType !== "touch".`,
+        message: `${attributeName(entering)} also fires on a tap, and ${attributeName(leaving)} waits for a tap somewhere else, so ${name} stays true after a tap on a touch screen. Use onPointerEnter and onPointerLeave, and call ${setter}(true) only when event.pointerType !== "touch".`,
         node: entering,
       });
     },
