@@ -450,3 +450,22 @@ test("a later outline style cannot restore a zero width", () => {
   expect(result[path]).toHaveLength(2);
   expect(result[path]?.[0]).toContain("outline: 0");
 });
+
+test("inline longhands only override the matching outline removal", () => {
+  const result = lint(rule, {
+    "package.json": manifest("^4.1.0"),
+    [path]: page(
+      [
+        '<button className="outline-none" style={{ outlineWidth: 2 }}>Save</button>',
+        '<button className="outline-0" style={{ outlineStyle: "solid" }}>Undo</button>',
+        '<button className="outline-none" style={{ outlineStyle: "solid" }}>Open</button>',
+        '<button className="outline-0" style={{ outlineWidth: 2 }}>Print</button>',
+        '<button className="outline-none" style={{ outline: "2px solid" }}>Find</button>',
+      ].join("\n"),
+    ),
+  });
+  expect(result[path]).toStrictEqual([
+    hidden("outline-none", "<button>"),
+    hidden("outline-0", "<button>"),
+  ]);
+});
