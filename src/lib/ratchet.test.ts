@@ -92,6 +92,16 @@ test("a violation silenced by an eslint-disable comment does not count in either
   );
 });
 
+test("ESLint excludes quoted rule IDs from the baseline count", () => {
+  for (const quote of ["'", '"']) {
+    const code = silencedBy("eslint-disable-next-line").replace(
+      "outtrue/no-important",
+      `${quote}outtrue/no-important${quote}`,
+    );
+    expect(important(eslint, code, 1)).toStrictEqual([]);
+  }
+});
+
 test("ESLint leaves an oxlint-disable comment unread", () => {
   expect(
     important(eslint, silencedBy("oxlint-disable-next-line")),
