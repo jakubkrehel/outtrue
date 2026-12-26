@@ -1,10 +1,16 @@
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
-import { existsSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { beforeAll, expect, test } from "vitest";
+import { beforeAll, expect, expectTypeOf, test } from "vitest";
 
 import { both } from "../rules/rule.test-utils.ts";
 import { withBaseline } from "./baseline.ts";
@@ -133,10 +139,12 @@ test("a rule of the outtrue plugin is keyed with its plugin name", () => {
     ],
   });
 
+  expectTypeOf(config.rules["outtrue/no-important"]).not.toBeString();
+
   const written = counted({
     files: {
       "src/app/page.tsx":
-        '// the page\nexport default function Fixture() {\n  return <div className="!mt-0" />;\n}\n',
+        '// Alias is not followed to its file.\nexport default function Fixture() {\n  return <div className="!mt-0" />;\n}\n',
     },
     rules: { "no-important": undefined, "outtrue/no-comments": undefined },
   });
@@ -201,6 +209,58 @@ test("gives a rule turned on in an override its part of the baseline", () => {
   ]);
 });
 
+test("counts nested shared overrides without changing their scope or the preset", () => {
+  const rules = { "outtrue/no-important": "error" };
+  const shared = { overrides: [{ files: ["src/**"], rules }] };
+  const counts = { "src/a.tsx": 1 };
+  const config = withBaseline(
+    { extends: [{ extends: [shared] }], rules: {} },
+    { "no-important": counts },
+  );
+  const override = config.extends[0]?.extends[0]?.overrides[0];
+  expect(override).toStrictEqual({
+    files: ["src/**"],
+    rules: { "outtrue/no-important": ["error", { baseline: counts }] },
+  });
+  expect(rules["outtrue/no-important"]).toBe("error");
+  expect(config.rules).toStrictEqual({});
+  expectTypeOf(override?.rules["outtrue/no-important"])
+    .exclude<undefined>()
+    .not.toBeString();
+});
+
+const filename = `src/${"界".repeat(60)}.tsx`;
+let first: string;
+let preserved: string;
+
+beforeAll(() => {
+  const directory = mkdtempSync(join(tmpdir(), "baseline-"));
+  try {
+    const target = join(directory, "lint", "baseline.json");
+    // Make the report span multiple reads, including splits inside a character.
+    const diagnostics = Array.from({ length: 4096 }, () => ({
+      code: "outtrue(no-important)",
+      filename,
+      message: "!mt-0",
+    }));
+    spawnSync("node", [binary, target], {
+      input: JSON.stringify({ diagnostics }),
+    });
+    first = readFileSync(target, "utf8");
+    spawnSync("node", [binary, target], { input: "invalid" });
+    preserved = readFileSync(target, "utf8");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("writes UTF-8 filenames in a new directory and preserves the baseline on invalid input", () => {
+  expect(JSON.parse(first)).toStrictEqual({
+    "outtrue/no-important": { [filename]: 4096 },
+  });
+  expect(preserved).toBe(first);
+});
+
 const unloaded: {
   eslint?: SpawnSyncReturns<string>;
   garbled?: SpawnSyncReturns<string>;
@@ -237,7 +297,7 @@ beforeAll(() => {
 test("the binary names the baseline file to create when Oxlint can't load the config", () => {
   expect(unloaded.missing?.status).toBe(1);
   expect(unloaded.missing?.stderr).toBe(
-    "outtrue-baseline: Oxlint could not load its config, because lint/outtrue-baseline.json does not exist yet. Create it with {} and run the command again: echo '{}' > lint/outtrue-baseline.json\n",
+    "outtrue-baseline: Oxlint could not load its config, because lint/outtrue-baseline.json does not exist yet. Create it with {} and run the command again: mkdir -p lint && echo '{}' > lint/outtrue-baseline.json\n",
   );
   expect(unloaded.written).toBe(false);
   expect(unloaded.eslint?.status).toBe(1);

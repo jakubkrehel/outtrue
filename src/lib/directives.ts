@@ -16,16 +16,19 @@ export interface Source {
   };
 }
 
-function names(directive: Directive) {
+function names(directive: Directive, eslint: boolean) {
   return directive.value
     .split(",")
-    .map((name) => name.trim())
+    .map((name) => {
+      const id = name.trim();
+      return eslint ? id.replace(/^(['"])(.*)\1$/su, "$2") : id;
+    })
     .filter(Boolean);
 }
 
 export function silencer({ id, languageOptions, sourceCode }: Source) {
   const { directives } = sourceCode.getDisableDirectives();
-  const wholeLine = languageOptions?.parser?.name !== "oxlint";
+  const eslint = languageOptions?.parser?.name !== "oxlint";
 
   return (node: Node) => {
     const line = node.loc?.start.line;
@@ -33,7 +36,7 @@ export function silencer({ id, languageOptions, sourceCode }: Source) {
     let off = false;
 
     for (const directive of directives) {
-      const listed = names(directive);
+      const listed = names(directive, eslint);
       const comment = directive.node;
 
       if (!(listed.length === 0 || listed.includes(id))) {
@@ -43,7 +46,7 @@ export function silencer({ id, languageOptions, sourceCode }: Source) {
       if (directive.type === "disable-line") {
         if (
           comment.loc?.start.line === line &&
-          (wholeLine || (comment.range?.[0] ?? 0) >= offset)
+          (eslint || (comment.range?.[0] ?? 0) >= offset)
         ) {
           return true;
         }
