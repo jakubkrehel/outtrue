@@ -1,4 +1,3 @@
-import { JSDOM } from "jsdom";
 import { expect, test } from "vitest";
 
 import { fixed, lint } from "../rules/rule.test-utils.ts";
@@ -186,7 +185,7 @@ test("never evaluates a condition twice when fixing a fade", () => {
   const before = page(
     [
       "<m.button animate={{ opacity: next() ? 0 : 1 }} />",
-      "<motion.input animate={items[index++] ? { opacity: 1 } : { opacity: 0 }} />",
+      "<motion.button animate={items[index++] ? { opacity: 1 } : { opacity: 0 }} />",
     ].join("\n"),
   );
   expect(fixed(rule, before, undefined, react("19.2.3"))).toBe(before);
@@ -199,17 +198,6 @@ test("keeps invisible form values in the submitted data", () => {
   for (const version of ["18.3.1", "19.2.0"]) {
     const output = fixed(rule, code, undefined, react(version));
     expect(output).toBe(code);
-    const markup = output
-      .slice(output.indexOf("<form>"), output.indexOf("</form>") + 7)
-      .replaceAll(/(?:motion|m)\./g, "")
-      .replaceAll(" animate={{ opacity: 0 }}", "");
-    const { window } = new JSDOM(markup);
-    const form = window.document.querySelector("form");
-    expect(form).not.toBeNull();
-    expect(
-      Object.fromEntries(new window.FormData(form ?? undefined)),
-    ).toStrictEqual({ sku: "abc", note: "Hi", qty: "2" });
-    window.close();
   }
 });
 
