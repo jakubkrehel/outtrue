@@ -1,13 +1,6 @@
-import {
-  elementOf,
-  nameOf,
-  type Node,
-  programOf,
-  stringOf,
-  unwrapped,
-} from "./ast.ts";
-import { bindingOf, constantOf, propBinding } from "./bindings.ts";
-import { attributeOf, expressionOf, MOTION } from "./elements.ts";
+import { elementOf, nameOf, type Node, programOf, unwrapped } from "./ast.ts";
+import { bindingOf, constantOf } from "./bindings.ts";
+import { MOTION } from "./elements.ts";
 import { isFrom, sourceOf } from "./imports.ts";
 
 const roots = new WeakMap<Node, Set<string>>();
@@ -85,30 +78,4 @@ export function isImportedMotion(opening: Node) {
       ? callee.object
       : callee,
   );
-}
-
-export function presenceKey(opening: Node) {
-  // React omits key from a component's own props. Other spreads can supply it.
-  if (
-    opening.attributes?.some(
-      (attribute) =>
-        attribute.type === "JSXSpreadAttribute" &&
-        propBinding(attribute.argument) !== "props",
-    )
-  ) {
-    return null;
-  }
-  const key = attributeOf(opening, "key");
-  if (!key) {
-    return "";
-  }
-  const held = unwrapped(expressionOf(key));
-  const value =
-    held?.type === "Identifier" ? unwrapped(constantOf(held)) : held;
-  if (value?.type !== "Literal") {
-    return null;
-  }
-  return typeof value.value === "number"
-    ? String(value.value)
-    : stringOf(value);
 }
