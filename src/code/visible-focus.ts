@@ -301,18 +301,18 @@ function tracksFocus(opening: Node) {
   );
 }
 
-function styleRemoval(opening: Node) {
+function styleRemoval(opening: Node, seen: Set<string>) {
   const written = expressionOf(attributeOf(opening, "style"));
   const style = /^TS(?:As|Satisfies)Expression$/.test(written?.type ?? "")
     ? written?.expression
     : written;
-  return outlineIn(style);
+  return outlineIn(style, seen);
 }
 
 function outlineIn(
   style: Node | undefined,
-  seen = new Set<string>(),
-): Written | null | undefined {
+  seen: Set<string>,
+): Written | undefined {
   if (style?.type !== "ObjectExpression") return undefined;
   for (const property of (style.properties ?? []).toReversed()) {
     if (
@@ -327,7 +327,7 @@ function outlineIn(
     if (key === null) {
       seen.add("outlineStyle");
       seen.add("outlineWidth");
-      return null;
+      return undefined;
     }
     if (key !== "outline" && key !== "outlineStyle" && key !== "outlineWidth")
       continue;
@@ -345,7 +345,7 @@ function outlineIn(
     if (width) seen.add("outlineWidth");
     if (line) seen.add("outlineStyle");
   }
-  return seen.size ? null : undefined;
+  return undefined;
 }
 
 function isRendered(opening: Node) {
@@ -457,11 +457,17 @@ function removalsOf(opening: Node, modern: () => boolean) {
 
 function reportOf(
   opening: Node,
-  found: Written[],
+  removals: Written[],
   dead: string[],
 ): Report | undefined {
-  const style = styleRemoval(opening);
-  if (style === null) return undefined;
+  const seen = new Set<string>();
+  const style = styleRemoval(opening, seen);
+  const found = removals.filter(
+    ({ text }) =>
+      !seen.has(
+        utilityOf(text) === "outline-0" ? "outlineWidth" : "outlineStyle",
+      ),
+  );
   const element = describe(opening);
   const [first] = found;
   if (first) {
