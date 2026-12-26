@@ -1,11 +1,8 @@
 import { expect, test } from "vitest";
 
-import { fixed, lint } from "../rules/rule.test-utils.ts";
+import { fixed, lint, classPage as page } from "../rules/rule.test-utils.ts";
 
 const rule = "outtrue/valid-transition-list";
-
-const page = (classes: string) =>
-  `export default function Fixture() {\n  return <div className="${classes}" />;\n}\n`;
 
 test("reports a list split by a space, and fixes it", () => {
   const code = page("flex hover:transition-[transform, opacity] duration-200");

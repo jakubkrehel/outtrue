@@ -1,5 +1,6 @@
 import {
   classSites,
+  IMPORTANT,
   tokenFix,
   tokensOf,
   variantOf,
@@ -38,8 +39,7 @@ function replacement(token: string, banned: string, to: string) {
       what: `${banned} on its own`,
     };
   }
-  const [, lead = "", bare = "", trail = ""] =
-    /^(!?)(.*?)(!?)$/.exec(utility) ?? [];
+  const [, lead = "", bare = "", trail = ""] = IMPORTANT.exec(utility) ?? [];
   const wildcard = banned.endsWith("*");
   if (
     bare === to ||

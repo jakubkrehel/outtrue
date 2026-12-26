@@ -1,3 +1,4 @@
+import { boxOf, OWN_PROPERTY } from "../lib/transition-classes.ts";
 import { join } from "node:path";
 
 import { classSites, tokensOf, utilityOf, variantsOf } from "../lib/classes.ts";
@@ -8,12 +9,6 @@ import { markupRule } from "../lib/template.ts";
 import { tailwindMajor } from "../lib/tailwind.ts";
 
 const LIST = /^transition-\[(.+)\]$/;
-
-const OWN_PROPERTY: [RegExp, string][] = [
-  [/^scale-/, "scale"],
-  [/^translate-/, "translate"],
-  [/^rotate-(?![xyz]-)/, "rotate"],
-];
 
 const WRITES_TRANSFORM = /^(?:skew-|rotate-[xyz]-|transform-|\[transform:)/;
 
@@ -26,14 +21,16 @@ export const transitionCoversChange = markupRule(
     const isModern = () =>
       (modern ??= (tailwindMajor(join(root, file)) ?? 0) >= 4);
     return classSites(functions, (strings, { attribute, tokens }) => {
-      const changes = tokens.filter((token) => variantsOf(token).length > 0);
+      const varied = tokens.filter((token) => variantsOf(token).length > 0);
       for (const { node, text } of strings) {
         for (const token of tokensOf(text)) {
           const [, written = ""] = LIST.exec(utilityOf(token)) ?? [];
           const entries = written.split(",");
-          if (!entries.includes("transform")) {
+          if (!entries.includes("transform") || entries.includes("all")) {
             continue;
           }
+          const box = boxOf(token);
+          const changes = varied.filter((other) => boxOf(other) === box);
           const missed = OWN_PROPERTY.flatMap(([pattern, property]) => {
             const change = changes.find((other) =>
               pattern.test(utilityOf(other)),
@@ -47,7 +44,8 @@ export const transitionCoversChange = markupRule(
           }
           const properties = missed.map(({ property }) => property);
           const kept =
-            (attribute?.parent !== undefined &&
+            (!box &&
+              attribute?.parent !== undefined &&
               attributeOf(attribute.parent, "style") !== undefined) ||
             changes.some((other) => WRITES_TRANSFORM.test(utilityOf(other)));
           const listed = entries.flatMap((entry) => {

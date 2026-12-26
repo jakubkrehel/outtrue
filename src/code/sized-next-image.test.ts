@@ -156,3 +156,13 @@ test("leaves an image whose style sets the size it renders at", () => {
     "width={1000} is on an image that size-48 renders 192px wide, so Next serves a file up to 2000px wide for it. Set width to 192 and height to 192.",
   ]);
 });
+
+test("leaves a component parameter shadowing the import", () => {
+  const path = "src/app/page.tsx";
+  expect(
+    lint(rule, {
+      [path]:
+        'import Image from "next/image"; function Map({Image}) { return <Image fill src="/a.png" />; }',
+    })[path],
+  ).toStrictEqual([]);
+});

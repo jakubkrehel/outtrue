@@ -27,6 +27,7 @@ type Role =
 export interface Model {
   classes: ReadonlyMap<string, ReadonlyMap<string, string>>;
   dark: boolean;
+  fixedScheme: Appearance | null;
   declared: ReadonlyMap<string, Placed[]>;
   names: Record<Side, string[]>;
   namespaced: Record<Side, string[]>;
@@ -141,7 +142,12 @@ function paletteOf(
   return palette;
 }
 
-function modelOf(sheets: string[], code: number): Model | null {
+function modelOf(
+  sheets: string[],
+  code: number,
+  unresolved: string[],
+): Model | null {
+  if (unresolved.length > 0) return null;
   const theme = themeOf(sheets);
   const major =
     code === 0
@@ -185,12 +191,26 @@ function modelOf(sheets: string[], code: number): Model | null {
       weights.set(name, value);
     }
   }
+  const schemes = theme.rootColorSchemes;
+  const fixedScheme =
+    schemes.length &&
+    schemes.every((v) => /^(?:only\s+)?dark(?:\s+only)?$/.test(v))
+      ? "dark"
+      : schemes.every((v) =>
+            /^(?:normal|(?:only\s+)?light(?:\s+only)?)$/.test(v),
+          )
+        ? "light"
+        : null;
   return {
     classes: theme.classes,
     dark: [...declared.values()].some((placed) =>
-      placed.some(({ dark }) => dark),
+      placed.some(
+        ({ dark, value }) =>
+          dark || (fixedScheme === null && value.includes("light-dark(")),
+      ),
     ),
     declared,
+    fixedScheme,
     names: {
       bg: [...new Set([...namespaced.bg, ...colors, ...palette.keys()])],
       text: [...new Set([...namespaced.text, ...colors, ...palette.keys()])],

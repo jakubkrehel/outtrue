@@ -1,11 +1,8 @@
 import { expect, test } from "vitest";
 
-import { lint } from "../rules/rule.test-utils.ts";
+import { lint, page } from "../rules/rule.test-utils.ts";
 
 const rule = "outtrue/text-wrap";
-
-const page = (body: string) =>
-  `export default function Fixture(props: { className?: string }) {\n  return (\n    <section>\n      ${body}\n    </section>\n  );\n}\n`;
 
 test("reports a heading and a paragraph with no wrapping style", () => {
   const result = lint(rule, {
@@ -202,7 +199,7 @@ test("counts the words inside nested elements and leaves an element with no text
         '<h2>Deploy{" "}<span>-&gt;</span></h2>',
         "<h1><Logo /></h1>",
         '<p><img alt="" src="/a.png" /></p>',
-        "<p><strong>Note:</strong> the export runs nightly</p>",
+        "<p><strong>Note:</strong> exports run nightly</p>",
       ].join("\n      "),
     ),
   });

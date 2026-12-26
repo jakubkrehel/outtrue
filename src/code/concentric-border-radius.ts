@@ -127,6 +127,10 @@ const INSET = new Set([
   "border",
   "borderWidth",
   "padding",
+  "paddingInlineStart",
+  "paddingInlineEnd",
+  "paddingBlockStart",
+  "paddingBlockEnd",
   ...["Top", "Right", "Bottom", "Left", "Block", "Inline"].flatMap((side) => [
     `padding${side}`,
     `border${side}`,
@@ -186,15 +190,13 @@ const BOUNDED = /^(?:min|max)-h-.+$/;
 
 const SIDES: Record<string, ("bottom" | "left" | "top")[]> = {
   p: ["top", "bottom", "left"],
+  px: ["left"],
+  py: ["top", "bottom"],
+  pt: ["top"],
   pb: ["bottom"],
   pl: ["left"],
   ps: ["left"],
-  pt: ["top"],
-  px: ["left"],
-  py: ["top", "bottom"],
 };
-
-const NARROWEST_FIRST = ["p", "px", "py", "pt", "pb", "pl", "ps"];
 
 const plain = (tokens: string[], pattern: RegExp) =>
   tokens.some(
@@ -239,8 +241,8 @@ export const concentricBorderRadius = ratcheted(
         ? pixels(name.slice(1, -1))
         : (radii[name] ?? Number.NaN);
     };
-    const paddingOf = (utility: string | null) => {
-      const value = utility?.slice(utility.indexOf("-") + 1) ?? "";
+    const paddingOf = (utility: string) => {
+      const value = utility.slice(utility.indexOf("-") + 1);
       if (value === "px") {
         return 1;
       }
@@ -272,13 +274,14 @@ export const concentricBorderRadius = ratcheted(
       }
       const sides = { bottom: 0, left: 0, top: 0 };
       const from = { bottom: "", left: "", top: "" };
-      for (const root of NARROWEST_FIRST) {
+      for (const [root, affected] of Object.entries(SIDES)) {
         const utility = written.find((candidate) =>
           candidate.startsWith(`${root}-`),
         );
-        for (const side of utility ? (SIDES[root] ?? []) : []) {
-          sides[side] = paddingOf(utility ?? null);
-          from[side] = utility ?? "";
+        if (!utility) continue;
+        for (const side of affected) {
+          sides[side] = paddingOf(utility);
+          from[side] = utility;
         }
       }
       return { ...sides, from };
@@ -395,7 +398,7 @@ export const concentricBorderRadius = ratcheted(
         const children = childElements(node);
         const opening = node.openingElement;
         const inner = children?.[0]?.openingElement;
-        if (!opening || !inner || !children) {
+        if (!opening || !inner) {
           return;
         }
         const outside = certainClasses(opening, functions);

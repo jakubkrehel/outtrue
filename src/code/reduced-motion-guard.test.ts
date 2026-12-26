@@ -16,8 +16,7 @@ const moves = (element: string, names: string) =>
 const transformed = (element: string, keys: string) =>
   `<${element}> animates transform, which <MotionConfig reducedMotion="user"> leaves running, so it still moves when the system asks for less. Write ${keys} in its place, which MotionConfig turns off, or branch on useReducedMotion() here.`;
 
-const unguardedTransform = (element: string, keys: string) =>
-  `<${element}> animates transform, and nothing in this project turns Motion down for reduced motion, so it still moves when the system asks for less. Write ${keys} in its place and wrap the app in <MotionConfig reducedMotion="user">, or branch on useReducedMotion() here.`;
+const unguardedTransform = `<motion.div> animates transform, and nothing in this project turns Motion down for reduced motion, so it still moves when the system asks for less. Write y in its place and wrap the app in <MotionConfig reducedMotion="user">, or branch on useReducedMotion() here.`;
 
 const blurred = (element: string) =>
   `<${element}> animates filter, which <MotionConfig reducedMotion="user"> leaves running, so the blur still plays when the system asks for less. Branch on useReducedMotion() here and keep only opacity when it returns true.`;
@@ -239,6 +238,19 @@ export function Fixture() {
     "src/components/query.tsx": component(
       '<motion.div initial={{ y: 12 }} animate={{ y: 0 }} className="motion-safe:transition-opacity" />',
     ),
+    "src/components/other.tsx": component(
+      "<motion.div initial={{ y: 12 }} animate={{ y: 0 }} />",
+      'import { motion } from "some-other-motion";',
+    ),
+  });
+
+  expect(result["src/components/hook.tsx"]).toHaveLength(0);
+  expect(result["src/components/query.tsx"]).toHaveLength(0);
+  expect(result["src/components/other.tsx"]).toHaveLength(0);
+});
+
+test("leaves a local MotionConfig", () => {
+  const result = lint(rule, {
     "src/components/own.tsx": `import { MotionConfig, motion } from "motion/react";
 
 export function Fixture() {
@@ -249,16 +261,8 @@ export function Fixture() {
   );
 }
 `,
-    "src/components/other.tsx": component(
-      "<motion.div initial={{ y: 12 }} animate={{ y: 0 }} />",
-      'import { motion } from "some-other-motion";',
-    ),
   });
-
-  expect(result["src/components/hook.tsx"]).toHaveLength(0);
-  expect(result["src/components/query.tsx"]).toHaveLength(0);
   expect(result["src/components/own.tsx"]).toHaveLength(0);
-  expect(result["src/components/other.tsx"]).toHaveLength(0);
 });
 
 test("leaves every file once the app has a MotionConfig with reducedMotion", () => {
@@ -469,7 +473,7 @@ test("reports a transform string, which MotionConfig leaves running", () => {
         '<motion.div initial={{ transform: "translate(0, -100%)" }} animate={{ transform: "translate(0, 0)" }} />',
       ),
     })[path],
-  ).toStrictEqual([unguardedTransform("motion.div", "y")]);
+  ).toStrictEqual([unguardedTransform]);
 });
 
 test("names the Motion keys a transform string holds, and leaves one that never changes", () => {
@@ -525,4 +529,18 @@ test("ignores a local component shadowing the Motion import", () => {
       'import { motion } from "motion/react"; export const Item = ({motion}) => <motion.div initial={{ x: 4 }} animate={{ x: 0 }} />;',
   });
   expect(result["src/app/page.tsx"]).toHaveLength(0);
+});
+
+test("a braced never provider does not guard movement and unknown transforms cannot crash lint", () => {
+  const result = lint(rule, {
+    "src/app/provider.tsx":
+      'import {MotionConfig} from "motion/react"; export const App=()=> <MotionConfig reducedMotion={ "never" }/>;',
+    [path]: component(
+      '<motion.div initial={{y:12}} animate={{y:0}}/><motion.div initial={{transform:"constructor(10)"}} animate={{transform:"constructor(20)"}}/>',
+    ),
+  });
+  expect(result[path]).toStrictEqual([
+    moves("motion.div", "y"),
+    expect.stringContaining("<motion.div> animates transform,"),
+  ]);
 });

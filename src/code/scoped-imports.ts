@@ -40,7 +40,11 @@ export const scopedImports = ratcheted(
       .filter(
         ({ allowIn, target }) =>
           !matchesAny(file, allowIn) &&
-          !isUnder(file.replace(/\.[^/]*$/, ""), [target]),
+          !isUnder(file, [target]) &&
+          !(
+            file.startsWith(target + ".") &&
+            !file.slice(target.length).includes("/")
+          ),
       );
     if (scopes.length === 0) {
       return {};

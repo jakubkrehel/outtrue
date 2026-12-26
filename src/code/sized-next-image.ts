@@ -1,3 +1,4 @@
+import { isShadowed } from "../lib/bindings.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 
@@ -132,10 +133,13 @@ export const sizedNextImage = ratcheted(
         }
       },
       JSXOpeningElement(node: Node) {
-        const name = nameOf(elementOf(node));
+        const element = elementOf(node);
+        const name = nameOf(element);
         if (
           !name ||
           !images.has(name) ||
+          !element ||
+          isShadowed(element) ||
           hasSpread(node) ||
           attributeOf(node, "sizes") ||
           attributeOf(node, "unoptimized") ||

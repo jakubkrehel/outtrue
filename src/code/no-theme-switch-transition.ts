@@ -1,3 +1,4 @@
+import { isShadowed } from "../lib/bindings.ts";
 import { elementOf, nameOf, type Node } from "../lib/ast.ts";
 import { attributeOf, hasSpread, textOf } from "../lib/elements.ts";
 import { localsOf, sourceOf } from "../lib/imports.ts";
@@ -18,9 +19,12 @@ export const noThemeSwitchTransition = ratcheted({}, ({ isTest, report }) => {
       }
     },
     JSXOpeningElement(node: Node) {
-      const name = nameOf(elementOf(node)) ?? "";
+      const element = elementOf(node);
+      const name = nameOf(element) ?? "";
       if (
         providers.has(name) &&
+        element &&
+        !isShadowed(element) &&
         !hasSpread(node) &&
         !attributeOf(node, "disableTransitionOnChange") &&
         textOf(attributeOf(node, "forcedTheme")) === null

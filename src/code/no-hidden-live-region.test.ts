@@ -1,11 +1,8 @@
 import { expect, test } from "vitest";
 
-import { lint } from "../rules/rule.test-utils.ts";
+import { lint, page } from "../rules/rule.test-utils.ts";
 
 const rule = "outtrue/no-hidden-live-region";
-
-const page = (body: string) =>
-  `export default function Fixture(props: { className?: string }) {\n  return (\n    <section>\n      ${body}\n    </section>\n  );\n}\n`;
 
 const hiddenBy = (token: string, region: string) =>
   `${token} takes this ${region} region out of the accessibility tree, so its updates are never announced. Replace ${token} with sr-only to hide it from sight only.`;
@@ -81,6 +78,8 @@ test("leaves a region a style or a class may show", () => {
       [
         '<div role="status" className="hidden" style={{ display: props.className ? "block" : undefined }} />',
         '<div role="status" hidden className="flex" />',
+        '<div role="status" hidden className={cn("flex", active && "text-sm")} />',
+        '<div role="status" hidden classList={{ flex: true }} />',
       ].join("\n      "),
     ),
   });

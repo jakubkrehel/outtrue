@@ -55,3 +55,13 @@ test("leaves a ThemeProvider of another package", () => {
 
   expect(result["src/app/page.tsx"]).toHaveLength(0);
 });
+
+test("leaves a component parameter shadowing the import", () => {
+  const path = "src/app/page.tsx";
+  expect(
+    lint(rule, {
+      [path]:
+        'import { ThemeProvider } from "next-themes"; function Inner({ThemeProvider}) { return <ThemeProvider />; }',
+    })[path],
+  ).toStrictEqual([]);
+});

@@ -17,7 +17,7 @@ function jsonConfig(name: string) {
       fileURLToPath(new URL(`../configs/${name}.json`, import.meta.url)),
       "utf8",
     ),
-  ) as { rules: Record<string, string> };
+  ) as { rules: Record<string, unknown> };
 }
 
 test("every rule is registered once and enabled in all", () => {

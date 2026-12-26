@@ -1,11 +1,8 @@
 import { expect, test } from "vitest";
 
-import { lint } from "../rules/rule.test-utils.ts";
+import { lint, messagePage as page } from "../rules/rule.test-utils.ts";
 
 const rule = "outtrue/input-autocomplete";
-
-const page = (body: string) =>
-  `export default function Fixture(props: { className?: string; message?: string }) {\n  return (\n    <section>\n      ${body}\n    </section>\n  );\n}\n`;
 
 const path = "src/app/page.tsx";
 

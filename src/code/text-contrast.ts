@@ -9,6 +9,7 @@ import {
   valueNode,
   type Visitor,
 } from "../lib/ast.ts";
+import { hasClassList } from "../lib/class-inputs.ts";
 import { CLASS_FUNCTIONS, classAttribute } from "../lib/classes.ts";
 import { attributeOf, expressionOf, holders, keyOf } from "../lib/elements.ts";
 import { list, option } from "../lib/options.ts";
@@ -102,12 +103,11 @@ export const textContrast = ratcheted(
     };
     const reported = new Set<string>();
 
-    const inspect = (opening: Node) => {
+    const inspect = (opening: Node, attribute: Node) => {
       const element = opening.parent;
-      const attribute = classAttribute(opening);
       if (
         !element ||
-        !attribute ||
+        hasClassList(opening) ||
         isDisabled(opening) ||
         spreadMayReplaceClass(opening) ||
         isCovered(reading, element)
@@ -180,13 +180,14 @@ export const textContrast = ratcheted(
         }
       },
       JSXOpeningElement(node) {
-        if (classAttribute(node)) {
-          reading.openings.push(node);
+        const attribute = classAttribute(node);
+        if (attribute) {
+          reading.openings.push([node, attribute]);
         }
       },
       "Program:exit"() {
-        for (const opening of reading.openings) {
-          inspect(opening);
+        for (const [opening, attribute] of reading.openings) {
+          inspect(opening, attribute);
         }
       },
     };

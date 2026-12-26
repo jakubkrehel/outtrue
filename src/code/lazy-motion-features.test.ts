@@ -18,7 +18,7 @@ test("reports a prop that domAnimation does not load", () => {
   });
 
   expect(result["src/app/page.tsx"]).toStrictEqual([
-    "layoutId on <m.div> needs domMax, and LazyMotion loads domAnimation here, so it does nothing. Load domMax, or remove layoutId.",
+    "layoutId on <m.div> needs domLayout, and LazyMotion loads domAnimation here, so it does nothing. Load domLayout, or remove layoutId.",
     "drag on <m.div> needs domMax, and LazyMotion loads domAnimation here, so it does nothing. Load domMax, or remove drag.",
     "onPan on <m.div> needs domMax, and LazyMotion loads domAnimation here, so it does nothing. Load domMax, or remove onPan.",
     "onPanStart on <m.div> needs domMax, and LazyMotion loads domAnimation here, so it does nothing. Load domMax, or remove onPanStart.",

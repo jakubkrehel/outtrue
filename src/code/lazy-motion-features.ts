@@ -72,9 +72,10 @@ export const lazyMotionFeatures = ratcheted(
         }
         for (const node of props) {
           const name = attributeName(node) ?? "";
-          if (SETS.indexOf(loaded) < SETS.indexOf(NEEDS.get(name) ?? "")) {
+          const needed = NEEDS.get(name);
+          if (needed && SETS.indexOf(loaded) < SETS.indexOf(needed)) {
             report({
-              message: `${name} on ${describe(node.parent ?? node)} needs domMax, and LazyMotion loads ${loaded} here, so it does nothing. Load domMax, or remove ${name}.`,
+              message: `${name} on ${describe(node.parent ?? node)} needs ${needed}, and LazyMotion loads ${loaded} here, so it does nothing. Load ${needed}, or remove ${name}.`,
               node,
             });
           }

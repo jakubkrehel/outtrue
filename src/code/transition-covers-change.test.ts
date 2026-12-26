@@ -1,14 +1,8 @@
 import { expect, test } from "vitest";
 
-import { lint } from "../rules/rule.test-utils.ts";
+import { lint, manifest, page } from "../rules/rule.test-utils.ts";
 
 const rule = "outtrue/transition-covers-change";
-
-const page = (body: string) =>
-  `export default function Fixture(props: { className?: string }) {\n  return (\n    <section>\n      ${body}\n    </section>\n  );\n}\n`;
-
-const manifest = (version: string) =>
-  JSON.stringify({ devDependencies: { tailwindcss: version } });
 
 const tailwind4 = { "package.json": manifest("^4.1.0") };
 

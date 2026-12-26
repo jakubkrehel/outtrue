@@ -252,3 +252,45 @@ test("reads an entity between classes the same in both linters", () => {
     "active:scale-95 still scales this <button> while it is disabled",
   );
 });
+
+test("keeps descendant presses, resets and disabled evidence separate from the button", () => {
+  const code = page(
+    [
+      '<button disabled className="[&_svg]:active:scale-95"><svg /></button>',
+      '<button {...props} className="active:scale-95 *:disabled:opacity-50" />',
+      '<button disabled className="active:scale-95 [&_svg]:disabled:scale-100 **:active:scale-90"><svg /></button>',
+    ].join("\n"),
+  );
+  expect(fixed(rule, code, undefined, tailwind4)).toBe(
+    code.replace(
+      '="active:scale-95 [&_svg]',
+      '="not-disabled:active:scale-95 [&_svg]',
+    ),
+  );
+});
+
+test("leaves all presses alone when a repeated responsive override cannot be fixed", () => {
+  const code = page(
+    '<button disabled={busy} className="active:scale-95 md:active:scale-90 md:active:scale-90" />',
+  );
+  expect(fixed(rule, code, undefined, tailwind4)).toBe(code);
+  const unique = code.replace(" md:active:scale-90", "");
+  expect(fixed(rule, unique, undefined, tailwind4)).toBe(
+    unique.replaceAll("active:", "not-disabled:active:"),
+  );
+});
+
+test("ignores absent disabled flags and locally bound UI components", () => {
+  const code = `import { Checkbox } from "@base-ui/react/checkbox";
+    function Bar({ Checkbox }) {
+      return <>
+        <button disabled={null} className="active:scale-95" />
+        <input disabled={undefined} className="active:scale-95" />
+        <Checkbox disabled className="active:scale-95" />
+        <Checkbox.Root disabled className="active:scale-95" />
+      </>;
+    }`;
+  expect(
+    lint(rule, { ...tailwind4, "src/app/page.tsx": code })["src/app/page.tsx"],
+  ).toStrictEqual([]);
+});

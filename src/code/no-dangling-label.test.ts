@@ -236,3 +236,11 @@ test("does not give a repeated field the same static id in every row", () => {
   );
   expect(fixed(rule, code)).toBe(code);
 });
+
+test("reports both labels without guessing which id to add to their only field", () => {
+  const code = page(
+    '<div><label htmlFor="one">One</label><label htmlFor="two">Two</label><input /></div>',
+  );
+  expect(lint(rule, { "src/page.tsx": code })["src/page.tsx"]).toHaveLength(2);
+  expect(fixed(rule, code)).toBe(code);
+});

@@ -34,7 +34,7 @@ const REDUCED_MOTION =
   /reduc(?:e|ed|es|ing)?[\s_-]?motion|motion-?safe|motion-reduce/i;
 
 const MOTION_GUARD =
-  /<[\w.]+\s(?:[^<>]|=>)*?\breducedMotion\s*=\s*(?:\{|"(?!never")|'(?!never'))|\bMotionGlobalConfig\b/;
+  /<[\w.]+\s(?:[^<>]|=>)*?\breducedMotion\s*=\s*(?:\{(?!\s*["'`]never["'`]\s*\})|"(?!never")|'(?!never'))|\bMotionGlobalConfig\b/;
 
 const CONFIGURED = /\breducedMotion\s*:\s*(?!["'`]never["'`])[\w"'`(!]/;
 
@@ -453,7 +453,7 @@ function transformOf(text: string) {
       .filter(Boolean)
       .map(canonical);
     const axes = (values.length > 1 ? PAIRS[name] : undefined) ?? AXES[name];
-    if (!axes) {
+    if (!Array.isArray(axes)) {
       return null;
     }
     for (const [index, axis] of axes.entries()) {

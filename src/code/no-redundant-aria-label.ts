@@ -1,3 +1,4 @@
+import { CONTENT_ROLES } from "../lib/accessibility.ts";
 import { elementName, elementOf, type Node, type Visitor } from "../lib/ast.ts";
 import { CLASS_FUNCTIONS } from "../lib/classes.ts";
 import { attributeOf, describe, hostTag, textOf } from "../lib/elements.ts";
@@ -20,32 +21,11 @@ const NAMED_BY_TEXT = new Set([
   "th",
 ]);
 
-const TEXT_ROLES = new Set([
-  "button",
-  "cell",
-  "checkbox",
-  "columnheader",
-  "gridcell",
-  "heading",
-  "link",
-  "menuitem",
-  "menuitemcheckbox",
-  "menuitemradio",
-  "option",
-  "radio",
-  "row",
-  "rowheader",
-  "switch",
-  "tab",
-  "tooltip",
-  "treeitem",
-]);
-
 function isNamedByText(opening: Node, components: RegExp) {
   const role = attributeOf(opening, "role");
   if (role) {
     const [first = ""] = (textOf(role) ?? "").trim().split(/\s+/);
-    return TEXT_ROLES.has(first);
+    return CONTENT_ROLES.has(first);
   }
   const tag = hostTag(opening);
   return tag

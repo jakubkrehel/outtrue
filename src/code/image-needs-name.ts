@@ -1,3 +1,4 @@
+import { isAriaHidden } from "../lib/accessibility.ts";
 import {
   elementName,
   elementOf,
@@ -23,9 +24,8 @@ const ROLES = new Set(["graphics-document", "graphics-symbol", "image", "img"]);
 const ALT_TEXT = new Set(["area", "img", "input", "object"]);
 
 function isHidden(opening: Node) {
-  const hidden = attributeOf(opening, "aria-hidden");
   return (
-    (isOn(hidden) && textOf(hidden) !== "false") ||
+    isAriaHidden(opening) ||
     isOn(attributeOf(opening, "hidden")) ||
     elementName(elementOf(opening)).includes("AccessibleIcon")
   );

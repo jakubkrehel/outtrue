@@ -9,7 +9,7 @@ import {
   valueNode,
 } from "../../lib/ast.ts";
 import { constantOf } from "../../lib/bindings.ts";
-import { classAttribute, utilityOf } from "../../lib/classes.ts";
+import { utilityOf } from "../../lib/classes.ts";
 import {
   attributeOf,
   expressionOf,
@@ -22,6 +22,7 @@ import {
   writtenClasses,
 } from "../../lib/elements.ts";
 import { pixels } from "../../lib/font-size.ts";
+import { staysHidden } from "./measure.ts";
 import { partsOf, walkOf } from "./classes.ts";
 import {
   type Facts,
@@ -95,8 +96,8 @@ function overridesText(reading: Reading, opening: Node) {
   const tokens = writtenClasses(opening, reading.written);
   return (
     styleSets(opening, FONT_STYLES) ||
-    tokens?.includes("hidden") ||
     tokens === null ||
+    staysHidden(tokens) ||
     tokens.some((token) => {
       const { base, dark } = placedRoles(reading.model, token);
       return [...base, ...dark].some((role) => {
@@ -260,8 +261,8 @@ export function rendersText(
     : children.some((child) => childRenders(rendering, child, depth));
 }
 
-function paintsOwnText(reading: Reading, opening: Node) {
-  const roles = partsOf(walkOf(reading), valueNode(classAttribute(opening)))
+function paintsOwnText(reading: Reading, attribute: Node) {
+  const roles = partsOf(walkOf(reading), valueNode(attribute))
     .flatMap((part) =>
       isGroup(part)
         ? part.alternatives.flatMap(({ tokens }) => tokens)
@@ -279,10 +280,10 @@ function partPaintsText(reading: Reading, opening: Node) {
   return (
     element?.type === "JSXMemberExpression" &&
     reading.openings.some(
-      (other) =>
+      ([other, attribute]) =>
         other !== opening &&
         rootOf(elementOf(other)) === root &&
-        paintsOwnText(reading, other),
+        paintsOwnText(reading, attribute),
     )
   );
 }

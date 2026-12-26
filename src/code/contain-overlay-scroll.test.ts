@@ -439,3 +439,52 @@ test("leaves the fix to the author when the class lives in a constant or a templ
     chained("overflow-y-auto", "<Menu.Popup>"),
   ]);
 });
+
+test("reads JSX entities and leaves partial, shadowed and overridden classes alone", () => {
+  const code = [
+    'const cls = "fixed overflow-auto";',
+    'function Local(){ const cls = "relative"; return <div className={cls}/>; }',
+    "const panel = <>",
+    '<div className="fixed overflow-auto &#111;verscroll-contain"/>',
+    '<div className="fixed&#32;overflow-y-auto"/>',
+    '<div className={`fixed md:${"overflow-y-auto"}`}/>',
+    '<div className="fixed overflow-auto" {...{className:"relative"}}/>',
+    "</>;",
+  ].join("\n");
+  expect(lint(rule, { "src/page.tsx": code })["src/page.tsx"]).toStrictEqual([
+    chained("overflow-y-auto", "this fixed <div>"),
+  ]);
+  expect(fixed(rule, code)).toBe(code);
+});
+
+test("reading overflow or testing a class does not lock the page", () => {
+  const panel = 'const panel=<div className="fixed overflow-auto"/>;';
+  const result = lint(rule, {
+    "src/styles.tsx": panel + "const previous = document.body.style.overflow;",
+    "src/classes.tsx":
+      panel + 'document.body.classList.contains("overflow-hidden");',
+  });
+  for (const file of ["src/styles.tsx", "src/classes.tsx"])
+    expect(result[file]).toStrictEqual([
+      chained("overflow-auto", "this fixed <div>"),
+    ]);
+});
+
+test("a nested spread can replace the scrolling classes", () => {
+  const code = module(
+    ['const override = { className: "relative" };'],
+    [
+      '<div className="fixed overflow-y-auto" {...{...override, title: "hello"}} />',
+    ],
+  );
+  expect(fixed(rule, code)).toBe(code);
+  expect(lint(rule, { "src/menu.tsx": code })["src/menu.tsx"]).toEqual([]);
+});
+
+test("a computed key inside a nested spread may replace the class", () => {
+  const code = module(
+    ['const k = "className";'],
+    ['<div className="fixed overflow-y-auto" {...{...{[k]: "relative"}}} />'],
+  );
+  expect(lint(rule, { "src/menu.tsx": code })["src/menu.tsx"]).toEqual([]);
+});

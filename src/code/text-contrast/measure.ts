@@ -1,4 +1,4 @@
-import { utilityOf } from "../../lib/classes.ts";
+import { utilityOf, variantsOf } from "../../lib/classes.ts";
 import { revealsHidden } from "../../lib/flex.ts";
 import {
   type Color,
@@ -34,7 +34,7 @@ export function colorsOf(
     const values = expand(
       paint.value,
       (name) => runtimeValues(reading.model, name, appearance, reading.styled),
-      appearance,
+      reading.model.fixedScheme ?? appearance,
     );
     const colors = values?.map(parseColor) ?? null;
     reading.resolved.set(
@@ -59,15 +59,17 @@ interface Paints {
   textAlpha: number;
 }
 
+export function staysHidden(tokens: string[]) {
+  return (
+    tokens.some(
+      (token) =>
+        utilityOf(token) === "hidden" && variantsOf(token).length === 0,
+    ) && !revealsHidden(tokens, "hidden")
+  );
+}
+
 export function paintsOf(model: Model, tokens: Written[]) {
-  if (
-    tokens.some(({ text }) => text === "hidden") &&
-    !revealsHidden(
-      tokens.map(({ text }) => text),
-      "hidden",
-    )
-  )
-    return null;
+  if (staysHidden(tokens.map(({ text }) => text))) return null;
   const base: Paints = { bg: [], quiet: false, text: [], textAlpha: 1 };
   const dark: Paints = { bg: [], quiet: false, text: [], textAlpha: 1 };
   for (const written of tokens) {

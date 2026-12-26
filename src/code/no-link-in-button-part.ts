@@ -5,6 +5,7 @@ import {
   nameOf,
   type Node,
   rootOf,
+  statementsOf,
   type Visitor,
 } from "../lib/ast.ts";
 import { attributeOf, expressionOf, hasSpread } from "../lib/elements.ts";
@@ -14,12 +15,12 @@ import { ratcheted } from "../lib/ratchet.ts";
 
 function renderedBy(attribute: Node | undefined) {
   const rendered = expressionOf(attribute);
-  const body: unknown = FUNCTIONS.has(rendered?.type ?? "")
-    ? rendered?.body
-    : rendered;
-  return Array.isArray(body)
-    ? undefined
-    : (body as Node | undefined)?.openingElement;
+  if (!rendered || !FUNCTIONS.has(rendered.type))
+    return rendered?.openingElement;
+  const [step, ...rest] = statementsOf(rendered);
+  if (rest.length) return undefined;
+  return (step?.type === "ReturnStatement" ? step.argument : step)
+    ?.openingElement;
 }
 
 export const noLinkInButtonPart = ratcheted(

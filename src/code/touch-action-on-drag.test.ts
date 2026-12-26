@@ -179,3 +179,13 @@ test("leaves an element that takes no pointer events until it turns them back on
     "<button> follows a drag with onPointerMove and sets no touch-action, so a touch scrolls the page instead. Add touch-none, or touch-pan-y to keep vertical scrolling.",
   ]);
 });
+
+test("reads dashed touch-action and nested configured ancestor classes", () => {
+  const path = "src/app/page.tsx";
+  const code = page(`
+    <div onTouchMove={on} style={{"touch-action":"none"}} />
+    <div style={{"touch-action":"pan-y"}}><div onPan={on} /></div>
+    <div className={cx(cx("touch-none"))}><div onPan={on} /></div>
+  `);
+  expect(lint(rule, { [path]: code }, { functions: ["cx"] })[path]).toEqual([]);
+});

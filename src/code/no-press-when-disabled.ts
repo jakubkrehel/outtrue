@@ -1,12 +1,6 @@
 import { join } from "node:path";
 
-import {
-  elementOf,
-  nameOf,
-  type Node,
-  rootOf,
-  type Visitor,
-} from "../lib/ast.ts";
+import { nameOf, type Node, type Visitor } from "../lib/ast.ts";
 import {
   classSites,
   constantsOf,
@@ -19,6 +13,7 @@ import {
   attributeOf,
   describe,
   hasSpread,
+  importedTag,
   isOn,
   keyOf,
   hostTag,
@@ -28,6 +23,7 @@ import { isFrom, sourceOf } from "../lib/imports.ts";
 import { list } from "../lib/options.ts";
 import { sentence } from "../lib/messages.ts";
 import { markupRule } from "../lib/template.ts";
+import { boxOf } from "../lib/transition-classes.ts";
 import { tailwindMajor } from "../lib/tailwind.ts";
 
 const LIBRARIES = [
@@ -66,9 +62,6 @@ const RESTING = new Set(["scale-100", "scale-[1]", "scale-[100%]"]);
 
 const STATE = /disabled|enabled/i;
 
-const ELSEWHERE =
-  /^(?:before|after|placeholder|file|marker|selection|first-line|first-letter|backdrop|details-content|\*{1,2}|\[&.*[_>+~].*)$/;
-
 type Kind = "data" | "native";
 
 const GUARDS: Record<Kind, [string, string]> = {
@@ -92,7 +85,7 @@ function isActive(variant: string) {
 }
 
 function isPress(token: string) {
-  return variantsOf(token).some(isActive) && SCALE.test(utilityOf(token));
+  return SCALE.test(utilityOf(token)) && variantsOf(token).some(isActive);
 }
 
 function kindOf(variant: string): Kind | null {
@@ -108,7 +101,7 @@ function isGuard(token: string) {
   const variants = variantsOf(token);
   const utility = utilityOf(token);
   if (utility === "pointer-events-none") {
-    return !variants.some((variant) => ELSEWHERE.test(variant));
+    return true;
   }
   return (
     (utility.startsWith("scale-") || utility === "transform-none") &&
@@ -152,8 +145,7 @@ function guarded(token: string, guard: string) {
 }
 
 function isDisabled(opening: Node) {
-  const attribute = attributeOf(opening, "disabled");
-  return attribute !== undefined && isOn(attribute);
+  return isOn(attributeOf(opening, "disabled"));
 }
 
 function componentOf(source: string, specifier: Node) {
@@ -169,8 +161,6 @@ function targetOf(
   kinds: Kind[],
   parts: Map<string, string>,
 ): Target | null {
-  const element = elementOf(opening);
-  const name = rootOf(element) ?? "";
   const tag = hostTag(opening);
   const [mirrored] = hasSpread(opening) ? kinds : [];
   if (tag === "button" || tag === "input") {
@@ -181,7 +171,7 @@ function targetOf(
     return mirrored ? { host: true, kind: mirrored, subject } : null;
   }
   return tag === null &&
-    MARKED.has(parts.get(name) ?? "") &&
+    MARKED.has(parts.get(importedTag(opening) ?? "") ?? "") &&
     (isDisabled(opening) || mirrored)
     ? { host: false, kind: "data", subject: describe(opening) }
     : null;
@@ -195,17 +185,16 @@ export const noPressWhenDisabled = markupRule(
     const sites = classSites(
       functions,
       (strings, { attribute, tokens, unknown }) => {
-        const presses = tokens.filter(isPress);
+        const hostTokens = tokens.filter((token) => !boxOf(token));
+        const presses = hostTokens.filter(isPress);
         if (
           !presses.length ||
-          tokens.some(isGuard) ||
+          hostTokens.some(isGuard) ||
           !unknown.every(callerClass)
         )
           return;
-        const evidence = tokens.filter((token) =>
-          variantsOf(token).some(
-            (variant) => kindOf(variant) !== null && !ELSEWHERE.test(variant),
-          ),
+        const evidence = hostTokens.filter((token) =>
+          variantsOf(token).some((variant) => kindOf(variant) !== null),
         );
         const kinds = evidence.flatMap((token) =>
           variantsOf(token).flatMap((variant) => kindOf(variant) ?? []),
@@ -218,12 +207,13 @@ export const noPressWhenDisabled = markupRule(
         if (!target) {
           return;
         }
+        const pressTokens = new Set(presses);
         const found = strings.flatMap((string) =>
           !string.conditional && !gated(string.node)
             ? tokensOf(string.text)
                 .filter(
                   (token) =>
-                    isPress(token) &&
+                    pressTokens.has(token) &&
                     !RESTING.has(utilityOf(token)) &&
                     !variantsOf(token).some((variant) => STATE.test(variant)),
                 )
@@ -242,7 +232,7 @@ export const noPressWhenDisabled = markupRule(
             ? "enabled"
             : older;
         const reported = new Set(found.map(({ token }) => token));
-        const others = [...new Set(presses)].filter(
+        const others = [...pressTokens].filter(
           (token) =>
             !reported.has(token) &&
             !variantsOf(token).some((variant) => STATE.test(variant)),
@@ -254,13 +244,21 @@ export const noPressWhenDisabled = markupRule(
           others.length > 0
             ? `, and turn ${sentence(others)} into ${sentence(others.map((token) => guarded(token, guard)))} so ${others.length > 1 ? "they still win" : "it still wins"}`
             : "";
-        for (const { string, token } of found) {
+        const edits = found.map(({ string, token }) => {
           const written = guarded(token, guard);
+          return {
+            string,
+            token,
+            written,
+            fix: tokenFix(string, { [token]: written }),
+          };
+        });
+        const canFix =
+          presses.length === found.length &&
+          edits.every(({ fix }) => fix !== undefined);
+        for (const { string, token, written, fix } of edits) {
           report({
-            fix:
-              others.length === 0 && presses.length === found.length
-                ? tokenFix(string, { [token]: written })
-                : undefined,
+            fix: canFix ? fix : undefined,
             message: `${token} still scales ${target.subject} while it is disabled, because ${REASONS[target.kind]}${shown}. Write ${written}${kept}.`,
             node: string.node,
           });

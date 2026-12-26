@@ -1,5 +1,7 @@
 import {
   cookedOf,
+  stringOf,
+  isSpread,
   elementName,
   elementOf,
   lastName,
@@ -8,6 +10,8 @@ import {
   valueNode,
   type Visitor,
 } from "../lib/ast.ts";
+import { objectOf } from "../lib/bindings.ts";
+import { classConstant } from "../lib/class-bindings.ts";
 import {
   CLASS_FUNCTIONS,
   type ClassString,
@@ -239,12 +243,37 @@ function chainsIn(part: Part, opening: Node) {
   }
 }
 
+function overridesClass(
+  node: Node | undefined,
+  seen = new Set<Node>(),
+): boolean {
+  const object = objectOf(node);
+  if (!object || seen.has(object)) return false;
+  seen.add(object);
+  return (
+    object.properties?.some((property) => {
+      if (property.type === "SpreadElement")
+        return overridesClass(property.argument, seen);
+      const key = keyOf(property);
+      return key === null || PASSED.has(key);
+    }) ?? false
+  );
+}
+
 function readWritten(opening: Node, functions: Set<string>): Written | null {
   const attribute = classAttribute(opening);
   const written: Written = { all: [], certain: [] };
   if (attributeOf(opening, "classList")) {
     return null;
   }
+  const attributes = opening.attributes ?? [];
+  if (
+    attribute &&
+    attributes
+      .slice(attributes.indexOf(attribute) + 1)
+      .some((later) => isSpread(later) && overridesClass(later.argument))
+  )
+    return null;
   const constants = constantsOf(opening);
   const open = new Set<Node>();
   const take = (string: ClassString, sure: boolean, joined: boolean[]) => {
@@ -271,8 +300,9 @@ function readWritten(opening: Node, functions: Set<string>): Written | null {
         return true;
       }
       case "Literal": {
-        if (typeof node.value === "string") {
-          take({ locked, node, text: node.value }, sure, [false, false]);
+        const text = stringOf(node);
+        if (text !== null) {
+          take({ locked, node, text }, sure, [false, false]);
         }
         return true;
       }
@@ -285,9 +315,15 @@ function readWritten(opening: Node, functions: Set<string>): Written | null {
             [index > 0, index < quasis.length - 1],
           );
         }
-        return (node.expressions ?? []).every((expression) =>
-          read(expression, sure, locked),
-        );
+        return (node.expressions ?? []).every((expression, index) => {
+          const before = cookedOf(quasis[index]!) ?? "";
+          const after = cookedOf(quasis[index + 1]!) ?? "";
+          return read(
+            expression,
+            sure && !/\S$/.test(before) && !/^\S/.test(after),
+            true,
+          );
+        });
       }
       case "JSXExpressionContainer":
       case "TSAsExpression":
@@ -336,7 +372,7 @@ function readWritten(opening: Node, functions: Set<string>): Written | null {
       }
       case "Identifier": {
         const name = nameOf(node) ?? "";
-        const constant = constants.get(name);
+        const constant = classConstant(node, constants);
         if (name === "undefined" || PASSED.has(name)) {
           return true;
         }
@@ -394,18 +430,24 @@ function locksPage(node: Node, locks: Set<string>) {
     return locks.has(name) || LOCK_CALL.test(name);
   }
   const owner = node.object;
-  const call = node.parent?.type === "CallExpression" ? node.parent : null;
+  const call =
+    node.parent?.type === "CallExpression" && node.parent.callee === node
+      ? node.parent
+      : null;
   const [first] = call?.arguments ?? [];
   const written = lastName(node) ?? "";
   return (
     owner?.type === "MemberExpression" &&
     isPageElement(owner.object) &&
     ((lastName(owner) === "style" &&
-      (written.startsWith("overflow") ||
+      ((written.startsWith("overflow") &&
+        node.parent?.type === "AssignmentExpression" &&
+        node.parent.left === node) ||
         (written === "setProperty" &&
           typeof first?.value === "string" &&
           first.value.startsWith("overflow")))) ||
       (lastName(owner) === "classList" &&
+        ["add", "toggle", "replace"].includes(written) &&
         (call?.arguments ?? []).some(
           (argument) =>
             typeof argument.value === "string" &&

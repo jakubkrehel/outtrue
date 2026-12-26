@@ -109,7 +109,7 @@ function candidateFor(
   const role = rolesOf(reading.model, replacement).find(
     (each) => each.kind === "color",
   );
-  if (role?.kind !== "color") {
+  if (!role) {
     return null;
   }
   const paint: Paint = {
@@ -152,7 +152,9 @@ function sameColors(first: Color[], second: Color[]) {
   return (
     first.length === second.length &&
     first.every(
-      (color, index) => distance(color, second[index] ?? color) < 1e-9,
+      (color, index) =>
+        color.alpha === second[index]?.alpha &&
+        distance(color, second[index] ?? color) < 1e-9,
     )
   );
 }
@@ -175,14 +177,13 @@ function nearest(
       const role = rolesOf(reading.model, `${original.side}-${name}`).find(
         (each) => each.kind === "color",
       );
-      const color =
-        role?.kind === "color"
-          ? colorsOf(
-              reading,
-              { ...original, alpha: original.alpha, value: role.value },
-              appearance,
-            )?.[0]
-          : undefined;
+      const color = role
+        ? colorsOf(
+            reading,
+            { alpha: original.alpha, value: role.value },
+            appearance,
+          )?.[0]
+        : undefined;
       return {
         away: color ? distance(color, target) : Number.POSITIVE_INFINITY,
         name,
@@ -211,7 +212,7 @@ function switching(reading: Reading, side: Side) {
     const role = rolesOf(reading.model, `${side}-${name}`).find(
       (each) => each.kind === "color",
     );
-    if (role?.kind !== "color") {
+    if (!role) {
       return false;
     }
     const paint = { alpha: 1, value: role.value };
@@ -223,6 +224,7 @@ function switching(reading: Reading, side: Side) {
 
 function suggestionOf(
   reading: Reading,
+  first: Measured,
   failing: Measured[],
   measured: Measured[],
   need: number,
@@ -231,10 +233,6 @@ function suggestionOf(
     reading.level === "APCA"
       ? `a magnitude of ${scoreText(reading, score)}`
       : scoreText(reading, score);
-  const [first] = failing;
-  if (!first) {
-    return "";
-  }
   const { pair } = first;
   const using = (side: Side) =>
     measured.filter((entry) => entry.pair[side].written === pair[side].written);
@@ -390,7 +388,7 @@ export function reportsOf(
         : "";
     return [
       {
-        message: `${pair.text.written.text} on ${pair.bg.written.text} measures ${ratio}${qualifier}, under ${limit}${because}.${suggestionOf(reading, group, measured, target)}`,
+        message: `${pair.text.written.text} on ${pair.bg.written.text} measures ${ratio}${qualifier}, under ${limit}${because}.${suggestionOf(reading, first, group, measured, target)}`,
         node:
           pair.text.written.node === pair.bg.written.node
             ? pair.text.written.node

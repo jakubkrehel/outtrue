@@ -38,10 +38,6 @@ interface Test {
   negation?: string;
 }
 
-export function emptyFacts(): Facts {
-  return { tests: new Map(), values: new Map() };
-}
-
 export interface Facts {
   tests: Map<string, boolean>;
   values: Map<string, string>;
@@ -177,7 +173,7 @@ function learnTest(
 }
 
 function applyChoice(reading: Reading, seed: Facts, alternative: Alternative) {
-  const facts = copied(seed);
+  const facts = { tests: new Map(seed.tests), values: new Map(seed.values) };
   for (const [test, selected] of alternative.choices) {
     const known = truthOf(reading, facts, test);
     if (known !== undefined && known !== selected) {
@@ -223,15 +219,11 @@ function consistent(facts: Facts, alternative: Alternative) {
   );
 }
 
-function copied({ tests, values }: Facts): Facts {
-  return { tests: new Map(tests), values: new Map(values) };
-}
-
 export interface Reading {
   functions: Set<string>;
   level: string;
   model: Model;
-  openings: Node[];
+  openings: [opening: Node, attribute: Node][];
   resolved: Map<string, Color[] | null>;
   source: { getText: (node?: Node) => string };
   styled: Set<string>;

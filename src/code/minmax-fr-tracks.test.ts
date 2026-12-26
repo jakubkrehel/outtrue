@@ -113,22 +113,33 @@ test("leaves tracks that can shrink, rows and grids that scroll on purpose", () 
 });
 
 test("leaves a grid whose item already lets its track shrink", () => {
+  const protectedItems = [
+    '<div className="grid" style={{ gridTemplateColumns: "1fr 1fr" }}><><span>Name</span><span className="overflow-hidden">{props.title}</span></></div>',
+    '<dl className="grid grid-cols-[1fr_1fr]">{props.items.map((item) => <dd key={item} className="min-w-0">{item}</dd>)}</dl>',
+    '<div className="grid grid-cols-[1fr_1fr]">{props.items.map((item) => { const label = item.trim(); return <p key={item} className="truncate">{label}</p>; })}</div>',
+    '<div className="grid grid-cols-[1fr_1fr]"><span>Name</span>{props.title && <span className="truncate">{props.title}</span>}</div>',
+    '<div className="grid grid-cols-[1fr_1fr]">{props.title ? <p className="line-clamp-2">{props.title}</p> : null}</div>',
+  ];
+  const unprotected = protectedItems.map((item) =>
+    item.replace(
+      / className="(?:overflow-hidden|min-w-0|truncate|line-clamp-2)"/,
+      "",
+    ),
+  );
   const result = lint(rule, {
     [path]: page(
       [
         '<main className="grid md:grid-cols-[18rem_1fr]"><div className="max-w-72">{props.title}</div><div className="flex min-w-0 flex-col">{props.children}</div></main>',
         '<div className="grid grid-cols-[1fr_auto] items-center gap-2"><p className="truncate font-mono">{props.title}</p><button type="button">Copy</button></div>',
         '<div className="grid grid-cols-[auto_1fr] *:min-w-0"><span>Name</span><span>{props.title}</span></div>',
-        '<div className="grid" style={{ gridTemplateColumns: "auto 1fr" }}><><span>Name</span><span className="overflow-hidden">{props.title}</span></></div>',
-        '<dl className="grid grid-cols-[auto_1fr]">{props.items.map((item) => <dd key={item} className="min-w-0">{item}</dd>)}</dl>',
-        '<div className="grid grid-cols-[1fr_auto]">{props.items.map((item) => { const label = item.trim(); return <p key={item} className="truncate">{label}</p>; })}</div>',
-        '<div className="grid grid-cols-[auto_1fr]"><span>Name</span>{props.title && <span className="truncate">{props.title}</span>}</div>',
-        '<div className="grid grid-cols-[auto_1fr]">{props.title ? <p className="line-clamp-2">{props.title}</p> : null}</div>',
+        ...protectedItems,
       ].join("\n      "),
     ),
+    "src/control.tsx": page(unprotected.join("\n")),
   });
 
   expect(result[path]).toHaveLength(0);
+  expect(result["src/control.tsx"]).toHaveLength(protectedItems.length);
 });
 
 test("reads commas between tracks as Tailwind 3 does", () => {

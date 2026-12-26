@@ -316,6 +316,7 @@ export interface Theme {
   config: boolean;
   declared: Map<string, Placed[]>;
   packages: Set<string>;
+  rootColorSchemes: string[];
   rootFontSizes: (string | null)[];
   scoped: Set<string>;
   sheets: number;
@@ -385,11 +386,20 @@ function note(theme: Theme, { context, name, prelude }: Statement) {
 
 function place(theme: Theme, { context, property, value }: Declaration) {
   record(theme, context, property, value);
-  if (property === "font-size" && ROOT.test(context.at(-1) ?? "")) {
+  if (
+    (property === "color-scheme" || property === "font-size") &&
+    ROOT.test(context.at(-1) ?? "")
+  ) {
     const conditional = context
       .slice(0, -1)
       .some((entry) => !/^@layer\b/.test(entry));
-    theme.rootFontSizes.push(conditional ? null : value);
+    if (property === "color-scheme") {
+      theme.rootColorSchemes.push(
+        conditional ? "unknown" : value.toLowerCase(),
+      );
+    } else {
+      theme.rootFontSizes.push(conditional ? null : value);
+    }
   }
   const placement = property.startsWith("--")
     ? placementOf(context, theme.variant)
@@ -413,6 +423,7 @@ export function themeOf(sheets: readonly string[]): Theme {
     config: false,
     declared: new Map(),
     packages: new Set(),
+    rootColorSchemes: [],
     rootFontSizes: [],
     scoped: new Set(),
     sheets: sheets.length,

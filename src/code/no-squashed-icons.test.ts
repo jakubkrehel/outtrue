@@ -230,3 +230,21 @@ test("leaves icons beside formatted counters and unknown function results", () =
   expect(lint(rule, { [path]: code })[path]).toStrictEqual([]);
   expect(fixed(rule, code)).toBe(code);
 });
+
+test("counts cooked template text at the same threshold as a string", () => {
+  const code = page(
+    [
+      '<div className="flex"><svg className="size-4"/><span>{`0123456789abcdef`}</span></div>',
+      '<div className="flex"><svg className="size-5"/><span>{`0123456789abcd\\u0065`}</span></div>',
+    ].join("\n"),
+  );
+  expect(fixed(rule, code)).toBe(code.replace("size-4", "size-4 shrink-0"));
+});
+
+test("leaves components shadowing imported icons alone", () => {
+  const code = `${lucide}import * as Icons from "lucide-react";
+    function Bar({ Check, Icons, title }) {
+      return <div className="flex"><Check /><Icons.Check />{title}</div>;
+    }`;
+  expect(lint(rule, { [path]: code })[path]).toStrictEqual([]);
+});

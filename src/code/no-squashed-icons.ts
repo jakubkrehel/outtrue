@@ -1,12 +1,12 @@
 import {
   attributeName,
+  cookedOf,
   elementName,
   elementOf,
   lastName,
   nameOf,
   type Node,
   programOf,
-  rootOf,
   stringOf,
   type Visitor,
 } from "../lib/ast.ts";
@@ -21,6 +21,7 @@ import {
   describe,
   holders,
   hostTag,
+  importedTag,
   isHost,
   isMerged,
   MOTION,
@@ -29,6 +30,9 @@ import {
   writtenClasses,
 } from "../lib/elements.ts";
 import {
+  COLUMN,
+  DESCENDANTS,
+  CHILDREN,
   addClass,
   displayOf,
   isFlex,
@@ -69,14 +73,10 @@ const OUT_OF_FLOW = /^(?:absolute|fixed|hidden|contents|sr-only)$/;
 
 const NO_SHRINK = /^(?:shrink-0|flex-shrink-0|shrink-\[0\]|flex-none)$/;
 
-const CHILDREN = /^(?:\*{1,2}|\[&.+\])$/;
-
-const DESCENDANTS = /^(?:\*\*|\[&_.+\])$/;
-
 const LENGTH = /^(?:\d+(?:\.\d+)?|px|\[\d*\.?\d+(?:px|r?em)\])$/;
 
 const ZERO_BASIS =
-  /^(?:flex-1|flex-\d+|flex-\[\d+\]|flex-\[\d+_\d+_0(?:%|px)?\]|basis-0|basis-\[0(?:%|px)?\])$/;
+  /^(?:flex-\d+|flex-\[\d+\]|flex-\[\d+_\d+_0(?:%|px)?\]|basis-0|basis-\[0(?:%|px)?\])$/;
 
 const BOUNDED = /^(?:w-|size-|max-w-)(?!full$|auto$|fit$|max$|min$|none$).+$/;
 
@@ -86,8 +86,6 @@ const SIZED =
   /^(?:(?:min-|max-)?w-(?!auto$|fit$|max$|min$|none$)|size-|overflow-|truncate$|contain-|@container)/;
 
 const WRAPPERS = /(?:Provider|Context|Consumer)$/;
-
-const COLUMN = /^flex-col(?:-reverse)?$/;
 
 const REPLACED = new Set([
   "audio",
@@ -153,6 +151,10 @@ interface Child {
   side?: { conditional: Node; branch: Node };
 }
 
+function normalizedLength(text: string) {
+  return text.replaceAll(/\s+/g, " ").trim().length;
+}
+
 function childrenOf(nodes: Node[], side?: Child["side"]): Child[] {
   return nodes.flatMap((node): Child[] => {
     if (node.type === "JSXFragment") {
@@ -177,9 +179,7 @@ function childrenOf(nodes: Node[], side?: Child["side"]): Child[] {
     }
     if (held.type === "ConditionalExpression") {
       return [held.consequent, held.alternate].flatMap((branch) =>
-        branch
-          ? branchOf(branch, { branch, conditional: held })
-          : ([] as Child[]),
+        branch ? branchOf(branch, { branch, conditional: held }) : [],
       );
     }
     return [{ node: held, ...(side && { side }) }];
@@ -301,11 +301,7 @@ export const noSquashedIcons = ratcheted(
       const element = elementOf(opening);
       return (
         !WRAPPERS.test(elementName(element)) &&
-        iconNames.has(
-          (element?.type === "JSXMemberExpression"
-            ? rootOf(element)
-            : nameOf(element)) ?? "",
-        )
+        iconNames.has(importedTag(opening) ?? "")
       );
     };
 
@@ -317,7 +313,7 @@ export const noSquashedIcons = ratcheted(
         case "JSXText":
         case "Literal": {
           return typeof node.value === "string"
-            ? (stringOf(node) ?? "").replaceAll(/\s+/g, " ").trim().length
+            ? normalizedLength(stringOf(node) ?? "")
             : String(node.value ?? "").length;
         }
         case "JSXElement": {
@@ -350,7 +346,7 @@ export const noSquashedIcons = ratcheted(
         case "TemplateLiteral": {
           return (node.expressions ?? []).length > 0
             ? Number.POSITIVE_INFINITY
-            : (node.quasis ?? []).length;
+            : normalizedLength((node.quasis ?? []).map(cookedOf).join(""));
         }
         default: {
           if (node.type === "ChainExpression" && node.expression) {
@@ -379,10 +375,7 @@ export const noSquashedIcons = ratcheted(
         if (
           !classes ||
           base.some(
-            (utility) =>
-              OUT_OF_FLOW.test(utility) ||
-              ZERO_BASIS.test(utility) ||
-              BOUNDED.test(utility),
+            (utility) => OUT_OF_FLOW.test(utility) || BOUNDED.test(utility),
           ) ||
           classes.some((token) => ZERO_BASIS.test(utilityOf(token))) ||
           (!isHost(node.openingElement, MOTION) &&

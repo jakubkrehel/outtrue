@@ -3,20 +3,14 @@ import {
   elementOf,
   lastName,
   nameOf,
+  CALLBACKS,
   type Node,
   some,
   statementsOf,
   valueNode,
   type Visitor,
 } from "../lib/ast.ts";
-import {
-  CLASS_FUNCTIONS,
-  classAttribute,
-  classStrings,
-  constantsOf,
-  tokensOf,
-  utilityOf,
-} from "../lib/classes.ts";
+import { CLASS_FUNCTIONS, utilityOf } from "../lib/classes.ts";
 import {
   attributeOf,
   certainClasses,
@@ -27,12 +21,14 @@ import {
   isOn,
   keyOf,
   MOTION,
+  styleKey,
   tagOf,
   writtenClasses,
 } from "../lib/elements.ts";
 import { sourceOf } from "../lib/imports.ts";
 import { list } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
+import { visibleTokens } from "../lib/visible-tokens.ts";
 
 const DRAG_CURSOR = /^cursor-(?:grab|grabbing|move|(?:[a-z]+-)?resize)$/;
 
@@ -43,11 +39,6 @@ const RESTRICTS = /^touch-(?:none|pan-.+|pinch-zoom|\[.+\])$/;
 const STYLESHEET = /\.(?:css|less|sass|scss|styl)(?:\?.*)?$/;
 
 const BLOCKS = new Set(["preventDefault", "stopPropagation"]);
-
-const FUNCTION_TYPES = new Set([
-  "ArrowFunctionExpression",
-  "FunctionExpression",
-]);
 
 const GESTURES = {
   onPointerMove: {
@@ -64,12 +55,15 @@ function styleKeys(opening: Node): (string | null)[] {
     return [];
   }
   return styled?.type === "ObjectExpression"
-    ? (styled.properties ?? []).map(keyOf)
+    ? (styled.properties ?? []).map((property) => {
+        const key = keyOf(property);
+        return key === null ? null : styleKey(key);
+      })
     : [null];
 }
 
 function functionOf(handler: Node | undefined): Node | undefined {
-  if (FUNCTION_TYPES.has(handler?.type ?? "")) {
+  if (CALLBACKS.has(handler?.type ?? "")) {
     return handler;
   }
   const name = handler?.type === "Identifier" ? nameOf(handler) : null;
@@ -96,7 +90,7 @@ function functionOf(handler: Node | undefined): Node | undefined {
           lastName(init.callee) === "useCallback"
             ? init.arguments?.[0]
             : init;
-        if (nameOf(id) === name && FUNCTION_TYPES.has(held?.type ?? "")) {
+        if (nameOf(id) === name && CALLBACKS.has(held?.type ?? "")) {
           return held;
         }
       }
@@ -120,13 +114,6 @@ function onlyBlocks(handler: Node) {
       );
     })
   );
-}
-
-function looseClasses(opening: Node) {
-  return classStrings(
-    valueNode(classAttribute(opening)),
-    constantsOf(opening),
-  ).flatMap(({ text }) => tokensOf(text));
 }
 
 export const touchActionOnDrag = ratcheted(
@@ -158,7 +145,7 @@ export const touchActionOnDrag = ratcheted(
           const ending = new Set(
             ends.flatMap((end) => {
               const held = expressionOf(attributeOf(node, end));
-              return held && !FUNCTION_TYPES.has(held.type)
+              return held && !CALLBACKS.has(held.type)
                 ? [source.getText(held)]
                 : [];
             }),
@@ -216,7 +203,7 @@ export const touchActionOnDrag = ratcheted(
               isOn(attributeOf(holder, "drag")) ||
               isOn(attributeOf(holder, "pinch")) ||
               styleKeys(holder).includes("touchAction") ||
-              looseClasses(holder).some((token) =>
+              visibleTokens(holder, functions).some((token) =>
                 RESTRICTS.test(utilityOf(token)),
               ),
           )

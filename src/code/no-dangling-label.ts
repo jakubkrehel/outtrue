@@ -13,6 +13,7 @@ import {
   type Visitor,
 } from "../lib/ast.ts";
 import { bindingOf, constantOf } from "../lib/bindings.ts";
+import { containerOf } from "../lib/container.ts";
 import {
   attributeOf,
   describe,
@@ -40,12 +41,6 @@ const UNLABELED_INPUTS = new Set([
   "image",
   "reset",
   "submit",
-]);
-
-const PASSING = new Set([
-  "ConditionalExpression",
-  "JSXExpressionContainer",
-  "LogicalExpression",
 ]);
 
 interface Label {
@@ -76,7 +71,7 @@ function stringsIn(value: Node | undefined, seen = new Set<Node>()): string[] {
         param &&
         nodesIn(param).find(
           (entry) =>
-            entry?.type === "AssignmentPattern" &&
+            entry.type === "AssignmentPattern" &&
             nameOf(entry.left) === nameOf(node),
         );
       return stringsIn(match?.right, seen);
@@ -94,16 +89,6 @@ function stringsIn(value: Node | undefined, seen = new Set<Node>()): string[] {
   }
   const literal = literalOf(node);
   return literal === null ? [] : [literal];
-}
-
-function containerOf(opening: Node) {
-  let holder = opening.parent?.parent;
-  while (holder && PASSING.has(holder.type)) {
-    holder = holder.parent;
-  }
-  return holder?.type === "JSXElement" || holder?.type === "JSXFragment"
-    ? holder
-    : null;
 }
 
 function pathTo(opening: Node, container: Node) {
@@ -183,6 +168,7 @@ export const noDanglingLabel = ratcheted(
       });
     };
 
+    const pending = new Map<Node, ((unique: boolean) => void)[]>();
     const check = (label: Label) => {
       const { attribute, opening, target } = label;
       const container = containerOf(opening);
@@ -235,6 +221,8 @@ export const noDanglingLabel = ratcheted(
         });
         return;
       }
+      const claims = pending.get(only.opening) ?? [];
+      pending.set(only.opening, claims);
       const end = elementOf(only.opening)?.range?.[1];
       const repeated =
         inCallback(only.opening) ||
@@ -256,13 +244,16 @@ export const noDanglingLabel = ratcheted(
       const advice = repeated
         ? `Give each ${field} a unique id and use it for ${name} on its label.`
         : `Add id="${target}" to the ${field}.`;
-      report({
-        fix: exact
-          ? (fixer) => fixer.replaceTextRange([end, end], ` id="${target}"`)
-          : undefined,
-        message: `${shown} points at nothing, since the ${field} beside it has no id, ${lost}. ${advice}`,
-        node: attribute,
-      });
+      claims.push((unique) =>
+        report({
+          fix:
+            exact && unique
+              ? (fixer) => fixer.replaceTextRange([end, end], ` id="${target}"`)
+              : undefined,
+          message: `${shown} points at nothing, since the ${field} beside it has no id, ${lost}. ${advice}`,
+          node: attribute,
+        }),
+      );
     };
 
     return {
@@ -308,6 +299,11 @@ export const noDanglingLabel = ratcheted(
       "Program:exit"() {
         for (const label of candidates) {
           check(label);
+        }
+        for (const claims of pending.values()) {
+          for (const emit of claims) {
+            emit(claims.length === 1);
+          }
         }
       },
       Property(node: Node) {

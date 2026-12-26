@@ -85,7 +85,10 @@ export const noComments = ratcheted(
           return (
             previous?.type === "Line" &&
             comment?.type === "Line" &&
-            comment.loc?.start.line === (previous.loc?.start.line ?? 0) + 1
+            comment.loc?.start.line === (previous.loc?.start.line ?? 0) + 1 &&
+            previous.range &&
+            comment.range &&
+            code.slice(previous.range[1], comment.range[0]).trim() === ""
           );
         };
         for (const [index, comment] of comments.entries()) {
