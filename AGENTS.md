@@ -56,5 +56,3 @@ CI runs all five on every pull request and on `main`.
 ## Releasing
 
 Move the Unreleased entries in `CHANGELOG.md` under the new version and bump `version` in `package.json`. Then `gh release create vX.Y.Z --generate-notes`. Publishing the GitHub release creates the tag and runs `release.yml`, which publishes to npm. A draft release publishes nothing.
-
-A new rule in `recommended` or a rule that starts reporting more is a minor version while the package is below 1.0.
