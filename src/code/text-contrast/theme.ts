@@ -27,6 +27,7 @@ type Role =
 export interface Model {
   classes: ReadonlyMap<string, ReadonlyMap<string, string>>;
   dark: boolean;
+  fixedScheme: Appearance | null;
   declared: ReadonlyMap<string, Placed[]>;
   names: Record<Side, string[]>;
   namespaced: Record<Side, string[]>;
@@ -190,12 +191,26 @@ function modelOf(
       weights.set(name, value);
     }
   }
+  const schemes = theme.rootColorSchemes;
+  const fixedScheme =
+    schemes.length &&
+    schemes.every((v) => /^(?:only\s+)?dark(?:\s+only)?$/.test(v))
+      ? "dark"
+      : schemes.every((v) =>
+            /^(?:normal|(?:only\s+)?light(?:\s+only)?)$/.test(v),
+          )
+        ? "light"
+        : null;
   return {
     classes: theme.classes,
     dark: [...declared.values()].some((placed) =>
-      placed.some(({ dark, value }) => dark || value.includes("light-dark(")),
+      placed.some(
+        ({ dark, value }) =>
+          dark || (fixedScheme === null && value.includes("light-dark(")),
+      ),
     ),
     declared,
+    fixedScheme,
     names: {
       bg: [...new Set([...namespaced.bg, ...colors, ...palette.keys()])],
       text: [...new Set([...namespaced.text, ...colors, ...palette.keys()])],

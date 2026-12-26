@@ -34,7 +34,7 @@ export function colorsOf(
     const values = expand(
       paint.value,
       (name) => runtimeValues(reading.model, name, appearance, reading.styled),
-      appearance,
+      reading.model.fixedScheme ?? appearance,
     );
     const colors = values?.map(parseColor) ?? null;
     reading.resolved.set(

@@ -27,3 +27,35 @@ test("checks the dark branch of light-dark without a dark selector", () => {
     )?.[0],
   ).toContain("1.16:1");
 });
+
+test("ignores the dark branch on light-only pages", () => {
+  expect(
+    contrast(
+      ":root {color-scheme:only light;} @theme {--color-ink:light-dark(#000,#eee);}",
+    ),
+  ).toStrictEqual([]);
+});
+
+test("uses the light color even with unrelated dark selectors", () => {
+  expect(
+    contrast(
+      ":root {color-scheme:light} .dark {--other:red} @theme {--color-ink:light-dark(#000,#eee);}",
+    ),
+  ).toStrictEqual([]);
+});
+
+test("uses the dark color on dark-only pages", () => {
+  expect(
+    contrast(
+      ":root {color-scheme:dark} @theme {--color-ink:light-dark(#eee,#000);}",
+    ),
+  ).toStrictEqual([]);
+});
+
+test("keeps the light branch when dark is conditional", () => {
+  expect(
+    contrast(
+      "@media (prefers-color-scheme:dark) {:root {color-scheme:dark}} @theme {--color-ink:light-dark(#eee,#000);}",
+    )?.[0],
+  ).toContain("1.16:1");
+});
