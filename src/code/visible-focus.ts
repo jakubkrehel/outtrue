@@ -39,9 +39,11 @@ import {
   writtenClasses,
 } from "../lib/elements.ts";
 import {
+  FOCUS_WIDTH,
   focusAround,
   focusSheets,
   isAnchor,
+  isFocusState,
   SETTING_VARIANT,
   tabIndexOf,
 } from "../lib/focus.ts";
@@ -91,9 +93,6 @@ const REPLACEMENT = "focus-visible:outline-2 focus-visible:outline-offset-2";
 
 const SETS_OUTLINE_STYLE =
   /^(?:outline-(?:solid|dashed|dotted|double)|\[outline(?:-style)?:.+\])$/;
-
-const OUTLINE_WIDTH =
-  /^outline(?:-[1-9]\d*|-\[(?:length:)?(?:[1-9]|0?\.\d)[^\]]*\])?$/;
 
 interface Written {
   node: Node;
@@ -409,21 +408,6 @@ function showsOtherwise(opening: Node, classes: string[]) {
   );
 }
 
-function isFocusState(token: string) {
-  const variants = variantsOf(token);
-  return (
-    variants.some(
-      (variant) => variant === "focus" || variant === "focus-visible",
-    ) &&
-    variants.every(
-      (variant) =>
-        variant === "focus" ||
-        variant === "focus-visible" ||
-        SETTING_VARIANT.test(variant),
-    )
-  );
-}
-
 function deadOutlines(
   classes: string[],
   removals: Written[],
@@ -441,7 +425,7 @@ function deadOutlines(
   const dead = classes.filter(
     (token) => isFocusState(token) && /^outline(?:-|$)/.test(utilityOf(token)),
   );
-  return dead.some((token) => OUTLINE_WIDTH.test(utilityOf(token))) ? dead : [];
+  return dead.some((token) => FOCUS_WIDTH.test(utilityOf(token))) ? dead : [];
 }
 
 function removalsOf(opening: Node, modern: () => boolean) {
@@ -473,7 +457,7 @@ function reportOf(
   if (first) {
     const named = found.map(({ text }) => text).join(" ");
     const many = found.length > 1;
-    const width = dead.find((token) => OUTLINE_WIDTH.test(utilityOf(token)));
+    const width = dead.find((token) => FOCUS_WIDTH.test(utilityOf(token)));
     return {
       message: width
         ? `${named} ${many ? "set" : "sets"} the outline style to none on Tailwind 4, so ${width} draws no focus ring on this ${element} and a keyboard user can't see where focus is. Add ${variantOf(width)}outline-solid, or remove ${named}.`

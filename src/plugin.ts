@@ -15,6 +15,7 @@ import { devOnlyImports } from "./code/dev-only-imports.ts";
 import { dialogNeedsName } from "./code/dialog-needs-name.ts";
 import { disableNeedsReason } from "./code/disable-needs-reason.ts";
 import { fontPreloadCrossorigin } from "./code/font-preload-crossorigin.ts";
+import { iconCurrentColor } from "./code/icon-current-color.ts";
 import { imageNeedsName } from "./code/image-needs-name.ts";
 import { inertWhenInvisible } from "./code/inert-when-invisible.ts";
 import { inputAutocomplete } from "./code/input-autocomplete.ts";
@@ -25,6 +26,8 @@ import { logicalProperties } from "./code/logical-properties.ts";
 import { minHitArea } from "./code/min-hit-area.ts";
 import { minmaxFrTracks } from "./code/minmax-fr-tracks.ts";
 import { mutedAutoplay } from "./code/muted-autoplay.ts";
+import { noBlockingDecoration } from "./code/no-blocking-decoration.ts";
+import { noClippedFocus } from "./code/no-clipped-focus.ts";
 import { noComments } from "./code/no-comments.ts";
 import { noDanglingLabel } from "./code/no-dangling-label.ts";
 import { noDeadVariants } from "./code/no-dead-variants.ts";
@@ -36,6 +39,7 @@ import { noLinkInButtonPart } from "./code/no-link-in-button-part.ts";
 import { noLowLevelFontSettings } from "./code/no-low-level-font-settings.ts";
 import { noMeasureOnAnimated } from "./code/no-measure-on-animated.ts";
 import { noNumberInputForCodes } from "./code/no-number-input-for-codes.ts";
+import { noOverlappingHitAreas } from "./code/no-overlapping-hit-areas.ts";
 import { noPasteBlock } from "./code/no-paste-block.ts";
 import { noPressWhenDisabled } from "./code/no-press-when-disabled.ts";
 import { noRedundantAriaLabel } from "./code/no-redundant-aria-label.ts";
@@ -51,8 +55,10 @@ import { reducedMotionScroll } from "./code/reduced-motion-scroll.ts";
 import { restrictedClasses } from "./code/restricted-classes.ts";
 import { revealOnFocus } from "./code/reveal-on-focus.ts";
 import { scopedImports } from "./code/scoped-imports.ts";
+import { selectableContent } from "./code/selectable-content.ts";
 import { sizedNextImage } from "./code/sized-next-image.ts";
 import { smartPunctuation } from "./code/smart-punctuation.ts";
+import { stableButtonWidth } from "./code/stable-button-width.ts";
 import { stableLiveRegion } from "./code/stable-live-region.ts";
 import { tabularNumbers } from "./code/tabular-numbers.ts";
 import { textContrast } from "./code/text-contrast.ts";
@@ -114,6 +120,7 @@ const plugin = {
     "disable-needs-reason": disableNeedsReason,
     "font-preload-crossorigin": fontPreloadCrossorigin,
     "icon-button-label": iconButtonLabel,
+    "icon-current-color": iconCurrentColor,
     "image-needs-name": imageNeedsName,
     "index-in-sync": indexInSync,
     "inert-when-invisible": inertWhenInvisible,
@@ -127,7 +134,9 @@ const plugin = {
     "min-hit-area": minHitArea,
     "minmax-fr-tracks": minmaxFrTracks,
     "muted-autoplay": mutedAutoplay,
+    "no-blocking-decoration": noBlockingDecoration,
     "no-boolean-variants": noBooleanVariants,
+    "no-clipped-focus": noClippedFocus,
     "no-comments": noComments,
     "no-cross-surface-imports": noCrossSurfaceImports,
     "no-dangling-label": noDanglingLabel,
@@ -144,6 +153,7 @@ const plugin = {
     "no-low-level-font-settings": noLowLevelFontSettings,
     "no-measure-on-animated": noMeasureOnAnimated,
     "no-number-input-for-codes": noNumberInputForCodes,
+    "no-overlapping-hit-areas": noOverlappingHitAreas,
     "no-paste-block": noPasteBlock,
     "no-press-when-disabled": noPressWhenDisabled,
     "no-raw-values": noRawValues,
@@ -167,9 +177,11 @@ const plugin = {
     "restricted-classes": restrictedClasses,
     "reveal-on-focus": revealOnFocus,
     "scoped-imports": scopedImports,
+    "selectable-content": selectableContent,
     "semantic-tokens-only": semanticTokensOnly,
     "sized-next-image": sizedNextImage,
     "smart-punctuation": smartPunctuation,
+    "stable-button-width": stableButtonWidth,
     "stable-live-region": stableLiveRegion,
     "tabular-numbers": tabularNumbers,
     "text-contrast": textContrast,

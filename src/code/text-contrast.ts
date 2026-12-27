@@ -12,12 +12,12 @@ import {
 import { hasClassList } from "../lib/class-inputs.ts";
 import { CLASS_FUNCTIONS, classAttribute } from "../lib/classes.ts";
 import { attributeOf, expressionOf, holders, keyOf } from "../lib/elements.ts";
-import { list, option } from "../lib/options.ts";
+import { boolean, list, option } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 import { tailwindVersion } from "../lib/tailwind.ts";
 import { leavesClass, partsOf, walkOf } from "./text-contrast/classes.ts";
 import { type Reading, statesOf } from "./text-contrast/conditions.ts";
-import { measure, paintsOf, pairsOf } from "./text-contrast/measure.ts";
+import { type Check, checkOf } from "./text-contrast/measure.ts";
 import {
   forcedOf,
   isCovered,
@@ -25,7 +25,7 @@ import {
   rendersText,
 } from "./text-contrast/render.ts";
 import { reportsOf } from "./text-contrast/reports.ts";
-import { modelFor, trustedModel } from "./text-contrast/theme.ts";
+import { modelFor, placedRoles, trustedModel } from "./text-contrast/theme.ts";
 
 function spreadMayReplaceClass(opening: Node) {
   const attributes = opening.attributes ?? [];
@@ -72,6 +72,7 @@ export const textContrast = ratcheted(
     level: option<string>({ enum: ["APCA", "AA", "AAA"], type: "string" })(
       "APCA",
     ),
+    strict: boolean(false),
     theme: list(),
   },
   ({ file, isTest, options, project, report, source }): Visitor => {
@@ -97,6 +98,7 @@ export const textContrast = ratcheted(
       openings: [],
       resolved: new Map(),
       source,
+      strict: options.strict,
       styled: new Set(),
       tests: new Map(),
       written: options.functions,
@@ -119,42 +121,44 @@ export const textContrast = ratcheted(
       if (walk.unreadable) {
         return;
       }
-      const typography = typeOfText(reading, parts, opening);
+      const typography =
+        reading.level === "APCA" && !reading.strict
+          ? null
+          : typeOfText(reading, parts, opening);
       const forced = forcedOf(reading, opening);
-      for (const state of statesOf(reading, parts, walk.facts)) {
-        const paints =
-          state.exempt || !rendersText({ facts: state.facts, reading }, element)
-            ? null
-            : paintsOf(model, state.tokens);
-        if (!paints) {
+      const checks: Check[] = [];
+      for (const { state, exempt, facts, tokens } of statesOf(
+        reading,
+        parts,
+        walk.facts,
+      )) {
+        if (exempt || !rendersText({ facts, reading, state }, element))
           continue;
-        }
-        const pairs = pairsOf(paints, walk.merged);
-        const attempted = (["light", "dark"] as const).filter(
+        const appearances = (["light", "dark"] as const).filter(
           (appearance) =>
             options.appearances.includes(appearance) &&
             (forced === null || forced === appearance) &&
             (appearance === "light" ||
               model.dark ||
-              paints.dark.text.length + paints.dark.bg.length > 0),
+              tokens.some(({ text }) => {
+                const { dark, interaction } = placedRoles(model, text);
+                return dark.length > 0 || interaction?.dark;
+              })),
         );
-        const measured = attempted.flatMap((appearance) => {
-          const pair = pairs[appearance];
-          const found = pair && measure(reading, pair, appearance);
-          return found ? [found] : [];
+        const check = checkOf(reading, {
+          state,
+          tokens,
+          merged: walk.merged,
+          appearances,
         });
-        for (const { message, node } of reportsOf(
-          reading,
-          measured,
-          attempted.length,
-          typography,
-        )) {
-          const at = node ?? attribute;
-          const key = `${at.range?.join(":")}\n${message}`;
-          if (!reported.has(key)) {
-            reported.add(key);
-            report({ message, node: at });
-          }
+        if (check) checks.push(check);
+      }
+      for (const { message, node } of reportsOf(reading, checks, typography)) {
+        const at = node ?? attribute;
+        const key = `${at.range?.join(":")}\n${message}`;
+        if (!reported.has(key)) {
+          reported.add(key);
+          report({ message, node: at });
         }
       }
     };

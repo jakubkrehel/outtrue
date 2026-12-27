@@ -1,6 +1,11 @@
 import { nameOf, type Node, unwrapped } from "../../lib/ast.ts";
 import { type Color } from "../../lib/palette.ts";
-import { isPainting, type Model, placedRoles } from "./theme.ts";
+import {
+  type ContrastState,
+  isPainting,
+  type Model,
+  placedRoles,
+} from "./theme.ts";
 
 export interface Written {
   node: Node;
@@ -226,19 +231,48 @@ export interface Reading {
   openings: [opening: Node, attribute: Node][];
   resolved: Map<string, Color[] | null>;
   source: { getText: (node?: Node) => string };
+  strict: boolean;
   styled: Set<string>;
   tests: Map<string, Test>;
   written: string[];
 }
 
-function isRelevant(model: Model, { tokens }: Alternative) {
-  return tokens.some(({ text }) => {
-    const { base, dark, overlay } = placedRoles(model, text);
-    return overlay || base.some(isPainting) || dark.some(isPainting);
-  });
+// A choice that changes only hover must not constrain the resting pair.
+// Collect each alternative once, then solve only the choices that can paint
+// the state being measured.
+function paintChoices(model: Model, parts: Part[]) {
+  const rest = new Set<Alternative>();
+  const choices = new Map<ContrastState, Set<Alternative>>([["rest", rest]]);
+  function add({ text }: Written, choice?: Alternative) {
+    const { base, dark, interaction, overlay } = placedRoles(model, text);
+    if (interaction) {
+      const group = choices.get(interaction.state) ?? new Set<Alternative>();
+      if (choice) group.add(choice);
+      choices.set(interaction.state, group);
+    } else if (
+      choice &&
+      (overlay || base.some(isPainting) || dark.some(isPainting))
+    ) {
+      rest.add(choice);
+    }
+  }
+  for (const part of parts) {
+    if (!isGroup(part)) add(part);
+    else
+      for (const choice of part.alternatives) {
+        for (const token of choice.tokens) add(token, choice);
+      }
+  }
+  for (const [state, group] of choices) {
+    if (state !== "rest") for (const choice of rest) group.add(choice);
+    if (state === "focus-visible")
+      for (const choice of choices.get("focus") ?? []) group.add(choice);
+  }
+  return choices;
 }
 
 interface State {
+  state: ContrastState;
   exempt: boolean;
   facts: Facts;
   tokens: Written[];
@@ -296,17 +330,21 @@ function resolveGroups(
   return null;
 }
 
-export function statesOf(
+export function* statesOf(reading: Reading, parts: Part[], seed: Facts) {
+  const groups = parts.filter(isGroup);
+  for (const [state, relevant] of paintChoices(reading.model, parts)) {
+    yield* choicesFor(reading, parts, seed, groups, state, relevant);
+  }
+}
+
+function choicesFor(
   reading: Reading,
   parts: Part[],
   seed: Facts,
+  groups: Group[],
+  state: ContrastState,
+  relevant: ReadonlySet<Alternative>,
 ): State[] {
-  const groups = parts.filter(isGroup);
-  const relevant = new Set(
-    groups
-      .flatMap(({ alternatives }) => alternatives)
-      .filter((alternative) => isRelevant(reading.model, alternative)),
-  );
   // Isolate each paint change. Other groups may supply a color only
   // when the facts force a single choice. Never guess two independent colors.
   const build = (focus?: Focus): State[] => {
@@ -322,6 +360,7 @@ export function statesOf(
     const { facts, picks } = resolved;
     return [
       {
+        state,
         exempt: [...picks.values()].some(
           (alternative) => alternative.exempt && relevant.has(alternative),
         ),

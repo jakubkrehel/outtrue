@@ -66,8 +66,8 @@ test("recommended includes the design system without a separate preset", () => {
     "outtrue/no-boolean-variants": "error",
     "outtrue/no-deprecated": "error",
   });
-  expect(Object.keys(recommended)).toHaveLength(50);
-  expect(Object.keys(jsonConfig("strict").rules)).toHaveLength(72);
+  expect(Object.keys(recommended)).toHaveLength(53);
+  expect(Object.keys(jsonConfig("strict").rules)).toHaveLength(78);
   expect(Object.keys(jsonConfig("opinionated").rules)).toHaveLength(2);
 });
 
@@ -79,12 +79,15 @@ test("recommended includes logical properties, punctuation and text wrapping", (
   });
 });
 
-test.each(["recommended", "strict", "all"])(
-  "%s reports text contrast as a warning",
-  (preset) => {
-    expect(jsonConfig(preset).rules["outtrue/text-contrast"]).toBe("warn");
-  },
-);
+test.each([
+  ["recommended", "warn"],
+  ["strict", ["warn", { strict: true }]],
+  ["all", ["warn", { strict: true }]],
+] as const)("%s reports text contrast as a warning", (preset, expected) => {
+  expect(jsonConfig(preset).rules["outtrue/text-contrast"]).toStrictEqual(
+    expected,
+  );
+});
 
 test("strict turns on every rule of recommended", () => {
   const strict = Object.keys(jsonConfig("strict").rules);

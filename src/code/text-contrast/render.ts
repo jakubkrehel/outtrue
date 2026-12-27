@@ -33,7 +33,14 @@ import {
   truthOf,
   type Written,
 } from "./conditions.ts";
-import { isPainting, type Model, placedRoles, type Side } from "./theme.ts";
+import {
+  appliesTo,
+  type ContrastState,
+  isPainting,
+  type Model,
+  placedRoles,
+  type Side,
+} from "./theme.ts";
 
 const STYLE_PAINTS = new Set([
   "background",
@@ -92,24 +99,27 @@ export function isCovered(reading: Reading, element: Node) {
   });
 }
 
-function overridesText(reading: Reading, opening: Node) {
+function overridesText({ reading, state }: Rendering, opening: Node) {
   const tokens = writtenClasses(opening, reading.written);
   return (
     styleSets(opening, FONT_STYLES) ||
     tokens === null ||
     staysHidden(tokens) ||
     tokens.some((token) => {
-      const { base, dark } = placedRoles(reading.model, token);
-      return [...base, ...dark].some((role) => {
-        if (role.kind === "size")
-          return (pixels(role.value, reading.model.rem) ?? Infinity) >= 18.66;
-        if (role.kind === "weight")
-          return (
-            (WEIGHT_WORDS[role.value ?? ""] ??
-              (Number(role.value) || Infinity)) >= 700
-          );
-        return true;
-      });
+      const { base, dark, interaction } = placedRoles(reading.model, token);
+      return (
+        (interaction && appliesTo(interaction.state, state)) ||
+        [...base, ...dark].some((role) => {
+          if (role.kind === "size")
+            return (pixels(role.value, reading.model.rem) ?? Infinity) >= 18.66;
+          if (role.kind === "weight")
+            return (
+              (WEIGHT_WORDS[role.value ?? ""] ??
+                (Number(role.value) || Infinity)) >= 700
+            );
+          return true;
+        })
+      );
     })
   );
 }
@@ -125,6 +135,7 @@ function returned(callback: Node | undefined) {
 
 interface Rendering {
   facts: Facts;
+  state: ContrastState;
   reading: Reading;
 }
 
@@ -218,7 +229,7 @@ function childRenders(
       return (
         opening !== undefined &&
         tagOf(opening) !== null &&
-        !overridesText(rendering.reading, opening) &&
+        !overridesText(rendering, opening) &&
         rendersText(rendering, child, depth + 1)
       );
     }
@@ -370,16 +381,24 @@ const WEIGHT_WORDS: Record<string, number> = { bold: 700, bolder: 700 };
 
 function isControlLabel(opening: Node, parts: Part[]) {
   const tag = hostTag(opening);
+  const name = nameOf(elementOf(opening)) ?? "";
+  const fixed = parts
+    .filter((part): part is Written => !isGroup(part))
+    .map((part) => part.text);
+  const buttonLink =
+    (tag === "a" || name === "Link") &&
+    isOn(attributeOf(opening, "href")) &&
+    fixed.some((token) => /^(?:inline-)?flex$/.test(token)) &&
+    fixed.some((token) => /^px?-(?!0$)/.test(token)) &&
+    fixed.some((token) => /^rounded(?:-(?!none$)|$)/.test(token));
   if (
+    !buttonLink &&
     tag !== "button" &&
     tag !== "label" &&
     tag !== "option" &&
     tag !== "kbd" &&
-    !(
-      tag === "span" &&
-      parts.some((part) => !isGroup(part) && part.text === "select-none")
-    ) &&
-    !/(?:Button|Badge|Label)$/.test(nameOf(elementOf(opening)) ?? "")
+    !(tag === "span" && fixed.includes("select-none")) &&
+    !/(?:Button|Badge|Label)$/.test(name)
   ) {
     return false;
   }

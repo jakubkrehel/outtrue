@@ -2,7 +2,7 @@
 
 [![npm downloads](https://img.shields.io/npm/dt/outtrue)](https://www.npmjs.com/package/outtrue)
 
-Outtrue adds 81 rules to Oxlint and ESLint for accessibility, layout and design systems. It checks JSX and Tailwind classes. ESLint also checks Svelte, Vue and Astro templates.
+Outtrue adds 87 rules to Oxlint and ESLint for accessibility, layout and design systems. It checks JSX and Tailwind classes. ESLint also checks Svelte, Vue and Astro templates.
 
 [Oxlint](#oxlint) · [ESLint](#eslint) · [Svelte, Vue and Astro](#svelte-vue-and-astro) · [Rules](#rules) · [Options](OPTIONS.md) · [Changelog](CHANGELOG.md)
 
@@ -100,10 +100,10 @@ export default defineConfig(
 
 | Preset        | Rules | What it checks                                           |
 | ------------- | ----: | -------------------------------------------------------- |
-| `recommended` |    50 | Accessibility, behavior and design system conventions.   |
-| `strict`      |    72 | Everything in `recommended` plus 22 more checks.         |
+| `recommended` |    53 | Accessibility, behavior and design system conventions.   |
+| `strict`      |    78 | Everything in `recommended` plus 25 more checks.         |
 | `opinionated` |     2 | Checks comments and disabled submit buttons.             |
-| `all`         |    81 | Every rule, including checks that need project settings. |
+| `all`         |    87 | Every rule, including checks that need project settings. |
 
 In Oxlint, list presets in `extends`. In ESLint, spread their `.rules` objects into `rules`. Override individual rules by ID, such as `"outtrue/index-in-sync": "off"`.
 
@@ -124,7 +124,7 @@ Run either linter with `--fix` to apply automatic fixes. In an existing project,
 Each table shows the first preset that enables a rule. `text-contrast` reports warnings. Rules marked `options` need [project settings](OPTIONS.md#general-rules).
 
 <details>
-<summary>58 general rules covering accessibility, layout, typography, colors, UI, motion and code</summary>
+<summary>64 general rules covering accessibility, layout, typography, colors, UI, motion and code</summary>
 
 ### Accessibility
 
@@ -135,12 +135,14 @@ Each table shows the first preset that enables a rule. `text-contrast` reports w
 | `image-needs-name`          | An image or graphic role without an accessible name.                                           | recommended |
 | `label-in-name`             | An `aria-label` on a button or link that leaves out its visible text.                          | recommended |
 | `muted-autoplay`            | A video set to autoplay with both `muted` and `controls` off, including `muted={false}`.       | recommended |
+| `no-clipped-focus`          | A focus ring or outline cut off by an edge of its parent.                                      | recommended |
 | `no-dangling-label`         | A label whose `htmlFor` matches no ID in the file.                                             | recommended |
 | `no-double-disabled`        | `disabled` and `aria-disabled` with the same value on one control.                             | recommended |
 | `no-hidden-focusable`       | A control inside `aria-hidden` content that Tab still reaches.                                 | recommended |
 | `no-hidden-live-region`     | A live region hidden with `hidden` or `invisible`, where `sr-only` belongs.                    | recommended |
 | `no-link-in-button-part`    | A Base UI `Close` part rendered as a link.                                                     | recommended |
 | `no-number-input-for-codes` | `type="number"` on a one-time code, card number, postcode or phone field.                      | recommended |
+| `no-overlapping-hit-areas`  | An enlarged hit area that overlaps the next control in a flex row or column.                   | recommended |
 | `no-paste-block`            | An `onPaste` handler that only calls `preventDefault()`, alone or with `stopPropagation()`.    | recommended |
 | `pausable-video`            | A `<video autoPlay loop>` with no `controls`, `ref`, `id` or handler that could pause it.      | recommended |
 | `reveal-on-focus`           | A control revealed on hover that stays invisible on keyboard focus.                            | recommended |
@@ -151,6 +153,7 @@ Each table shows the first preset that enables a rule. `text-contrast` reports w
 | `min-hit-area`              | A button or link sized under 24px, such as `size-4`, with no padding and no `after:` hit area. | strict      |
 | `no-redundant-aria-label`   | An `aria-label` that repeats the visible button, link or tab text.                             | strict      |
 | `reduced-motion-scroll`     | Smooth scrolling that ignores reduced-motion preferences.                                      | strict      |
+| `selectable-content`        | `select-none` on reading material, code, an email address or a URL.                            | strict      |
 | `stable-live-region`        | A conditionally mounted status or polite live region.                                          | strict      |
 | `no-disabled-submit`        | A submit button disabled until the form is valid, such as `disabled={!isValid}`.               | opinionated |
 
@@ -177,20 +180,23 @@ Each table shows the first preset that enables a rule. `text-contrast` reports w
 
 ### Colors
 
-| Rule                         | Reports                                                          | Preset      |
-| ---------------------------- | ---------------------------------------------------------------- | ----------- |
-| `dark-variant-matches-theme` | A `dark:` variant and dark theme tokens with different triggers. | recommended |
-| `text-contrast`              | Low contrast in either theme. Uses APCA by default.              | recommended |
+| Rule                         | Reports                                                           | Preset      |
+| ---------------------------- | ----------------------------------------------------------------- | ----------- |
+| `dark-variant-matches-theme` | A `dark:` variant and dark theme tokens with different triggers.  | recommended |
+| `text-contrast`              | Low contrast at rest or on hover, focus or press in either theme. | recommended |
+| `icon-current-color`         | A monochrome SVG icon with a fixed fill or stroke.                | strict      |
 
 ### UI
 
 | Rule                       | Reports                                                                                          | Preset      |
 | -------------------------- | ------------------------------------------------------------------------------------------------ | ----------- |
+| `no-blocking-decoration`   | A decorative layer that intercepts clicks on a control beneath it.                               | recommended |
 | `no-dead-variants`         | A variant the element can never match, such as `before:` on an `input` or `disabled:` on a link. | recommended |
 | `concentric-border-radius` | Uneven insets or mismatched radii on nested rounded corners.                                     | strict      |
 | `contain-overlay-scroll`   | A scrollable popup or fixed panel without `overscroll-contain`.                                  | strict      |
 | `no-sticky-hover`          | Mouse hover state that can stick after a tap.                                                    | strict      |
 | `sized-next-image`         | A `next/image` with `fill` and no `sizes`, or a `width` far above the size it renders at.        | strict      |
+| `stable-button-width`      | A pending label or spinner that can move an adjacent control.                                    | strict      |
 
 ### Motion
 
