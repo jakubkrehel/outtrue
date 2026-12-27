@@ -12,12 +12,17 @@ import {
 import { hasClassList } from "../lib/class-inputs.ts";
 import { CLASS_FUNCTIONS, classAttribute } from "../lib/classes.ts";
 import { attributeOf, expressionOf, holders, keyOf } from "../lib/elements.ts";
-import { list, option } from "../lib/options.ts";
+import { boolean, list, option } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 import { tailwindVersion } from "../lib/tailwind.ts";
 import { leavesClass, partsOf, walkOf } from "./text-contrast/classes.ts";
 import { type Reading, statesOf } from "./text-contrast/conditions.ts";
-import { measure, paintsOf, pairsOf } from "./text-contrast/measure.ts";
+import {
+  interactionPairs,
+  measure,
+  paintsOf,
+  pairsOf,
+} from "./text-contrast/measure.ts";
 import {
   forcedOf,
   isCovered,
@@ -72,6 +77,7 @@ export const textContrast = ratcheted(
     level: option<string>({ enum: ["APCA", "AA", "AAA"], type: "string" })(
       "APCA",
     ),
+    strict: boolean(false),
     theme: list(),
   },
   ({ file, isTest, options, project, report, source }): Visitor => {
@@ -97,6 +103,7 @@ export const textContrast = ratcheted(
       openings: [],
       resolved: new Map(),
       source,
+      strict: options.strict,
       styled: new Set(),
       tests: new Map(),
       written: options.functions,
@@ -119,36 +126,62 @@ export const textContrast = ratcheted(
       if (walk.unreadable) {
         return;
       }
-      const typography = typeOfText(reading, parts, opening);
+      const typography =
+        reading.level === "APCA" && !reading.strict
+          ? null
+          : typeOfText(reading, parts, opening);
       const forced = forcedOf(reading, opening);
       for (const state of statesOf(reading, parts, walk.facts)) {
-        const paints =
-          state.exempt || !rendersText({ facts: state.facts, reading }, element)
-            ? null
-            : paintsOf(model, state.tokens);
+        const rendering = { facts: state.facts, reading };
+        if (state.exempt || !rendersText(rendering, element)) continue;
+        const paints = paintsOf(model, state.tokens);
         if (!paints) {
           continue;
         }
-        const pairs = pairsOf(paints, walk.merged);
+        const changes =
+          paints.interactions.size &&
+          rendersText({ ...rendering, interacting: true }, element)
+            ? [...paints.interactions.values()]
+            : [];
         const attempted = (["light", "dark"] as const).filter(
           (appearance) =>
             options.appearances.includes(appearance) &&
             (forced === null || forced === appearance) &&
             (appearance === "light" ||
               model.dark ||
-              paints.dark.text.length + paints.dark.bg.length > 0),
+              paints.dark.text.length + paints.dark.bg.length > 0 ||
+              changes.some(
+                ({ dark }) => dark.text.length + dark.bg.length > 0,
+              )),
         );
-        const measured = attempted.flatMap((appearance) => {
-          const pair = pairs[appearance];
-          const found = pair && measure(reading, pair, appearance);
-          return found ? [found] : [];
-        });
-        for (const { message, node } of reportsOf(
+        const measurePairs = (pairs: ReturnType<typeof pairsOf>) =>
+          attempted.flatMap((appearance) => {
+            const pair = pairs[appearance];
+            const found = pair && measure(reading, pair, appearance);
+            return found ? [found] : [];
+          });
+        const measured = measurePairs(pairsOf(paints, walk.merged));
+        const reports = reportsOf(
           reading,
           measured,
           attempted.length,
           typography,
-        )) {
+        );
+        for (const change of changes) {
+          const active = measurePairs(
+            interactionPairs(paints, change, walk.merged),
+          );
+          reports.push(
+            ...reportsOf(
+              reading,
+              active,
+              attempted.length,
+              typography,
+              measured,
+            ),
+          );
+        }
+        for (const { message, node } of reports) {
           const at = node ?? attribute;
           const key = `${at.range?.join(":")}\n${message}`;
           if (!reported.has(key)) {

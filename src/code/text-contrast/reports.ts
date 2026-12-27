@@ -100,7 +100,7 @@ function candidateFor(
   name: string,
   entries: Measured[],
   need: number,
-  flips: boolean,
+  themeBackground: boolean,
 ): Candidate | null {
   const utility = utilityOf(original.written.text);
   const [, modifier = ""] =
@@ -132,7 +132,7 @@ function candidateFor(
     if (
       !measured ||
       measured.worst < need ||
-      (!flips &&
+      (!themeBackground &&
         polarityOf(entry) !== 0 &&
         polarityOf(measured) !== polarityOf(entry))
     ) {
@@ -198,7 +198,7 @@ function nearest(
       name,
       entries,
       need,
-      switched !== undefined,
+      switched !== undefined && original.side === "bg",
     );
     if (found) {
       return found;
@@ -260,11 +260,11 @@ function suggestionOf(
     }
   }
   const [text, bg] = [first.text[0], first.bg[0]];
-  const lighter = text && bg ? luminance(text) > luminance(bg) : false;
+  const lighter =
+    pair.text.name === "white" ||
+    (text && bg && luminance(text) > luminance(bg));
   const sides: Side[] =
-    lighter || pair.text.name === "white" || pair.text.name === "black"
-      ? ["bg", "text"]
-      : ["text", "bg"];
+    lighter || pair.text.name === "black" ? ["bg", "text"] : ["text", "bg"];
   const on = (side: Side) =>
     side === "text" ? ` on ${pair.bg.written.text}` : "";
   for (const side of sides) {
@@ -303,6 +303,12 @@ function suggestionOf(
       return ` ${pointer.key} points at --color-${pointer.step}, and --color-${found.paint.name} measures ${result(found.worst)}${on(side)}.`;
     }
   }
+  if (reading.level === "APCA" && pair.text.alpha === 1) {
+    if (pair.text.name === "white")
+      return ` Keep ${pair.text.written.text} and use a darker background.`;
+    if (pair.text.name === "black")
+      return ` Keep ${pair.text.written.text} and use a lighter background.`;
+  }
   return lighter
     ? " Use a lighter text color or a darker background."
     : " Use a darker text color or a lighter background.";
@@ -332,6 +338,7 @@ export function reportsOf(
   measured: Measured[],
   attempted: number,
   typography: Typography,
+  resting?: Measured[],
 ) {
   const large = typography?.large ?? null;
   const perceptual = reading.level === "APCA";
@@ -339,18 +346,27 @@ export function reportsOf(
   const normal = aaa ? 7 : 4.5;
   const big = aaa ? 4.5 : 3;
   const need = perceptual
-    ? apcaFloor(typography)
+    ? reading.strict && !resting
+      ? apcaFloor(typography)
+      : 30
     : large === false
       ? normal
       : big;
-  const target = !typography ? (perceptual ? 55 : normal) : need;
+  const target = !typography && !perceptual ? normal : need;
   const needs = `${large === null ? "even large text" : large ? "large text" : "text"} needs${aaa ? " at AAA" : ""}`;
   const limit = perceptual
     ? `Outtrue’s APCA warning threshold of ${need} Lc in magnitude`
     : `the ${need}:1 that ${needs}`;
   const format = (entry: Measured) =>
     scoreText(reading, entry.best, need, entry.reverse);
-  const failing = measured.filter(({ best }) => best < need);
+  const failing = measured.filter(
+    ({ best, appearance }) =>
+      best < need &&
+      (!resting ||
+        resting.some(
+          (entry) => entry.appearance === appearance && entry.worst >= need,
+        )),
+  );
   // At most one pair per appearance. Combine identical diagnostics across themes.
   const [light, dark] = failing;
   if (!light) {
@@ -386,9 +402,15 @@ export function reportsOf(
       !second && other && textChanges !== bgChanges
         ? `, because ${textChanges ? pair.text.written.text : pair.bg.written.text} changes with the theme and ${textChanges ? pair.bg.written.text : pair.text.written.text} does not`
         : "";
+    const changes = [pair.text, pair.bg]
+      .map((paint) => paint.written.text)
+      .filter((token) => variantsOf(token).some((part) => part !== "dark"));
+    const suggestion = resting
+      ? ` Remove ${[...new Set(changes)].join(" and ")} to keep the resting colors.`
+      : suggestionOf(reading, first, group, measured, target);
     return [
       {
-        message: `${pair.text.written.text} on ${pair.bg.written.text} measures ${ratio}${qualifier}, under ${limit}${because}.${suggestionOf(reading, first, group, measured, target)}`,
+        message: `${pair.text.written.text} on ${pair.bg.written.text} measures ${ratio}${qualifier}, under ${limit}${because}.${suggestion}`,
         node:
           pair.text.written.node === pair.bg.written.node
             ? pair.text.written.node

@@ -226,6 +226,7 @@ export interface Reading {
   openings: [opening: Node, attribute: Node][];
   resolved: Map<string, Color[] | null>;
   source: { getText: (node?: Node) => string };
+  strict: boolean;
   styled: Set<string>;
   tests: Map<string, Test>;
   written: string[];
@@ -233,8 +234,10 @@ export interface Reading {
 
 function isRelevant(model: Model, { tokens }: Alternative) {
   return tokens.some(({ text }) => {
-    const { base, dark, overlay } = placedRoles(model, text);
-    return overlay || base.some(isPainting) || dark.some(isPainting);
+    const { base, dark, overlay, interaction } = placedRoles(model, text);
+    return (
+      overlay || !!interaction || base.some(isPainting) || dark.some(isPainting)
+    );
   });
 }
 

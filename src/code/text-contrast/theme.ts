@@ -582,9 +582,19 @@ export function placedRoles(model: Model, written: string) {
   const variants = variantsOf(written);
   const roles = rolesOf(model, utilityOf(written));
   const dark = variants.length === 1 && variants[0] === "dark";
+  const state = variants.find((variant) =>
+    /^(?:hover|focus|focus-visible|active)$/.test(variant),
+  );
+  const interaction =
+    state &&
+    variants.every((variant) => variant === state || variant === "dark") &&
+    (roles.some(isPainting) || utilityOf(written) === "hidden")
+      ? { state, dark: variants.includes("dark"), roles }
+      : null;
   return {
     base: variants.length === 0 ? roles : [],
     dark: dark ? roles : [],
+    interaction,
     overlay:
       variants.some(isOverlay) &&
       roles.some(({ kind }) => kind === "color" || kind === "quiet"),

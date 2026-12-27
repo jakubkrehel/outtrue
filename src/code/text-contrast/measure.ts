@@ -68,37 +68,75 @@ export function staysHidden(tokens: string[]) {
   );
 }
 
+function empty(): Paints {
+  return { bg: [], quiet: false, text: [], textAlpha: 1 };
+}
+
+interface Layers {
+  base: Paints;
+  dark: Paints;
+}
+
 export function paintsOf(model: Model, tokens: Written[]) {
   if (staysHidden(tokens.map(({ text }) => text))) return null;
-  const base: Paints = { bg: [], quiet: false, text: [], textAlpha: 1 };
-  const dark: Paints = { bg: [], quiet: false, text: [], textAlpha: 1 };
+  const base = empty();
+  const dark = empty();
+  const interactions = new Map<string, Layers>();
+  let uncertain = false;
   for (const written of tokens) {
-    const roles = placedRoles(model, written.text);
-    if (roles.overlay) {
-      return null;
+    const {
+      overlay,
+      interaction,
+      base: plain,
+      dark: themed,
+      responsive,
+    } = placedRoles(model, written.text);
+    if (overlay) return null;
+    const utility = utilityOf(written.text);
+    if (
+      responsive.some(
+        (role) => role.kind === "color" || role.kind === "quiet",
+      ) ||
+      /(?:^|:)!|!$/.test(written.text) ||
+      (!interaction &&
+        /(?:^|:)(?:hover|focus|focus-visible|active):/.test(written.text) &&
+        /^(?:bg-|text-|opacity-|hidden$)/.test(utility))
+    )
+      uncertain = true;
+    let target = themed.length ? dark : base;
+    let roles = themed.length ? themed : plain;
+    if (interaction) {
+      const { state } = interaction;
+      const layers = interactions.get(state) ?? {
+        base: empty(),
+        dark: empty(),
+      };
+      interactions.set(state, layers);
+      target = interaction.dark ? layers.dark : layers.base;
+      roles = interaction.roles;
+      if (utility === "hidden" || roles.some((role) => role.kind === "alpha"))
+        target.quiet = true;
     }
-    for (const [target, held] of [
-      [base, roles.base],
-      [dark, roles.dark],
-    ] as const) {
-      for (const role of held) {
-        if (role.kind === "quiet") {
-          target.quiet = true;
-        } else if (role.kind === "alpha") {
-          target.textAlpha = role.alpha;
-        } else if (role.kind === "color") {
-          target[role.side].push({
-            alpha: role.alpha,
-            name: role.name,
-            side: role.side,
-            value: role.value,
-            written,
-          });
-        }
+    for (const role of roles) {
+      if (role.kind === "quiet") {
+        target.quiet = true;
+      } else if (role.kind === "alpha") {
+        target.textAlpha = role.alpha;
+      } else if (role.kind === "color") {
+        target[role.side].push({
+          alpha: role.alpha,
+          name: role.name,
+          side: role.side,
+          value: role.value,
+          written,
+        });
       }
     }
   }
-  return { base, dark };
+  if (uncertain) interactions.clear();
+  // A focus-visible element is also focused. Don't guess which change wins.
+  if (interactions.has("focus")) interactions.delete("focus-visible");
+  return { base, dark, interactions };
 }
 
 function single(paints: Paint[], merged: boolean) {
@@ -122,13 +160,14 @@ function withAlpha(paint: Paint, alpha: number): Paint {
 function unchanged(override: Paint | null | undefined, paint?: Paint) {
   return override &&
     paint &&
+    variantsOf(override.written.text).length === 1 &&
     utilityOf(override.written.text) === utilityOf(paint.written.text)
     ? paint
     : override;
 }
 
 export function pairsOf(
-  { base, dark }: { base: Paints; dark: Paints },
+  { base, dark }: Layers,
   merged: boolean,
 ): Partial<Record<Appearance, Pair>> {
   const text = single(base.text, merged);
@@ -156,6 +195,35 @@ export function pairsOf(
         },
       }),
   };
+}
+
+function appliedTo(rest: Paints, change: Paints): Paints {
+  return {
+    bg: change.bg.length ? change.bg : rest.bg,
+    text: change.text.length ? change.text : rest.text,
+    quiet: rest.quiet || change.quiet,
+    textAlpha: change.textAlpha === 1 ? rest.textAlpha : change.textAlpha,
+  };
+}
+
+export function interactionPairs(
+  rest: Layers,
+  change: Layers,
+  merged: boolean,
+) {
+  const base = appliedTo(rest.base, change.base);
+  const dark = appliedTo(rest.dark, change.dark);
+  // A plain hover color and a dark color can both apply in the dark theme.
+  // Only a dark:hover override makes their precedence unambiguous.
+  for (const side of ["text", "bg"] as const) {
+    if (
+      change.base[side].length &&
+      rest.dark[side].length &&
+      !change.dark[side].length
+    )
+      dark.quiet = true;
+  }
+  return pairsOf({ base, dark }, merged);
 }
 
 // APCA 0.0.98G-4g, sRGB. Composite translucent glyphs before applying
