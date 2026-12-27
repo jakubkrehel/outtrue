@@ -578,24 +578,56 @@ function isOverlay(variant: string) {
   );
 }
 
+export type Interaction = "hover" | "focus" | "focus-visible" | "active";
+export type ContrastState = "rest" | Interaction;
+
+function isInteraction(part: string): part is Interaction {
+  return (
+    part === "hover" ||
+    part === "focus" ||
+    part === "focus-visible" ||
+    part === "active"
+  );
+}
+
+export function appliesTo(interaction: Interaction, state: ContrastState) {
+  return (
+    interaction === state ||
+    (interaction === "focus" && state === "focus-visible")
+  );
+}
+
 export function placedRoles(model: Model, written: string) {
   const variants = variantsOf(written);
-  const roles = rolesOf(model, utilityOf(written));
+  const utility = utilityOf(written);
+  const roles = rolesOf(model, utility);
   const dark = variants.length === 1 && variants[0] === "dark";
-  const state = variants.find((variant) =>
-    /^(?:hover|focus|focus-visible|active)$/.test(variant),
-  );
-  const interaction =
-    state &&
-    variants.every((variant) => variant === state || variant === "dark") &&
-    (roles.some(isPainting) || utilityOf(written) === "hidden")
-      ? { state, dark: variants.includes("dark"), roles }
-      : null;
+  const paints = roles.some(isPainting);
+  const state =
+    (paints || utility === "hidden") &&
+    variants
+      .map((part) => part.replace(/^(?:group|peer)-/, "").split("/")[0] ?? "")
+      .find(isInteraction);
+  const important = paints && /(?:^|:)!|!$/.test(written);
+  const interaction = state
+    ? {
+        state,
+        dark: variants.includes("dark"),
+        roles,
+        uncertain:
+          important ||
+          utility === "hidden" ||
+          roles.some((role) => role.kind === "alpha") ||
+          variants.some((part) => part !== state && part !== "dark"),
+      }
+    : null;
   return {
     base: variants.length === 0 ? roles : [],
     dark: dark ? roles : [],
     interaction,
+    important,
     overlay:
+      !interaction &&
       variants.some(isOverlay) &&
       roles.some(({ kind }) => kind === "color" || kind === "quiet"),
     responsive:

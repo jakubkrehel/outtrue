@@ -1,4 +1,4 @@
-import { utilityOf, variantsOf } from "../../lib/classes.ts";
+import { utilityOf, variantOf, variantsOf } from "../../lib/classes.ts";
 import { revealsHidden } from "../../lib/flex.ts";
 import {
   type Color,
@@ -9,7 +9,10 @@ import {
 import { type Reading, type Written } from "./conditions.ts";
 import {
   type Appearance,
+  appliesTo,
+  type ContrastState,
   expand,
+  isPainting,
   type Model,
   placedRoles,
   runtimeValues,
@@ -77,45 +80,23 @@ interface Layers {
   dark: Paints;
 }
 
-export function paintsOf(model: Model, tokens: Written[]) {
+function paintsOf(model: Model, tokens: Written[], state: ContrastState) {
   if (staysHidden(tokens.map(({ text }) => text))) return null;
-  const base = empty();
-  const dark = empty();
-  const interactions = new Map<string, Layers>();
-  let uncertain = false;
+  const rest = { base: empty(), dark: empty() };
+  const change = { base: empty(), dark: empty() };
   for (const written of tokens) {
-    const {
-      overlay,
-      interaction,
-      base: plain,
-      dark: themed,
-      responsive,
-    } = placedRoles(model, written.text);
+    const { overlay, interaction, base, dark, important, responsive } =
+      placedRoles(model, written.text);
     if (overlay) return null;
-    const utility = utilityOf(written.text);
-    if (
-      responsive.some(
-        (role) => role.kind === "color" || role.kind === "quiet",
-      ) ||
-      /(?:^|:)!|!$/.test(written.text) ||
-      (!interaction &&
-        /(?:^|:)(?:hover|focus|focus-visible|active):/.test(written.text) &&
-        /^(?:bg-|text-|opacity-|hidden$)/.test(utility))
-    )
-      uncertain = true;
-    let target = themed.length ? dark : base;
-    let roles = themed.length ? themed : plain;
-    if (interaction) {
-      const { state } = interaction;
-      const layers = interactions.get(state) ?? {
-        base: empty(),
-        dark: empty(),
-      };
-      interactions.set(state, layers);
-      target = interaction.dark ? layers.dark : layers.base;
-      roles = interaction.roles;
-      if (utility === "hidden" || roles.some((role) => role.kind === "alpha"))
-        target.quiet = true;
+    if (interaction && !appliesTo(interaction.state, state)) continue;
+    const layers = interaction ? change : rest;
+    const themed = interaction ? interaction.dark : dark.length > 0;
+    const target = themed ? layers.dark : layers.base;
+    const roles = interaction?.roles ?? (themed ? dark : base);
+    if (interaction?.uncertain) target.quiet = true;
+    if (!interaction && (important || responsive.some(isPainting))) {
+      // A resting !important or breakpoint color can defeat an interaction.
+      change.base.quiet = true;
     }
     for (const role of roles) {
       if (role.kind === "quiet") {
@@ -133,19 +114,19 @@ export function paintsOf(model: Model, tokens: Written[]) {
       }
     }
   }
-  if (uncertain) interactions.clear();
-  // A focus-visible element is also focused. Don't guess which change wins.
-  if (interactions.has("focus")) interactions.delete("focus-visible");
-  return { base, dark, interactions };
+  return { rest, change };
 }
 
 function single(paints: Paint[], merged: boolean) {
   if (paints.length === 0) {
     return undefined;
   }
-  return merged || new Set(paints.map(({ written }) => written.text)).size === 1
-    ? paints.at(-1)
-    : null;
+  // Merging two utilities cannot resolve different variants, such as
+  // focus: and focus-visible: setting the same color property.
+  const keys = paints.map(({ written }) =>
+    merged ? variantOf(written.text) : written.text,
+  );
+  return new Set(keys).size === 1 ? paints.at(-1) : null;
 }
 
 interface Pair {
@@ -166,7 +147,7 @@ function unchanged(override: Paint | null | undefined, paint?: Paint) {
     : override;
 }
 
-export function pairsOf(
+function pairsOf(
   { base, dark }: Layers,
   merged: boolean,
 ): Partial<Record<Appearance, Pair>> {
@@ -206,11 +187,7 @@ function appliedTo(rest: Paints, change: Paints): Paints {
   };
 }
 
-export function interactionPairs(
-  rest: Layers,
-  change: Layers,
-  merged: boolean,
-) {
+function interactionPairs(rest: Layers, change: Layers, merged: boolean) {
   const base = appliedTo(rest.base, change.base);
   const dark = appliedTo(rest.dark, change.dark);
   // A plain hover color and a dark color can both apply in the dark theme.
@@ -302,4 +279,35 @@ export function measure(
     text,
     worst: Math.min(...ratios.map(({ low }) => low)),
   };
+}
+
+interface Context {
+  state: ContrastState;
+  tokens: Written[];
+  merged: boolean;
+  appearances: Appearance[];
+}
+
+export interface Check extends Context {
+  measured: Measured[];
+  resting: Measured[];
+}
+
+export function checkOf(reading: Reading, context: Context): Check | null {
+  const { state, tokens, merged, appearances } = context;
+  const paints = paintsOf(reading.model, tokens, state);
+  if (!paints) return null;
+  const { rest, change } = paints;
+  const measurePairs = (pairs: ReturnType<typeof pairsOf>) =>
+    appearances.flatMap((appearance) => {
+      const pair = pairs[appearance];
+      const found = pair && measure(reading, pair, appearance);
+      return found ? [found] : [];
+    });
+  const resting = measurePairs(pairsOf(rest, merged));
+  const measured =
+    state === "rest"
+      ? resting
+      : measurePairs(interactionPairs(rest, change, merged));
+  return { ...context, measured, resting };
 }

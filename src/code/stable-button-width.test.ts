@@ -91,3 +91,18 @@ test("checks opted-in buttons with the configured class function", () => {
     )[path],
   ).toStrictEqual([expect.stringContaining("adjacent <Button>")]);
 });
+
+test("a growing sibling or an auto margin anywhere in the row can absorb the change", () => {
+  const result = lint(rule, {
+    [path]: page(
+      [
+        row('<span className="flex-1" />' + target + cancel, "flex w-[800px]"),
+        row('<span className="ms-auto" />' + target + cancel, "flex w-[800px]"),
+        row(cancel + target + '<span className="grow" />', "flex justify-end"),
+        row("<span className={props.className} />" + target + cancel),
+        row(target + cancel, "flex justify-end!"),
+      ].join("\n"),
+    ),
+  });
+  expect(result[path]).toStrictEqual([]);
+});

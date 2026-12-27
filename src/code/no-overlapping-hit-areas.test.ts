@@ -96,3 +96,23 @@ test("reads the project class function and spacing", () => {
     ],
   ).toStrictEqual([expect.stringContaining("overlaps its neighbor by 2px.")]);
 });
+
+test("uses the same gap and direction for important Tailwind utilities", () => {
+  const result = lint(rule, {
+    [path]: page(
+      [
+        pair("flex flex-col! gap-y-4"),
+        pair("flex !gap-4"),
+        pair("flex gap-4!"),
+        pair("flex !flex-col gap-y-2!"),
+        pair("flex flex-col! gap-y-2"),
+        pair("flex gap-2!"),
+      ].join("\n"),
+    ),
+  });
+  expect(result[path]).toStrictEqual([
+    expect.stringContaining("reduce the vertical insets"),
+    expect.stringContaining("reduce the vertical insets"),
+    expect.stringContaining("reduce the horizontal insets"),
+  ]);
+});

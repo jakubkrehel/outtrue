@@ -6,10 +6,9 @@ import {
   stringOf,
   unwrapped,
 } from "../lib/ast.ts";
-import { CLASS_FUNCTIONS, utilityOf, variantsOf } from "../lib/classes.ts";
-import { isControl, layoutClasses, siblingsOf } from "../lib/control-layout.ts";
+import { CLASS_FUNCTIONS, utilityOf } from "../lib/classes.ts";
+import { controlLayout, isControl } from "../lib/control-layout.ts";
 import { attributeOf, describe, tagOf } from "../lib/elements.ts";
-import { displayOf, isOneLineRow } from "../lib/flex.ts";
 import { list } from "../lib/options.ts";
 import { ratcheted } from "../lib/ratchet.ts";
 
@@ -58,58 +57,32 @@ export const stableButtonWidth = ratcheted(
       JSXOpeningElement(node) {
         if (!button(node)) return;
         const change = swap(node);
-        const parent = node.parent?.parent;
-        const holder = parent?.openingElement;
-        if (!change || !holder || !tagOf(holder) || !parent) return;
-        const classes = layoutClasses(node, functions);
-        const row = layoutClasses(holder, functions);
+        const holder = node.parent?.parent?.openingElement;
+        if (!change || !holder || attributeOf(node, "width")) return;
+        const layout = controlLayout(holder, functions, { button });
+        if (layout?.axis !== "x") return;
+        const { children, justify } = layout;
+        const index = children.findIndex((child) => child.node === node);
+        const current = children[index];
         if (
-          !classes ||
-          !row ||
-          !isOneLineRow(displayOf(holder, row), row) ||
-          classes.some((token) =>
-            /^(?:(?:min-|max-)?w-|size-|order-|basis-|grow|flex-(?:1|auto|none|\[)|absolute|fixed|grid|inline-grid|m[sexyrl]?-auto)/.test(
+          !current ||
+          current.classes.some((token) =>
+            /^(?:(?:min-|max-)?w-|size-|basis-|flex-none|grid|inline-grid)/.test(
               utilityOf(token),
             ),
-          ) ||
-          row.some(
-            (token) =>
-              (variantsOf(token).length &&
-                utilityOf(token).startsWith("justify-")) ||
-              /^(?:flex-col|flex-row-reverse|flex-wrap|justify-(?:between|around|evenly)|grid)/.test(
-                utilityOf(token),
-              ),
-          ) ||
-          attributeOf(node, "width")
+          )
         )
           return;
-        const siblings = siblingsOf(parent);
-        if (!siblings) return;
-        const index = siblings.indexOf(node);
-        const neighbor = siblings.find((sibling, i) => {
-          if (
-            Math.abs(i - index) !== 1 ||
-            !(isControl(sibling) || button(sibling))
-          )
-            return false;
-          const tokens = layoutClasses(sibling, functions);
-          if (
-            !tokens ||
-            tokens.some((token) =>
-              /^(?:absolute|fixed|order-|grow|flex-1|m[sexyrl]?-auto)/.test(
-                utilityOf(token),
-              ),
-            )
-          )
-            return false;
-          return (
-            row.includes("justify-center") ||
-            (row.includes("justify-end") ? i < index : i > index)
-          );
-        });
+        const neighbor = children.find(
+          ({ node: sibling }, i) =>
+            Math.abs(i - index) === 1 &&
+            (isControl(sibling) || button(sibling)) &&
+            (justify === "center" ||
+              (justify === "end" ? i < index : i > index)),
+        );
         if (neighbor) {
           report({
-            message: `Changing the pending label can move the adjacent ${describe(neighbor)}. Keep “${change.label}” in the layout and stack both states in the same inline-grid cell.`,
+            message: `Changing the pending label can move the adjacent ${describe(neighbor.node)}. Keep “${change.label}” in the layout and stack both states in the same inline-grid cell.`,
             node: change.expression,
           });
         }

@@ -1,10 +1,16 @@
-import { attributeName, lastName, type Node, openingOf } from "../lib/ast.ts";
+import {
+  attributeName,
+  markupKind,
+  type Node,
+  openingOf,
+  stringOf,
+  unwrapped,
+} from "../lib/ast.ts";
 import { CLASS_FUNCTIONS, utilityOf } from "../lib/classes.ts";
 import {
   attributeOf,
   certainClasses,
   describe,
-  hasText,
   holders,
   isMerged,
   isOn,
@@ -37,18 +43,68 @@ function interactive(opening: Node) {
   );
 }
 
-function restored(element: Node, functions: string[]): boolean {
-  return (element.children ?? []).some((child) => {
-    const opening = openingOf(child);
-    if (!opening) return false;
-    const tokens = certainClasses(opening, functions);
+function ignoresSelection(opening: Node, tokens: string[]) {
+  return (
+    interactive(opening) ||
+    isMerged(opening) ||
+    styleSets(opening, USER_SELECT) ||
+    (tagOf(opening) === "code" && tokens.includes("rounded-full")) ||
+    tokens.some((token) =>
+      /^(?:select-(?!none)|cursor-(?:grab|grabbing|move)|touch-none|hidden|invisible|sr-only)/.test(
+        utilityOf(token),
+      ),
+    )
+  );
+}
+
+// Only a descendant that restores selection can exempt its own text.
+// A selectable code sample does not make the paragraph beside it copyable.
+function blockedText(
+  child: Node | undefined,
+  functions: string[],
+  code: boolean,
+): boolean {
+  const node = unwrapped(child);
+  if (!node) return false;
+  const kind = markupKind(node);
+  if (kind === "expression")
+    return blockedText(node.expression, functions, code);
+  if (kind === "text" || kind === "literal") {
+    return typeof node.value === "number" || !!stringOf(node)?.trim();
+  }
+  if (node.type === "ConditionalExpression") {
+    if (node.test?.type === "Literal")
+      return blockedText(
+        node.test.value ? node.consequent : node.alternate,
+        functions,
+        code,
+      );
     return (
-      !tokens ||
-      tokens.some((token) => /^select-(?:all|text)$/.test(utilityOf(token))) ||
-      styleSets(opening, USER_SELECT) ||
-      restored(child, functions)
+      blockedText(node.consequent, functions, code) ||
+      blockedText(node.alternate, functions, code)
     );
-  });
+  }
+  if (node.type === "LogicalExpression" && node.operator === "&&") {
+    if (node.left?.type === "Literal" && !node.left.value) return false;
+    return blockedText(node.right, functions, code);
+  }
+  if (node.type === "Identifier" || node.type === "MemberExpression") {
+    return code && node.name !== "undefined";
+  }
+  if (node.type === "JSXFragment") {
+    return (node.children ?? []).some((part) =>
+      blockedText(part, functions, code),
+    );
+  }
+  const opening = openingOf(node);
+  const tag = opening && tagOf(opening);
+  if (!opening || !tag) return false;
+  const tokens = certainClasses(opening, functions);
+  if (!tokens || ignoresSelection(opening, tokens)) return false;
+  const sample = code || tag === "pre" || tag === "code" || tag === "samp";
+  return (node.children ?? []).some((part) =>
+    blockedText(part, functions, sample),
+  );
 }
 
 export const selectableContent = markupRule(
@@ -57,29 +113,10 @@ export const selectableContent = markupRule(
     JSXOpeningElement(node) {
       const tag = tagOf(node);
       const element = node.parent;
-      if (!element || !tag || isMerged(node)) return;
+      if (!element || !tag) return;
       const tokens = certainClasses(node, functions);
-      if (
-        !tokens?.includes("select-none") ||
-        !hasText(element) ||
-        tokens.some((token) =>
-          /^(?:select-(?!none)|cursor-(?:grab|grabbing|move)|touch-none|hidden|invisible|sr-only)/.test(
-            utilityOf(token),
-          ),
-        )
-      )
-        return;
+      if (!tokens?.includes("select-none")) return;
       const text = writtenText(element) ?? "";
-      // Code pills and generated rows can be part of a diagram.
-      if (tag === "code" && tokens.includes("rounded-full")) return;
-      if (
-        tag === "pre" &&
-        !text &&
-        element.children?.some(
-          (child) => lastName(child.expression?.callee) === "map",
-        )
-      )
-        return;
       if (
         !CONTENT.has(tag) &&
         !VALUE.test(text) &&
@@ -87,9 +124,8 @@ export const selectableContent = markupRule(
       )
         return;
       if (
-        styleSets(node, USER_SELECT) ||
-        [node, ...holders(node)].some(interactive) ||
-        restored(element, functions)
+        holders(node).some(interactive) ||
+        !blockedText(element, functions, false)
       )
         return;
       report({

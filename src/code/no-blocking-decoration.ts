@@ -1,6 +1,10 @@
 import { attributeName, type Node, openingOf } from "../lib/ast.ts";
 import { CLASS_FUNCTIONS, utilityOf, variantsOf } from "../lib/classes.ts";
-import { isControl, layoutClasses, siblingsOf } from "../lib/control-layout.ts";
+import {
+  controlLayout,
+  isControl,
+  layoutClasses,
+} from "../lib/control-layout.ts";
 import {
   attributeOf,
   childElements,
@@ -31,7 +35,7 @@ function decoration(node: Node, functions: string[]) {
   if (
     tokens.some(
       (token) =>
-        /^(?:pointer-events-|cursor-|touch-|size-|[wh]-|max-|m[xytrblse]?-|top-|bottom-|left-|right-|start-|end-|fixed|relative|sticky|static|clip-)/.test(
+        /^(?:pointer-events-|col-|row-|cursor-|touch-|size-|[wh]-|max-|m[xytrblse]?-|top-|bottom-|left-|right-|start-|end-|fixed|relative|sticky|static|clip-)/.test(
           utilityOf(token),
         ) ||
         (token !== "inset-0" && utilityOf(token).startsWith("inset-")) ||
@@ -71,36 +75,36 @@ export const noBlockingDecoration = markupRule(
         )
       )
         return;
-      const classes = layoutClasses(holder, functions);
+      const layout = controlLayout(holder, functions, { overlay: node });
+      if (!layout) return;
+      const { classes, children } = layout;
       if (
-        !classes?.some((token) =>
+        !classes.some((token) =>
           /^(?:relative|absolute|fixed|sticky)$/.test(token),
         ) ||
         classes.some(
           (token) =>
             utilityOf(token).startsWith("pointer-events-") ||
+            /^(?:max-)?(?:w|h|size)-(?:0(?:\.0+)?|\[0(?:\.0+)?(?:[a-z]+|%)?\])$/.test(
+              utilityOf(token),
+            ) ||
             (variantsOf(token).length > 0 && utilityOf(token) === "static"),
         )
       )
         return;
-      const siblings = siblingsOf(parent);
-      if (!siblings || siblings.at(-1) !== node) return;
-      const control = siblings.find((sibling) => {
-        if (!isControl(sibling) || isOn(attributeOf(sibling, "disabled")))
-          return false;
-        const tokens = layoutClasses(sibling, functions);
-        return (
-          tokens &&
+      const control = children.find(
+        ({ node: sibling, classes: tokens }) =>
+          isControl(sibling) &&
+          !isOn(attributeOf(sibling, "disabled")) &&
           !tokens.some((token) =>
-            /^(?:z-|pointer-events-|absolute|fixed|sticky|inset-|top-|bottom-|left-|right-)/.test(
+            /^(?:z-|pointer-events-|inset-|top-|bottom-|left-|right-|start-|end-)/.test(
               utilityOf(token),
             ),
-          )
-        );
-      });
+          ),
+      );
       if (control) {
         report({
-          message: `This absolute inset-0 layer covers ${describe(control)}. Add pointer-events-none to ${describe(node)} so clicks reach the control.`,
+          message: `This absolute inset-0 layer covers ${describe(control.node)}. Add pointer-events-none to ${describe(node)} so clicks reach the control.`,
           node,
         });
       }

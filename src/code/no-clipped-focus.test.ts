@@ -87,3 +87,48 @@ test("uses configured class functions and spacing to measure padding", () => {
     )[path],
   ).toStrictEqual([expect.stringContaining("clips it after 3px.")]);
 });
+
+test("skips reordered, centered and width-constrained children", () => {
+  const result = lint(rule, {
+    [path]: page(
+      [
+        '<div className="flex w-64 gap-4 py-4 overflow-hidden"><button className="focus-visible:ring-2">Save</button><span className="order-first w-12 shrink-0" /></div>',
+        '<div className="flex w-64 gap-4 py-4 overflow-hidden"><button className="focus-visible:ring-2">Save</button><span style={{ order: -1 }} /></div>',
+        control(
+          "flex flex-col items-center w-96 py-4 overflow-hidden",
+          "w-full max-w-24 focus-visible:ring-2",
+        ),
+        control(
+          "flex flex-col! items-center justify-center overflow-hidden",
+          ring,
+        ),
+      ].join("\n"),
+    ),
+  });
+  expect(result[path]).toStrictEqual([]);
+});
+
+test("an offset cannot make a zero-width indicator visible", () => {
+  const result = lint(rule, {
+    [path]: page(
+      [
+        control(
+          "overflow-hidden",
+          "focus-visible:outline-0 focus-visible:outline-offset-2",
+        ),
+        control(
+          "overflow-hidden",
+          "focus:outline-[0px] focus:outline-offset-4",
+        ),
+        control("overflow-hidden", "focus:ring-0 focus:ring-offset-2"),
+        control(
+          "overflow-hidden",
+          "focus-visible:outline-0 focus-visible:outline-offset-2 focus-visible:ring-2",
+        ),
+      ].join("\n"),
+    ),
+  });
+  expect(result[path]).toStrictEqual([
+    expect.stringContaining("focus-visible:ring-2 extends 2px"),
+  ]);
+});

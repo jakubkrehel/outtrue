@@ -79,3 +79,16 @@ test("reads configured class functions", () => {
     lint(rule, { [path]: page(body) }, { functions: ["cx"] })[path],
   ).toHaveLength(1);
 });
+
+test("leaves grid placement and zero-area decoration to the browser", () => {
+  const result = lint(rule, {
+    [path]: page(
+      [
+        '<div className="relative grid grid-cols-2"><button className="col-start-2">Click</button><span aria-hidden="true" className="absolute inset-0 col-start-1 col-end-2" /></div>',
+        `<div className="relative h-0 overflow-visible">${button}${overlay}</div>`,
+        `<div className="relative w-[0px]">${button}${overlay}</div>`,
+      ].join("\n"),
+    ),
+  });
+  expect(result[path]).toStrictEqual([]);
+});

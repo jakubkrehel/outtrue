@@ -1,14 +1,14 @@
-import { type Node, openingOf } from "../lib/ast.ts";
+import { openingOf } from "../lib/ast.ts";
 import { CLASS_FUNCTIONS, utilityOf, variantsOf } from "../lib/classes.ts";
 import {
   isControl,
-  layoutClasses,
+  controlLayout,
+  type ControlLayout,
   lengthOf,
-  siblingsOf,
+  paddingAt,
 } from "../lib/control-layout.ts";
-import { attributeOf, describe, isOn, tagOf } from "../lib/elements.ts";
-import { displayOf, isFlex } from "../lib/flex.ts";
-import { tabIndexOf } from "../lib/focus.ts";
+import { attributeOf, describe, isOn } from "../lib/elements.ts";
+import { FOCUS_WIDTH, isFocusState, tabIndexOf } from "../lib/focus.ts";
 import { list, number } from "../lib/options.ts";
 import { markupRule } from "../lib/template.ts";
 
@@ -24,13 +24,14 @@ function extent(classes: string[]) {
       )
     )
       continue;
-    const widths = tokens.filter((token) =>
-      /^(?:focus|focus-visible):(?:ring|outline)-(?:\d+|\[[\d.]+px\])$/.test(
-        token,
-      ),
+    const widths = tokens.filter(
+      (token) =>
+        isFocusState(token) &&
+        /^(?:ring|outline)-(?:\d+|\[[\d.]+px\])$/.test(utilityOf(token)),
     );
     const [width] = widths;
-    if (!width || widths.length !== 1) continue;
+    if (!width || widths.length !== 1 || !FOCUS_WIDTH.test(utilityOf(width)))
+      continue;
     const offsets = tokens.filter((token) =>
       utilityOf(token).startsWith(kind + "-offset-"),
     );
@@ -63,37 +64,15 @@ function clips(classes: string[], axis: string) {
   );
 }
 
-function padding(classes: string[], edge: string, spacing: number) {
-  const horizontal = edge === "s" || edge === "e";
-  const values = classes.filter((token) => {
-    const side = /^p([xysetblr]?)-/.exec(utilityOf(token))?.[1];
-    return (
-      side === "" ||
-      side === edge ||
-      side === (horizontal ? "x" : "y") ||
-      (horizontal && (side === "l" || side === "r"))
-    );
-  });
-  const [value] = values;
-  if (!value) return 0;
-  if (values.length > 1 || variantsOf(value).length || /^p[lr]-/.test(value))
-    return null;
-  return lengthOf(value.slice(value.indexOf("-") + 1), spacing);
-}
-
 function edges(
-  parent: Node,
-  classes: string[],
+  { classes, axis, justify }: ControlLayout,
   first: boolean,
   last: boolean,
   full: boolean,
 ) {
-  const display = displayOf(parent, classes);
-  const flex = isFlex(display);
-  const column = classes.includes("flex-col");
-  const horizontal = flex && !column;
-  const vertical = flex && column;
-  const start = !classes.some((token) => /^justify-(?!start)/.test(token));
+  const horizontal = axis === "x";
+  const vertical = axis === "y";
+  const start = justify === "start";
   const crossStart = !classes.some((token) =>
     /^items-(?!start|stretch)/.test(token),
   );
@@ -107,12 +86,11 @@ function edges(
       vertical ? crossStart : first && (horizontal ? start : inlineStart)
     )
       result.push("s");
-    else if (horizontal && last && classes.includes("justify-end"))
-      result.push("e");
+    else if (horizontal && last && justify === "end") result.push("e");
   }
-  if (clips(classes, "y") && flex) {
+  if (clips(classes, "y") && axis) {
     if (vertical && first && start) result.push("t");
-    if (vertical && last && classes.includes("justify-end")) result.push("b");
+    if (vertical && last && justify === "end") result.push("b");
     if (horizontal && crossStart) result.push("t");
   }
   return result;
@@ -131,47 +109,45 @@ export const noClippedFocus = markupRule(
         (tabIndex !== undefined && tabIndex < 0)
       )
         return;
-      const tokens = layoutClasses(node, functions);
+      const parent = node.parent?.parent;
+      const holder = parent && openingOf(parent);
+      if (!holder) return;
+      const layout = controlLayout(holder, functions);
+      if (!layout || layout.display === "inline") return;
+      const { children, classes } = layout;
+      if (
+        !classes.some((token) => token.startsWith("overflow-")) ||
+        classes.some(
+          (token) =>
+            /^(?:focus-within:|before:|after:|overflow-clip-margin|indent-)/.test(
+              token,
+            ) ||
+            (variantsOf(token).length && utilityOf(token).startsWith("text-")),
+        )
+      )
+        return;
+      const tokens = children.find((child) => child.node === node)?.classes;
       if (
         !tokens ||
         tokens.some((token) =>
-          /^(?:m[xytrblse]?-|absolute|fixed|sticky|self-|order-|top-|bottom-|start-|end-|left-|right-|inset-)/.test(
+          /^(?:m[xytrblse]?-|self-|top-|bottom-|start-|end-|left-|right-|inset-)/.test(
             utilityOf(token),
           ),
         )
       )
         return;
       const focus = extent(tokens);
-      const parent = node.parent?.parent;
-      const holder = parent && openingOf(parent);
-      if (!focus || !holder || !parent || !tagOf(holder)) return;
-      const classes = layoutClasses(holder, functions);
-      if (
-        !classes ||
-        displayOf(holder, classes) === "inline" ||
-        !classes.some((token) => token.startsWith("overflow-")) ||
-        classes.some(
-          (token) =>
-            /^(?:grid|inline-grid|flex-wrap|flex-.*reverse|place-|space-|focus-within:|before:|after:|overflow-clip-margin|indent-)/.test(
-              token,
-            ) ||
-            (variantsOf(token).length &&
-              /^(?:flex|justify-|items-|grid|block|text-)/.test(
-                utilityOf(token),
-              )),
-        )
-      )
-        return;
-      const children = siblingsOf(parent);
-      if (!children) return;
+      if (!focus) return;
+      const widths = tokens.filter((token) =>
+        /^(?:(?:min-|max-)?w-|size-)/.test(utilityOf(token)),
+      );
       for (const edge of edges(
-        holder,
-        classes,
-        children[0] === node,
-        children.at(-1) === node,
-        tokens.includes("w-full"),
+        layout,
+        children[0]?.node === node,
+        children.at(-1)?.node === node,
+        widths.length === 1 && widths[0] === "w-full",
       )) {
-        const room = padding(classes, edge, spacing);
+        const room = paddingAt(layout, edge, spacing);
         if (room !== null && room < focus.reach) {
           report({
             message: `${focus.width} extends ${focus.reach}px outside ${describe(node)}, but ${describe(holder)} clips it after ${room}px. Leave at least ${focus.reach}px of padding on the clipping edge or draw the focus indicator inside the control.`,

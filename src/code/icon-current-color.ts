@@ -57,8 +57,9 @@ function isIcon(node: Node, file: string, classes: string[], spacing: number) {
   return /Icon$|^Icon[A-Z]/.test(name) || /(?:^|\/)icons?\//i.test(file);
 }
 
-function fixedPaint(svg: Node, functions: string[]) {
-  const paints = new Map<string, { attr: Node; key: string; value: string }>();
+function fixedPaints(svg: Node, functions: string[]) {
+  const paints = new Map<Node, { key: string; value: string }>();
+  let pigment: string | undefined;
   function visit(node: Node, fill?: Node, stroke?: Node): boolean {
     const classes = certainClasses(node, functions);
     if (
@@ -91,21 +92,35 @@ function fixedPaint(svg: Node, functions: string[]) {
         })
       );
     }
-    // A stroke leaves the default black fill in place. Only a line has no interior.
-    const strokeOnly = tagOf(node) === "line" && ink.stroke;
-    if (children.length || (!ink.fill && !strokeOnly)) return false;
+    // A line has no interior. Other shapes keep SVG's implicit black fill
+    // even when a stroke is set, so require a known fill on those shapes.
+    const line = tagOf(node) === "line";
+    if (children.length || (!line && !ink.fill)) return false;
     for (const [key, attr] of Object.entries(ink)) {
-      if (!attr) continue;
+      if (!attr || (line && key === "fill") || paints.has(attr)) continue;
       const value = textOf(attr);
       if (value === "none") continue;
       const color = value && parseColor(value);
       if (!color || color.alpha !== 1) return false;
       const id = JSON.stringify(color);
-      if (!paints.has(id)) paints.set(id, { attr, key, value });
+      if (pigment !== undefined && pigment !== id) return false;
+      pigment = id;
+      paints.set(attr, { key, value });
     }
     return true;
   }
-  return visit(svg) && paints.size === 1 ? paints.values().next().value : null;
+  if (!visit(svg)) return null;
+  const first = paints.entries().next().value;
+  if (!first) return null;
+  const [attr, { key, value }] = first;
+  const both = [...paints.values()].some((paint) => paint.key !== key);
+  const subject = both
+    ? "A fixed fill and stroke keep"
+    : `${key}="${value}" keeps`;
+  const fix = both
+    ? 'fill="currentColor" and stroke="currentColor"'
+    : `${key}="currentColor"`;
+  return { attr, subject, fix };
 }
 
 export const iconCurrentColor = markupRule(
@@ -115,10 +130,10 @@ export const iconCurrentColor = markupRule(
       if (tagOf(node) !== "svg" || isMerged(node)) return;
       const classes = certainClasses(node, functions);
       if (!classes || !isIcon(node, file, classes, spacing)) return;
-      const paint = fixedPaint(node, functions);
+      const paint = fixedPaints(node, functions);
       if (paint)
         report({
-          message: `${paint.key}="${paint.value}" keeps this icon from following the text color. Use ${paint.key}="currentColor" on the icon’s painted shapes.`,
+          message: `${paint.subject} this icon from following the text color. Use ${paint.fix} on the icon’s painted shapes.`,
           node: paint.attr,
         });
     },

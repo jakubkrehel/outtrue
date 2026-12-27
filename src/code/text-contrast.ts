@@ -17,12 +17,7 @@ import { ratcheted } from "../lib/ratchet.ts";
 import { tailwindVersion } from "../lib/tailwind.ts";
 import { leavesClass, partsOf, walkOf } from "./text-contrast/classes.ts";
 import { type Reading, statesOf } from "./text-contrast/conditions.ts";
-import {
-  interactionPairs,
-  measure,
-  paintsOf,
-  pairsOf,
-} from "./text-contrast/measure.ts";
+import { type Check, checkOf } from "./text-contrast/measure.ts";
 import {
   forcedOf,
   isCovered,
@@ -30,7 +25,7 @@ import {
   rendersText,
 } from "./text-contrast/render.ts";
 import { reportsOf } from "./text-contrast/reports.ts";
-import { modelFor, trustedModel } from "./text-contrast/theme.ts";
+import { modelFor, placedRoles, trustedModel } from "./text-contrast/theme.ts";
 
 function spreadMayReplaceClass(opening: Node) {
   const attributes = opening.attributes ?? [];
@@ -131,63 +126,39 @@ export const textContrast = ratcheted(
           ? null
           : typeOfText(reading, parts, opening);
       const forced = forcedOf(reading, opening);
-      for (const state of statesOf(reading, parts, walk.facts)) {
-        const rendering = { facts: state.facts, reading };
-        if (state.exempt || !rendersText(rendering, element)) continue;
-        const paints = paintsOf(model, state.tokens);
-        if (!paints) {
+      const checks: Check[] = [];
+      for (const { state, exempt, facts, tokens } of statesOf(
+        reading,
+        parts,
+        walk.facts,
+      )) {
+        if (exempt || !rendersText({ facts, reading, state }, element))
           continue;
-        }
-        const changes =
-          paints.interactions.size &&
-          rendersText({ ...rendering, interacting: true }, element)
-            ? [...paints.interactions.values()]
-            : [];
-        const attempted = (["light", "dark"] as const).filter(
+        const appearances = (["light", "dark"] as const).filter(
           (appearance) =>
             options.appearances.includes(appearance) &&
             (forced === null || forced === appearance) &&
             (appearance === "light" ||
               model.dark ||
-              paints.dark.text.length + paints.dark.bg.length > 0 ||
-              changes.some(
-                ({ dark }) => dark.text.length + dark.bg.length > 0,
-              )),
+              tokens.some(({ text }) => {
+                const { dark, interaction } = placedRoles(model, text);
+                return dark.length > 0 || interaction?.dark;
+              })),
         );
-        const measurePairs = (pairs: ReturnType<typeof pairsOf>) =>
-          attempted.flatMap((appearance) => {
-            const pair = pairs[appearance];
-            const found = pair && measure(reading, pair, appearance);
-            return found ? [found] : [];
-          });
-        const measured = measurePairs(pairsOf(paints, walk.merged));
-        const reports = reportsOf(
-          reading,
-          measured,
-          attempted.length,
-          typography,
-        );
-        for (const change of changes) {
-          const active = measurePairs(
-            interactionPairs(paints, change, walk.merged),
-          );
-          reports.push(
-            ...reportsOf(
-              reading,
-              active,
-              attempted.length,
-              typography,
-              measured,
-            ),
-          );
-        }
-        for (const { message, node } of reports) {
-          const at = node ?? attribute;
-          const key = `${at.range?.join(":")}\n${message}`;
-          if (!reported.has(key)) {
-            reported.add(key);
-            report({ message, node: at });
-          }
+        const check = checkOf(reading, {
+          state,
+          tokens,
+          merged: walk.merged,
+          appearances,
+        });
+        if (check) checks.push(check);
+      }
+      for (const { message, node } of reportsOf(reading, checks, typography)) {
+        const at = node ?? attribute;
+        const key = `${at.range?.join(":")}\n${message}`;
+        if (!reported.has(key)) {
+          reported.add(key);
+          report({ message, node: at });
         }
       }
     };

@@ -1,18 +1,19 @@
-import { type Node, openingOf } from "../lib/ast.ts";
+import { openingOf } from "../lib/ast.ts";
 import { CLASS_FUNCTIONS, utilityOf, variantsOf } from "../lib/classes.ts";
 import {
+  gapOf,
   isControl,
   layoutClasses,
   lengthOf,
-  siblingsOf,
+  controlLayout,
+  type LayoutChild,
 } from "../lib/control-layout.ts";
 import { attributeOf, describe, isOn, tagOf } from "../lib/elements.ts";
-import { displayOf, isFlex } from "../lib/flex.ts";
 import { list, number } from "../lib/options.ts";
 import { markupRule } from "../lib/template.ts";
 
 const MOVED =
-  /^(?:m[xytrblse]?-|order-|absolute$|fixed$|sticky$|inset-|top-|bottom-|start-|end-|left-|right-|self-|overflow-|pointer-events-|border(?:$|-[xytrblse]?-?(?:\d|\[)))/;
+  /^(?:m[xytrblse]?-|inset-|top-|bottom-|start-|end-|left-|right-|self-|overflow-|pointer-events-|border(?:$|-[xytrblse]?-?(?:\d|\[)))/;
 
 function dimension(tokens: string[], axis: string, spacing: number) {
   const side = axis === "x" ? "w-" : "h-";
@@ -92,15 +93,13 @@ function extension(
 }
 
 function reach(
-  opening: Node,
+  { node: opening, classes }: LayoutChild,
   axis: string,
   spacing: number,
   functions: string[],
 ) {
   if (!isControl(opening) || isOn(attributeOf(opening, "disabled")))
     return null;
-  const classes = layoutClasses(opening, functions);
-  if (!classes) return null;
   const base = classes.filter(
     (token) =>
       !variantsOf(token).some((part) => part === "after" || part === "before"),
@@ -138,47 +137,20 @@ export const noOverlappingHitAreas = markupRule(
   { functions: list(CLASS_FUNCTIONS), spacing: number(4) },
   ({ options: { functions, spacing }, report }) => ({
     JSXOpeningElement(node) {
-      if (!node.parent || !tagOf(node) || spacing <= 0) return;
-      const siblings = siblingsOf(node.parent);
-      if (!siblings || siblings.length < 2 || !siblings.some(isControl)) return;
-      const classes = layoutClasses(node, functions);
-      if (
-        !classes ||
-        !isFlex(displayOf(node, classes)) ||
-        classes.some(
-          (token) =>
-            /^(?:flex-wrap|space-|divide-|justify-(?:between|around|evenly)|items-(?:baseline|end-safe))/.test(
-              utilityOf(token),
-            ) ||
-            (variantsOf(token).length > 0 &&
-              /^(?:gap-|flex|inline-flex)/.test(utilityOf(token))),
-        )
-      )
-        return;
-      const axis = classes.some((token) =>
-        /^flex-col(?:-reverse)?$/.test(token),
-      )
-        ? "y"
-        : "x";
-      const gaps = classes.filter(
-        (token) =>
-          token.startsWith("gap-") &&
-          !token.startsWith(axis === "x" ? "gap-y-" : "gap-x-"),
-      );
-      if (gaps.length > 1) return;
-      const gap = lengthOf(
-        gaps[0]?.replace(/^gap-(?:[xy]-)?/, "") ?? "0",
-        spacing,
-      );
-      if (!Number.isFinite(gap)) return;
+      if (spacing <= 0) return;
+      const layout = controlLayout(node, functions);
+      if (!layout?.axis || layout.children.length < 2) return;
+      const { axis, children } = layout;
+      const gap = gapOf(layout, spacing);
+      if (gap === null) return;
       let previous: number | null = null;
-      for (const sibling of siblings) {
+      for (const sibling of children) {
         const next = reach(sibling, axis, spacing, functions);
         if (previous !== null && next !== null && previous + next > gap) {
           const needed = previous + next;
           report({
-            message: `The hit area of ${describe(sibling)} overlaps its neighbor by ${needed - gap}px. Leave ${needed}px between the controls or reduce the ${axis === "x" ? "horizontal" : "vertical"} insets.`,
-            node: sibling,
+            message: `The hit area of ${describe(sibling.node)} overlaps its neighbor by ${needed - gap}px. Leave ${needed}px between the controls or reduce the ${axis === "x" ? "horizontal" : "vertical"} insets.`,
+            node: sibling.node,
           });
         }
         previous = next;

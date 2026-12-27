@@ -69,3 +69,34 @@ test("uses configured class functions", () => {
     )[path],
   ).toHaveLength(1);
 });
+
+test("checks readable descendants individually when part of an article restores selection", () => {
+  const result = lint(rule, {
+    [path]: page(
+      [
+        '<article className="select-none"><p>Still blocked</p><code className="select-text">Copy</code></article>',
+        '<article className="select-none"><p style={{userSelect:"all"}}>Copy</p><p>Still blocked</p></article>',
+        '<article className="select-none"><><button>Play</button><p>Still blocked</p></></article>',
+      ].join("\n"),
+    ),
+  });
+  expect(result[path]).toHaveLength(3);
+});
+
+test("ignores articles containing only controls, hidden text or non-rendered expressions", () => {
+  const result = lint(rule, {
+    [path]: page(
+      [
+        '<article className="select-none">{null}{false}{true}{undefined}</article>',
+        '<article className="select-none"><a href="/">Read</a><button>Play</button></article>',
+        '<article className="select-none"><p hidden>No copy</p><span className="sr-only">Hidden</span></article>',
+        '<article className="select-none">{<p className="select-text">Already selectable</p>}</article>',
+        '<article className="select-none">{ok && <button>Play</button>}</article>',
+        '<article className="select-none"><span className={props.className}>Uncertain</span></article>',
+        '<article className="select-none"><Icon /></article>',
+        '<pre className="select-none">{lines.map(line => <span>{line}</span>)}</pre>',
+      ].join("\n"),
+    ),
+  });
+  expect(result[path]).toStrictEqual([]);
+});

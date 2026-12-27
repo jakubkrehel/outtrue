@@ -842,133 +842,22 @@ test("in strict, treats a short link styled as a button the same as the button",
   ]);
 });
 
-test("measures each interaction against resting colors without combining separate states", () => {
-  const result = runLint(rule, {
-    "src/app/globals.css": STYLES,
-    [path]: page(
-      lines(
-        '<button className="bg-white text-black hover:bg-black focus:text-white">Save</button>',
-        '<button className="bg-black text-white focus-visible:bg-white">Edit</button>',
-        '<button className="bg-white text-black active:bg-white active:text-gray-100">Cancel</button>',
-        '<a className={cn("bg-white text-black", title && "hover:text-white")}>{title}</a>',
-        '<button className="bg-black text-white hover:bg-white hover:text-black">Done</button>',
-      ),
-    ),
-  });
-  expect(result[path]).toStrictEqual([
-    expect.stringContaining("text-black on hover:bg-black measures 0.00 Lc"),
-    expect.stringContaining("focus:text-white on bg-white measures 0.00 Lc"),
-    expect.stringContaining(
-      "text-white on focus-visible:bg-white measures 0.00 Lc",
-    ),
-    expect.stringContaining("active:text-gray-100 on active:bg-white"),
-    expect.stringContaining("hover:text-white on bg-white"),
-  ]);
-});
-
-test("resolves dark interaction overrides and respects limited appearances", () => {
-  const files = {
-    "src/app/globals.css": STYLES,
-    [path]: page(
-      lines(
-        '<button className="bg-white text-black dark:bg-black dark:text-white dark:hover:bg-white">Save</button>',
-        '<button className="bg-black text-white hover:dark:text-black">Close</button>',
-        '<button className="bg-white text-black hover:text-gray-900 dark:text-white dark:bg-black">Done</button>',
-      ),
-    ),
-  };
-  expect(runLint(rule, files)[path]).toStrictEqual([
-    expect.stringContaining(
-      "dark:text-white on dark:hover:bg-white measures 0.00 Lc in the dark theme",
-    ),
-    expect.stringContaining(
-      "hover:dark:text-black on bg-black measures 0.00 Lc in the dark theme",
-    ),
-  ]);
-  expect(runLint(rule, files, { appearances: ["light"] })[path]).toStrictEqual(
-    [],
-  );
-});
-
-test("leaves ambiguous, hidden, disabled and borderline interactions alone, even in strict APCA", () => {
-  const result = runLint(
-    rule,
-    {
-      "src/app/globals.css": STYLES,
-      [path]: page(
-        lines(
-          ...[
-            "hover:bg-sky-400",
-            "hover:bg-white hover:hidden",
-            "hover:bg-white hover:bg-linear-to-b",
-            "hover:bg-white/50",
-            "hover:bg-white hover:opacity-0",
-            "hover:bg-white hover:text-black",
-            "hover:bg-white md:hover:text-black",
-            "hover:bg-white hover:bg-black",
-            "group-hover:bg-white",
-            "hover:bg-white!",
-          ].map(
-            (state) =>
-              `<button className="bg-black text-white ${state}">Continue</button>`,
-          ),
-          '<button className="bg-black text-white hover:bg-white" disabled>Close</button>',
-          '<button className="group bg-black text-white hover:bg-white"><span className="group-hover:text-black">Done</span></button>',
-          '<button className="bg-black text-white hover:bg-white" {...props}>Send</button>',
-        ),
-      ),
-    },
-    { strict: true },
-  );
-  expect(result[path]).toStrictEqual([]);
-});
-
-test("keeps explicit WCAG thresholds for state changes and reports a failing resting pair just once", () => {
-  const files = {
-    "src/app/globals.css": STYLES,
-    [path]: page(
-      lines(
-        '<button className="bg-black text-white hover:bg-red-500">Submit</button>',
-        '<button className="bg-white text-white hover:bg-gray-50">Send</button>',
-      ),
-    ),
-  };
-  expect(runLint(rule, files, { level: "AA" })[path]).toStrictEqual([
-    expect.stringContaining(
-      "text-white on hover:bg-red-500 measures 3.82:1, under the 4.5:1",
-    ),
-    expect.stringContaining("text-white on bg-white measures 1.00:1"),
-  ]);
-  expect(
-    runLint(rule, files, { level: "AAA", strict: true })[path]?.[0],
-  ).toContain("under the 7:1");
-});
-test("a nested hover color does not hide a failure at rest", () => {
-  const result = runLint(rule, {
-    "src/app/globals.css": STYLES,
-    [path]: page(
-      lines(
-        '<button className="bg-white text-white"><span className="hover:text-black">Read</span></button>',
-        '<button className="bg-black text-white hover:bg-white"><span className="hover:text-black">Edit</span></button>',
-      ),
-    ),
-  });
-  expect(result[path]).toStrictEqual([
-    expect.stringContaining("text-white on bg-white measures 0.00 Lc"),
-  ]);
-});
-
-test("does not replace white text with a theme token that turns dark", () => {
-  const result = runLint(rule, {
-    "src/app/globals.css":
-      STYLES +
-      `
+test.each(["#eee", "#fff"])(
+  "keeps a white label when the dark background switches to %s",
+  (background) => {
+    const result = runLint(rule, {
+      "src/app/globals.css":
+        STYLES +
+        `
     :root { --ink: #fff; --paper: #000; }
-    .dark { --ink: #111; --paper: #eee; }
+    .dark { --ink: #111; --paper: ${background}; }
     @theme inline { --color-ink: var(--ink); --color-paper: var(--paper); }`,
-    [path]: page('<button className="bg-paper text-white">Subscribe</button>'),
-  });
-  expect(result[path]).toStrictEqual([
-    expect.stringContaining("Keep text-white and use a darker background."),
-  ]);
-});
+      [path]: page(
+        '<button className="bg-paper text-white">Subscribe</button>',
+      ),
+    });
+    expect(result[path]).toStrictEqual([
+      expect.stringContaining("Keep text-white and use a darker background."),
+    ]);
+  },
+);

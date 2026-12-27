@@ -100,3 +100,48 @@ test("reads icon sizes with custom class functions and spacing", () => {
     lint(rule, { [path]: page(body) }, { functions: ["cx"], spacing: 3 })[path],
   ).toHaveLength(1);
 });
+
+test("names only the stroke of a line, even with an inherited fill", () => {
+  const result = lint(rule, {
+    [path]: page(
+      [
+        svg(
+          '<line stroke="#111" x2="10" y2="10" />',
+          'className="size-5" fill="#111"',
+        ),
+        svg('<g fill="#fff"><line stroke="#f00" x2="10" y2="10" /></g>'),
+        svg('<line fill="#111" x2="10" y2="10" />'),
+        svg(
+          '<line stroke="currentColor" x2="10" y2="10" />',
+          'className="size-5" fill="#111"',
+        ),
+      ].join("\n"),
+    ),
+  });
+  expect(result[path]).toStrictEqual([
+    expect.stringContaining('Use stroke="currentColor"'),
+    expect.stringContaining('Use stroke="currentColor"'),
+  ]);
+});
+
+test("names both effective paints when one color supplies fill and stroke", () => {
+  const result = lint(rule, {
+    [path]: page(
+      [
+        svg('<g fill="#111"><circle stroke="#111111" r="8" /></g>'),
+        svg(
+          '<g fill="currentColor"><circle stroke="currentColor" r="8" /></g>',
+        ),
+        svg('<g fill="#111"><path /><path fill="none" stroke="#111" /></g>'),
+      ].join("\n"),
+    ),
+  });
+  expect(result[path]).toStrictEqual([
+    expect.stringContaining(
+      'Use fill="currentColor" and stroke="currentColor"',
+    ),
+    expect.stringContaining(
+      'Use fill="currentColor" and stroke="currentColor"',
+    ),
+  ]);
+});

@@ -1,7 +1,14 @@
 import { utilityOf, variantOf, variantsOf } from "../../lib/classes.ts";
 import { type Color, encoded, luminance } from "../../lib/palette.ts";
 import { type Reading } from "./conditions.ts";
-import { colorsOf, measure, type Measured, type Paint } from "./measure.ts";
+import {
+  type Check,
+  checkOf,
+  colorsOf,
+  measure,
+  type Measured,
+  type Paint,
+} from "./measure.ts";
 import type { typeOfText } from "./render.ts";
 import { type Appearance, type Model, rolesOf, type Side } from "./theme.ts";
 
@@ -143,9 +150,11 @@ function candidateFor(
   return { paint, worst };
 }
 
-function polarityOf({ bg: [bg], text: [text] }: Measured) {
+function polarityOf({ bg: [bg], text: [text], pair }: Measured) {
   const gap = text && bg ? luminance(text) - luminance(bg) : 0;
-  return Math.abs(gap) < 1e-6 ? 0 : Math.sign(gap);
+  if (Math.abs(gap) >= 1e-6) return Math.sign(gap);
+  // A tie on white or black still tells us which way the label should read.
+  return pair.text.name === "white" ? 1 : pair.text.name === "black" ? -1 : 0;
 }
 
 function sameColors(first: Color[], second: Color[]) {
@@ -227,6 +236,7 @@ function suggestionOf(
   first: Measured,
   failing: Measured[],
   measured: Measured[],
+  checks: Check[],
   need: number,
 ) {
   const result = (score: number) =>
@@ -236,6 +246,22 @@ function suggestionOf(
   const { pair } = first;
   const using = (side: Side) =>
     measured.filter((entry) => entry.pair[side].written === pair[side].written);
+  // A shared utility can still paint the label in other states and branches.
+  const find = (
+    side: Side,
+    names: string[],
+    entries = using(side),
+    switched?: Appearance,
+  ) => {
+    const affected = checks
+      .flatMap((check) => check.measured)
+      .filter(
+        (entry) =>
+          entry.pair[side].written === pair[side].written &&
+          entries.some((local) => local.appearance === entry.appearance),
+      );
+    return nearest(reading, pair[side], names, affected, need, switched);
+  };
   const other = measured.find(
     (entry) =>
       entry.appearance !== first.appearance &&
@@ -246,12 +272,10 @@ function suggestionOf(
     const textChanges = !sameColors(first.text, other.text);
     if (textChanges === sameColors(first.bg, other.bg)) {
       const side: Side = textChanges ? "bg" : "text";
-      const found = nearest(
-        reading,
-        pair[side],
+      const found = find(
+        side,
         switching(reading, side),
         using(side),
-        need,
         other.appearance,
       );
       if (found) {
@@ -269,25 +293,21 @@ function suggestionOf(
     side === "text" ? ` on ${pair.bg.written.text}` : "";
   for (const side of sides) {
     const family = familyOf(reading.model, side, pair[side].name);
-    const found = nearest(reading, pair[side], family, using(side), need);
+    const found = find(side, family);
     if (found) {
       return ` ${found.paint.written.text} measures ${result(found.worst)}${on(side)}.`;
     }
     const shared =
       failing.length < using(side).length &&
       variantsOf(pair[side].written.text).length === 0;
-    const scoped = shared
-      ? nearest(reading, pair[side], family, failing, need)
-      : null;
+    const scoped = shared ? find(side, family, failing) : null;
     if (scoped) {
       const utility = utilityOf(scoped.paint.written.text);
       const darkFailing = using(side).filter(
         (entry) => entry.appearance === "dark" && entry.best < need,
       );
       const darkFix =
-        darkFailing.length > 0
-          ? nearest(reading, pair[side], family, darkFailing, need)
-          : null;
+        darkFailing.length > 0 ? find(side, family, darkFailing) : null;
       const written =
         first.appearance === "light"
           ? `${utility} dark:${utilityOf((darkFix?.paint ?? pair[side]).written.text)}`
@@ -297,8 +317,7 @@ function suggestionOf(
   }
   for (const side of sides) {
     const pointer = pointerOf(reading.model, side, pair[side].name);
-    const found =
-      pointer && nearest(reading, pair[side], pointer.steps, using(side), need);
+    const found = pointer && find(side, pointer.steps);
     if (pointer && found) {
       return ` ${pointer.key} points at --color-${pointer.step}, and --color-${found.paint.name} measures ${result(found.worst)}${on(side)}.`;
     }
@@ -333,20 +352,80 @@ function apcaFloor(type: Typography) {
   return 55;
 }
 
+const darkOnly = (name: string) => `dark:${name}`;
+const visibleOnly = (name: string) =>
+  name.replace(/(^|:)focus:/, "$1focus-visible:");
+
+function interactionSuggestion(
+  reading: Reading,
+  checks: Check[],
+  first: Measured,
+  need: number,
+) {
+  const changes = new Set(
+    [first.pair.text.written, first.pair.bg.written].filter(({ text }) =>
+      variantsOf(text).some((part) => part !== "dark"),
+    ),
+  );
+  const names = [...changes].map(({ text }) => text);
+  // Removing a hover background can expose a different dark:hover label.
+  // Re-run the cascade with the proposed edit, including focus-visible.
+  function safe(replace: (name: string) => string | null) {
+    return checks.every((check) => {
+      const affected = check.measured.some(
+        ({ pair }) =>
+          changes.has(pair.text.written) || changes.has(pair.bg.written),
+      );
+      if (!affected) return true;
+      const tokens = check.tokens.flatMap((token) => {
+        if (!changes.has(token)) return [token];
+        const text = replace(token.text);
+        return text ? [{ ...token, text }] : [];
+      });
+      const next = checkOf(reading, { ...check, tokens });
+      return check.appearances.every((appearance) =>
+        next?.measured.some(
+          (entry) => entry.appearance === appearance && entry.worst >= need,
+        ),
+      );
+    });
+  }
+  if (safe(() => null))
+    return ` Remove ${names.join(" and ")} to keep the resting colors.`;
+  if (first.appearance === "light" && safe(darkOnly))
+    return ` Replace ${names.join(" and ")} with ${names.map(darkOnly).join(" and ")} to keep the resting colors in the light theme.`;
+  if (
+    names.every((name) => variantsOf(name).includes("focus")) &&
+    safe(visibleOnly)
+  )
+    return ` Replace ${names.join(" and ")} with ${names.map(visibleOnly).join(" and ")} to preserve the focus-visible colors.`;
+  return ` Use the resting text and background colors in the ${first.appearance} theme.`;
+}
+
 export function reportsOf(
   reading: Reading,
-  measured: Measured[],
-  attempted: number,
+  checks: Check[],
   typography: Typography,
-  resting?: Measured[],
 ) {
+  return checks.flatMap((check) =>
+    reportsFor(reading, check, checks, typography),
+  );
+}
+
+function reportsFor(
+  reading: Reading,
+  check: Check,
+  checks: Check[],
+  typography: Typography,
+) {
+  const { measured, resting, appearances, state } = check;
   const large = typography?.large ?? null;
   const perceptual = reading.level === "APCA";
   const aaa = reading.level === "AAA";
   const normal = aaa ? 7 : 4.5;
   const big = aaa ? 4.5 : 3;
   const need = perceptual
-    ? reading.strict && !resting
+    ? reading.strict && state === "rest"
       ? apcaFloor(typography)
       : 30
     : large === false
@@ -362,7 +441,7 @@ export function reportsOf(
   const failing = measured.filter(
     ({ best, appearance }) =>
       best < need &&
-      (!resting ||
+      (state === "rest" ||
         resting.some(
           (entry) => entry.appearance === appearance && entry.worst >= need,
         )),
@@ -385,7 +464,7 @@ export function reportsOf(
     const { pair } = first;
     const ratio = format(first);
     const qualifier =
-      attempted < 2 || (second && format(second) === ratio)
+      appearances.length < 2 || (second && format(second) === ratio)
         ? ""
         : second
           ? ` in the light theme and ${format(second)} in the dark theme`
@@ -402,12 +481,10 @@ export function reportsOf(
       !second && other && textChanges !== bgChanges
         ? `, because ${textChanges ? pair.text.written.text : pair.bg.written.text} changes with the theme and ${textChanges ? pair.bg.written.text : pair.text.written.text} does not`
         : "";
-    const changes = [pair.text, pair.bg]
-      .map((paint) => paint.written.text)
-      .filter((token) => variantsOf(token).some((part) => part !== "dark"));
-    const suggestion = resting
-      ? ` Remove ${[...new Set(changes)].join(" and ")} to keep the resting colors.`
-      : suggestionOf(reading, first, group, measured, target);
+    const suggestion =
+      state !== "rest"
+        ? interactionSuggestion(reading, checks, first, need)
+        : suggestionOf(reading, first, group, measured, checks, target);
     return [
       {
         message: `${pair.text.written.text} on ${pair.bg.written.text} measures ${ratio}${qualifier}, under ${limit}${because}.${suggestion}`,

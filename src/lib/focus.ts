@@ -16,6 +16,24 @@ import { themed } from "./theme.ts";
 export const SETTING_VARIANT =
   /^(?:sm|md|lg|\d*xl|(?:max|min)-.+|@.*|\[@.+|dark|ltr|rtl|motion-safe|motion-reduce|contrast-more|contrast-less|portrait|landscape)$/;
 
+export const FOCUS_WIDTH =
+  /^(?:outline|ring)(?:-[1-9]\d*|-\[(?:length:)?(?:[1-9]|0?\.0*[1-9])[^\]]*\])?$/;
+
+export function isFocusState(token: string) {
+  const variants = variantsOf(token);
+  return (
+    variants.some(
+      (variant) => variant === "focus" || variant === "focus-visible",
+    ) &&
+    variants.every(
+      (variant) =>
+        variant === "focus" ||
+        variant === "focus-visible" ||
+        SETTING_VARIANT.test(variant),
+    )
+  );
+}
+
 const FOCUS_LIKE = /focus|highlight/;
 
 const RELATIONAL =

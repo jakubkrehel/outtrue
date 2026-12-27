@@ -33,7 +33,14 @@ import {
   truthOf,
   type Written,
 } from "./conditions.ts";
-import { isPainting, type Model, placedRoles, type Side } from "./theme.ts";
+import {
+  appliesTo,
+  type ContrastState,
+  isPainting,
+  type Model,
+  placedRoles,
+  type Side,
+} from "./theme.ts";
 
 const STYLE_PAINTS = new Set([
   "background",
@@ -92,7 +99,7 @@ export function isCovered(reading: Reading, element: Node) {
   });
 }
 
-function overridesText({ reading, interacting }: Rendering, opening: Node) {
+function overridesText({ reading, state }: Rendering, opening: Node) {
   const tokens = writtenClasses(opening, reading.written);
   return (
     styleSets(opening, FONT_STYLES) ||
@@ -101,9 +108,7 @@ function overridesText({ reading, interacting }: Rendering, opening: Node) {
     tokens.some((token) => {
       const { base, dark, interaction } = placedRoles(reading.model, token);
       return (
-        (interacting &&
-          (interaction !== null ||
-            /(?:^|:)(?:group|peer)-(?:hover|focus|active)/.test(token))) ||
+        (interaction && appliesTo(interaction.state, state)) ||
         [...base, ...dark].some((role) => {
           if (role.kind === "size")
             return (pixels(role.value, reading.model.rem) ?? Infinity) >= 18.66;
@@ -130,7 +135,7 @@ function returned(callback: Node | undefined) {
 
 interface Rendering {
   facts: Facts;
-  interacting?: boolean;
+  state: ContrastState;
   reading: Reading;
 }
 
