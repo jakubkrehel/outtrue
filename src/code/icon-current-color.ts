@@ -91,8 +91,9 @@ function fixedPaint(svg: Node, functions: string[]) {
         })
       );
     }
-    // An unpainted shape can introduce the SVG default black.
-    if (children.length || (!ink.fill && !ink.stroke)) return false;
+    // A stroke leaves the default black fill in place. Only a line has no interior.
+    const strokeOnly = tagOf(node) === "line" && ink.stroke;
+    if (children.length || (!ink.fill && !strokeOnly)) return false;
     for (const [key, attr] of Object.entries(ink)) {
       if (!attr) continue;
       const value = textOf(attr);

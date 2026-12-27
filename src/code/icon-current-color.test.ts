@@ -29,6 +29,34 @@ test("names the paint that should follow the text color once per monochrome icon
   ]);
 });
 
+test("leaves stroked shapes with an implicit black fill alone", () => {
+  const result = lint(rule, {
+    [path]: page(
+      [
+        svg('<rect width="10" height="10" stroke="#f00" />'),
+        svg('<g stroke="#f00"><circle cx="8" cy="8" r="6" /></g>'),
+        svg('<path d="M1 1L12 12H1Z" />', 'className="size-5" stroke="#f00"'),
+      ].join("\n"),
+    ),
+  });
+  expect(result[path]).toStrictEqual([]);
+});
+
+test("still checks strokes on lines and shapes that inherit fill none", () => {
+  const result = lint(rule, {
+    [path]: page(
+      [
+        svg('<line x2="10" y2="10" stroke="#f00" />'),
+        svg('<g fill="none"><rect width="10" height="10" stroke="#f00" /></g>'),
+      ].join("\n"),
+    ),
+  });
+  expect(result[path]).toStrictEqual([
+    expect.stringContaining('Use stroke="currentColor"'),
+    expect.stringContaining('Use stroke="currentColor"'),
+  ]);
+});
+
 test("recognizes an unsized icon component and leaves named brands alone", () => {
   const icon = svg(line, "");
   expect(
