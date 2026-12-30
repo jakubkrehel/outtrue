@@ -46,4 +46,16 @@
       },
     ],
   },
+  "overrides": [
+    {
+      "files": [
+        "src/code/**/*.test.ts",
+        "src/rules/**/*.test.ts",
+        "src/lib/{classes,copy,entities,primitives-warning,ratchet,template}.test.ts",
+      ],
+      "rules": {
+        "landmines/no-cold-start-in-test": "off",
+      },
+    },
+  ],
 }
