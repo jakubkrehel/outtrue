@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.2.0
+
 `recommended` now checks for enlarged hit areas that overlap, clipped focus indicators and decorations that intercept clicks with `no-overlapping-hit-areas`, `no-clipped-focus` and `no-blocking-decoration`. `strict` adds `stable-button-width`, `selectable-content` and `icon-current-color`.
 
 `text-contrast` now warns below 30 Lc by default. `strict` and `all` keep the size and weight checks at rest and treat short links styled as buttons like buttons. The rule also checks hover, focus and press states and keeps light labels light in its suggestions. Explicit WCAG levels keep their existing ratios.
