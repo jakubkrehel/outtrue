@@ -6,6 +6,8 @@
 
 `text-contrast` now warns below 30 Lc by default. `strict` and `all` keep the size and weight checks at rest and treat short links styled as buttons like buttons. The rule also checks hover, focus and press states and keeps light labels light in its suggestions. Explicit WCAG levels keep their existing ratios.
 
+`concentric-border-radius` now checks padding up to 16px instead of 8px. It still reports uneven space around a child only up to 8px.
+
 ## 1.1.1
 
 `text-wrap` and `tabular-numbers` now read the stylesheets a project stylesheet imports, such as base styles from a shared UI package in a monorepo, so they no longer report headings, paragraphs or numbers those styles already settle. An import for `reference` still doesn't count.
