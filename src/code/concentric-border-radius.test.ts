@@ -43,13 +43,36 @@ test("stays quiet when it cannot tell the child sits in the corner", () => {
         '<div className="rounded-2xl p-1"><div className="rounded-lg md:rounded-xl" /></div>',
         '<div className="rounded-full p-1"><div className="rounded-full" /></div>',
         '<div className="rounded-lg p-4"><div className="rounded-md" /></div>',
-        '<div className="rounded-3xl p-3"><div className="rounded-md" /></div>',
+        '<div className="rounded-[32px] p-5"><div className="rounded-md" /></div>',
         '<div className="rounded-2xl p-1"><div className={children} /></div>',
         '<div className="rounded-2xl p-1">{children}<div className="rounded-lg" /></div>',
         '<div className="rounded-card p-1"><div className="rounded-lg" /></div>',
         '<div className={cn("rounded-2xl", { "p-1": false })}><div className="rounded-lg" /></div>',
         '<div className="rounded-2xl p-1"><div className={cn(children && "rounded-lg")} /></div>',
       ].join("\n      "),
+    ),
+  });
+
+  expect(result["src/app/page.tsx"]).toHaveLength(0);
+});
+
+test("checks padding up to 16px", () => {
+  const result = lint(rule, {
+    "src/app/page.tsx": page(
+      '<div className="rounded-3xl p-3"><div className="rounded-md" /></div>\n      <div className="flex gap-3 rounded-3xl p-4"><img className="size-10 rounded-xl" alt="" /><p>Name</p></div>\n      <div className="rounded-3xl p-4"><div className="rounded-lg" /></div>',
+    ),
+  });
+
+  expect(result["src/app/page.tsx"]).toStrictEqual([
+    "rounded-md on <div> is not concentric with rounded-3xl p-3 around it. The outer radius is 24px and the padding 12px, so the inner radius is 12px: rounded-xl.",
+    "rounded-xl on <img> is not concentric with rounded-3xl p-4 around it. The outer radius is 24px and the space to its corner 16px, so the inner radius is 8px: rounded-lg.",
+  ]);
+});
+
+test("reports uneven space only up to 8px", () => {
+  const result = lint(rule, {
+    "src/app/page.tsx": page(
+      '<div className="flex rounded-2xl px-4 py-3"><img className="size-8 rounded-lg" alt="" /><p>Name</p></div>\n      <div className="flex rounded-2xl px-3 py-2"><img className="size-8 rounded-lg" alt="" /><p>Name</p></div>',
     ),
   });
 

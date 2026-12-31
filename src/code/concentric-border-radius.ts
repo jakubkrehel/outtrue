@@ -138,7 +138,9 @@ const INSET = new Set([
   ]),
 ]);
 
-const WIDEST_PADDING = 8;
+const WIDEST_PADDING = 16;
+
+const WIDEST_UNEVEN = 8;
 
 const GRID = /^(?:inline-)?grid$/;
 
@@ -367,6 +369,7 @@ export const concentricBorderRadius = ratcheted(
       }
       if (top !== left) {
         if (
+          Math.max(top, left) <= WIDEST_UNEVEN &&
           Number.isFinite(lengthOf(inside, "h")) &&
           Number.isFinite(lengthOf(inside, "w"))
         ) {
