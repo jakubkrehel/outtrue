@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+JSX text and attributes written with `&Tab;`, `&NewLine;` or an ASCII punctuation reference such as `&sol;` now read as the character the reference writes, the same under Oxlint and ESLint, so a link that reads "Read more" is reported however its space is written. A numeric reference that names no character, such as `&#0;`, reads as the replacement character.
+
 ## 1.2.0
 
 `recommended` now checks for enlarged hit areas that overlap, clipped focus indicators and decorations that intercept clicks with `no-overlapping-hit-areas`, `no-clipped-focus` and `no-blocking-decoration`. `strict` adds `stable-button-width`, `selectable-content` and `icon-current-color`.
